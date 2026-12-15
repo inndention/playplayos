@@ -7,6 +7,11 @@ name: image
 
 on:
   workflow_dispatch:
+    inputs:
+      profile:
+        description: "mkosi profile to add (pilot-vm for the off-air VM pilot; empty for a station image)"
+        required: false
+        default: ""
   push:
     tags: ["v*"]
   schedule:
@@ -28,7 +33,14 @@ jobs:
           sudo python3 -m pip install --break-system-packages "git+https://github.com/systemd/mkosi@v25"
       - name: Build image
         working-directory: image
-        run: sudo mkosi -f build
+        env:
+          PROFILE: ${{ inputs.profile }}
+        run: |
+          if [ -n "$PROFILE" ]; then
+            sudo mkosi --profile "$PROFILE" -f build
+          else
+            sudo mkosi -f build
+          fi
       - name: Make a VirtualBox disk too
         working-directory: image
         run: |
