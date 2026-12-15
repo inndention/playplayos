@@ -12,7 +12,7 @@ echo "PlayPlay OS self-test on $(uname -n), kernel $(uname -r)"
 fail=0
 # Each test gets a time limit, so one stuck test can't hold up the rest.
 limit=300
-for t in test_time test_pool test_graph test_air_path test_gfx test_gfx_gate; do
+for t in test_time test_pool test_graph test_air_path test_gfx test_gfx_gate test_console; do
     if timeout "$limit" "$dir/$t" >/dev/null 2>"$out/$t.err"; then echo "  pass  $t"; else echo "  FAIL  $t"; head -n 30 "$out/$t.err"; fail=1; fi
 done
 if [ -x "$dir/test_mpeg2" ]; then
@@ -32,5 +32,8 @@ cat "$out/selftest.json"
 if [ -x /usr/bin/python3 ] && [ -f /usr/share/playplay/budgets.json ]; then
     python3 /usr/share/playplay/check_bench.py /usr/share/playplay/budgets.json "$out/selftest.json" ci || fail=1
 fi
-[ "$fail" = 0 ] && echo "PlayPlay self-test passed" || echo "PlayPlay self-test FAILED"
+[ "$fail" = 0 ] && result=passed || result=FAILED
+echo "PlayPlay self-test $result"
+# The operator console shows this on its status line.
+mkdir -p /run/playplay 2>/dev/null && echo "$result" >/run/playplay/selftest-result 2>/dev/null || true
 exit "$fail"

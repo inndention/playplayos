@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The PlayPlay operator console on the machine's own screen: preview and
+# program, sources, lower third and crawl, driven from the keyboard. It
+# replaces the text login on the first screen. The web control page listens
+# on this machine only unless /etc/playplay/console.env says otherwise.
+[Unit]
+Description=PlayPlay operator console
+After=systemd-sysusers.service systemd-udevd.service playplay-selftest.service
+Wants=playplay-selftest.service
+Conflicts=getty@tty1.service
+After=getty@tty1.service
+
+[Service]
+Type=simple
+User=playplay
+Group=playplay
+SupplementaryGroups=video render input
+StateDirectory=playplay
+Environment=HOME=/var/lib/playplay
+Environment=PLAYPLAY_LISTEN=127.0.0.1:8080
+EnvironmentFile=-/etc/playplay/console.env
+ExecStart=/usr/bin/playplay-console --listen ${PLAYPLAY_LISTEN}
+StandardOutput=journal+console
+StandardError=journal+console
+Restart=always
+RestartSec=2
+Nice=-5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

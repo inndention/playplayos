@@ -25,6 +25,10 @@ target_link_libraries(test_link PRIVATE playplay::link playplay_warnings)
 add_test(NAME test_link COMMAND test_link $<TARGET_FILE:playplay-browser-host>)
 set_tests_properties(test_link PROPERTIES LABELS "gate")
 
+add_executable(test_console test_console.cpp)
+target_link_libraries(test_console PRIVATE playplay::console playplay_warnings)
+add_test(NAME test_console COMMAND test_console)
+
 # The plugin ABI must stay plain C and load with dlopen.
 add_executable(test_plugin_load test_plugin_load.c)
 target_link_libraries(test_plugin_load PRIVATE playplay_plugin_abi ${CMAKE_DL_LIBS})

@@ -1,0 +1,296 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The PlayPlay OS authors
+#include "playplay/console/console.hpp"
+
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <poll.h>
+#include <sys/socket.h>
+#include <sys/time.h>
+#include <unistd.h>
+
+#include <cctype>
+#include <cerrno>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <map>
+
+namespace playplay::console {
+
+extern const char* const kControlPage;
+
+void ControlBus::push(Command c) {
+    std::lock_guard<std::mutex> l(m_);
+    if (cmds_.size() < 64)
+        cmds_.push_back(std::move(c));
+}
+
+std::vector<Command> ControlBus::take() {
+    std::lock_guard<std::mutex> l(m_);
+    std::vector<Command> out;
+    out.swap(cmds_);
+    return out;
+}
+
+void ControlBus::publish(const State& s, const Frame* small) {
+    std::lock_guard<std::mutex> l(m_);
+    st_ = s;
+    if (small && small->data) {
+        w_ = small->desc.width;
+        h_ = small->desc.height;
+        px_.resize(std::size_t(w_) * h_ * 4);
+        for (std::uint32_t y = 0; y < h_; ++y)
+            std::memcpy(px_.data() + std::size_t(y) * w_ * 4,
+                        reinterpret_cast<const std::uint8_t*>(small->data) + std::size_t(y) * small->stride,
+                        std::size_t(w_) * 4);
+    }
+}
+
+State ControlBus::state() const {
+    std::lock_guard<std::mutex> l(m_);
+    return st_;
+}
+
+std::string ControlBus::screen_bmp() const {
+    std::lock_guard<std::mutex> l(m_);
+    if (px_.empty())
+        return {};
+    const std::uint32_t row = w_ * 4, size = 54 + row * h_;
+    std::string b(54, '\0');
+    auto put32 = [&](std::size_t at, std::uint32_t v) {
+        for (int i = 0; i < 4; ++i)
+            b[at + std::size_t(i)] = static_cast<char>((v >> (8 * i)) & 0xFF);
+    };
+    b[0] = 'B';
+    b[1] = 'M';
+    put32(2, size);
+    put32(10, 54);
+    put32(14, 40);
+    put32(18, w_);
+    put32(22, h_); // bottom-up rows
+    b[26] = 1;     // planes
+    b[28] = 32;    // bits per pixel
+    put32(34, row * h_);
+    b.reserve(size);
+    for (std::uint32_t y = h_; y-- > 0;)
+        b.append(reinterpret_cast<const char*>(px_.data() + std::size_t(y) * row), row);
+    return b;
+}
+
+std::string url_decode(const std::string& s) {
+    std::string out;
+    out.reserve(s.size());
+    for (std::size_t i = 0; i < s.size(); ++i) {
+        if (s[i] == '+') {
+            out += ' ';
+        } else if (s[i] == '%' && i + 2 < s.size() && std::isxdigit(static_cast<unsigned char>(s[i + 1])) &&
+                   std::isxdigit(static_cast<unsigned char>(s[i + 2]))) {
+            out += static_cast<char>(std::stoi(s.substr(i + 1, 2), nullptr, 16));
+            i += 2;
+        } else {
+            out += s[i];
+        }
+    }
+    return out;
+}
+
+std::string json_escape(const std::string& s) {
+    std::string o;
+    for (unsigned char c : s) {
+        if (c == '"' || c == '\\') {
+            o += '\\';
+            o += static_cast<char>(c);
+        } else if (c < 0x20) {
+            char b[8];
+            std::snprintf(b, sizeof b, "\\u%04x", c);
+            o += b;
+        } else {
+            o += static_cast<char>(c);
+        }
+    }
+    return o;
+}
+
+namespace {
+
+std::string response(int code, const char* type, const std::string& body, const char* extra = "") {
+    const char* text = code == 200 ? "OK" : code == 400 ? "Bad Request" : code == 403 ? "Forbidden" : code == 404 ? "Not Found" : code == 405 ? "Method Not Allowed" : "Service Unavailable";
+    char head[512];
+    std::snprintf(head, sizeof head,
+                  "HTTP/1.1 %d %s\r\nContent-Type: %s\r\nContent-Length: %zu\r\nCache-Control: no-store\r\n"
+                  "X-Content-Type-Options: nosniff\r\nConnection: close\r\n%s\r\n",
+                  code, text, type, body.size(), extra);
+    return head + body;
+}
+
+std::string state_json(const State& s) {
+    std::string j = "{\"sources\":[";
+    for (std::size_t i = 0; i < s.sources.size(); ++i)
+        j += (i ? ",\"" : "\"") + json_escape(s.sources[i]) + "\"";
+    j += "],\"program\":" + std::to_string(s.program) + ",\"preview\":" + std::to_string(s.preview) +
+         ",\"in_transition\":" + (s.in_transition ? "true" : "false") +
+         ",\"lower_third\":" + (s.lower_third ? "true" : "false") + ",\"crawl\":" + (s.crawl ? "true" : "false") +
+         ",\"l3_name\":\"" + json_escape(s.l3_name) + "\",\"l3_title\":\"" + json_escape(s.l3_title) +
+         "\",\"crawl_text\":\"" + json_escape(s.crawl_text) + "\",\"format\":\"" + json_escape(s.format) +
+         "\",\"browser\":\"" + json_escape(s.browser) + "\",\"selftest\":\"" + json_escape(s.selftest) +
+         "\",\"frames\":" + std::to_string(s.frames) + ",\"late\":" + std::to_string(s.late) +
+         ",\"tick_us\":" + std::to_string(s.tick_us) + "}";
+    return j;
+}
+
+} // namespace
+
+std::string WebControl::handle(const std::string& req) {
+    const std::size_t eol = req.find("\r\n");
+    const std::string line = req.substr(0, eol);
+    const std::size_t sp1 = line.find(' '), sp2 = line.find(' ', sp1 == std::string::npos ? 0 : sp1 + 1);
+    if (sp1 == std::string::npos || sp2 == std::string::npos)
+        return response(400, "text/plain", "bad request\n");
+    const std::string method = line.substr(0, sp1), target = line.substr(sp1 + 1, sp2 - sp1 - 1);
+    const std::size_t q = target.find('?');
+    const std::string path = target.substr(0, q);
+    std::map<std::string, std::string> args;
+    if (q != std::string::npos) {
+        std::string qs = target.substr(q + 1);
+        std::size_t at = 0;
+        while (at <= qs.size()) {
+            std::size_t amp = qs.find('&', at);
+            if (amp == std::string::npos)
+                amp = qs.size();
+            const std::string kv = qs.substr(at, amp - at);
+            const std::size_t eq = kv.find('=');
+            if (!kv.empty())
+                args[url_decode(kv.substr(0, eq))] = eq == std::string::npos ? "" : url_decode(kv.substr(eq + 1));
+            at = amp + 1;
+        }
+    }
+
+    if (method == "GET" && path == "/")
+        return response(200, "text/html; charset=utf-8", kControlPage);
+    if (method == "GET" && path == "/api/state")
+        return response(200, "application/json", state_json(bus_.state()));
+    if (method == "GET" && path == "/screen.bmp") {
+        std::string bmp = bus_.screen_bmp();
+        return bmp.empty() ? response(503, "text/plain", "no picture yet\n") : response(200, "image/bmp", bmp);
+    }
+    if (path == "/api/cmd") {
+        if (method != "POST")
+            return response(405, "text/plain", "use POST\n", "Allow: POST\r\n");
+        // Only the control page sends this header. A page on another site
+        // can't add it without the browser asking first, which we never allow.
+        std::string lower = req;
+        for (char& c : lower)
+            c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        if (lower.find("\r\nx-playplay: 1\r\n") == std::string::npos)
+            return response(403, "text/plain", "missing X-PlayPlay header\n");
+        const std::string op = args["op"];
+        Command c;
+        if (op == "preview") {
+            c.op = Op::Preview;
+            char* end = nullptr;
+            const unsigned long v = std::strtoul(args["src"].c_str(), &end, 10);
+            if (args["src"].empty() || *end || v > 64)
+                return response(400, "text/plain", "bad src\n");
+            c.value = static_cast<std::uint32_t>(v);
+        } else if (op == "cut") {
+            c.op = Op::Cut;
+        } else if (op == "auto") {
+            c.op = Op::Auto;
+        } else if (op == "wipe") {
+            c.op = Op::Wipe;
+        } else if (op == "l3") {
+            c.op = Op::LowerThird;
+        } else if (op == "l3set") {
+            c.op = Op::SetLowerThird;
+            c.text = args["name"].substr(0, 200);
+            c.text2 = args["title"].substr(0, 200);
+        } else if (op == "crawl") {
+            c.op = Op::Crawl;
+        } else if (op == "crawlset") {
+            c.op = Op::SetCrawl;
+            c.text = args["text"].substr(0, 2000);
+            if (c.text.empty())
+                return response(400, "text/plain", "empty text\n");
+        } else {
+            return response(400, "text/plain", "unknown op\n");
+        }
+        bus_.push(std::move(c));
+        return response(200, "application/json", "{\"ok\":true}");
+    }
+    return response(404, "text/plain", "not found\n");
+}
+
+WebControl::~WebControl() { stop(); }
+
+bool WebControl::start(const std::string& listen, std::string* error) {
+    const std::size_t colon = listen.rfind(':');
+    const std::string host = colon == std::string::npos ? "127.0.0.1" : listen.substr(0, colon);
+    const int port = std::atoi(colon == std::string::npos ? listen.c_str() : listen.c_str() + colon + 1);
+    sockaddr_in a{};
+    a.sin_family = AF_INET;
+    a.sin_port = htons(static_cast<std::uint16_t>(port));
+    if (port <= 0 || port > 65535 || inet_pton(AF_INET, host.c_str(), &a.sin_addr) != 1) {
+        if (error)
+            *error = "bad listen address: " + listen;
+        return false;
+    }
+    fd_ = ::socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    const int one = 1;
+    ::setsockopt(fd_, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+    if (fd_ < 0 || ::bind(fd_, reinterpret_cast<sockaddr*>(&a), sizeof a) != 0 || ::listen(fd_, 16) != 0) {
+        if (error)
+            *error = "cannot listen on " + listen + ": " + std::strerror(errno);
+        if (fd_ >= 0)
+            ::close(fd_);
+        fd_ = -1;
+        return false;
+    }
+    stop_ = false;
+    th_ = std::thread([this] { run(); });
+    return true;
+}
+
+void WebControl::stop() {
+    stop_ = true;
+    if (th_.joinable())
+        th_.join();
+    if (fd_ >= 0)
+        ::close(fd_);
+    fd_ = -1;
+}
+
+void WebControl::run() {
+    while (!stop_) {
+        pollfd p{fd_, POLLIN, 0};
+        if (::poll(&p, 1, 200) <= 0)
+            continue;
+        const int c = ::accept4(fd_, nullptr, nullptr, SOCK_CLOEXEC);
+        if (c < 0)
+            continue;
+        timeval tv{2, 0};
+        ::setsockopt(c, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+        ::setsockopt(c, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
+        std::string req;
+        char buf[4096];
+        while (req.size() < 16384 && req.find("\r\n\r\n") == std::string::npos) {
+            const ssize_t n = ::recv(c, buf, sizeof buf, 0);
+            if (n <= 0)
+                break;
+            req.append(buf, static_cast<std::size_t>(n));
+        }
+        if (req.find("\r\n\r\n") != std::string::npos) {
+            const std::string out = handle(req);
+            std::size_t at = 0;
+            while (at < out.size()) {
+                const ssize_t n = ::send(c, out.data() + at, out.size() - at, MSG_NOSIGNAL);
+                if (n <= 0)
+                    break;
+                at += static_cast<std::size_t>(n);
+            }
+        }
+        ::close(c);
+    }
+}
+
+} // namespace playplay::console

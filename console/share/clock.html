@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The operator console's default browser input: a station clock. -->
+<html><head><meta charset="utf-8"><title>PlayPlay clock</title>
+<style>
+html,body{margin:0;height:100%;background:#0b1a33;color:#fff;font-family:"DejaVu Sans",sans-serif;overflow:hidden}
+.wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%}
+.brand{font-size:5vh;letter-spacing:.4em;color:#7fb2ff}
+.time{font-size:22vh;font-weight:bold;font-variant-numeric:tabular-nums}
+.date{font-size:5vh;color:#cfd8e6}
+.bar{position:absolute;bottom:0;left:0;height:1.2vh;background:#ff4d4d;width:0}
+</style></head>
+<body><div class="wrap"><div class="brand">PLAYPLAY OS</div><div class="time" id="t">--:--:--</div><div class="date" id="d"></div></div><div class="bar" id="b"></div>
+<script>
+function pad(n){return n<10?"0"+n:""+n}
+function tick(){var n=new Date();
+document.getElementById("t").textContent=pad(n.getHours())+":"+pad(n.getMinutes())+":"+pad(n.getSeconds());
+document.getElementById("d").textContent=n.toDateString();
+document.getElementById("b").style.width=(n.getSeconds()/59*100)+"%";}
+tick();setInterval(tick,250);
+</script></body></html>

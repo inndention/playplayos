@@ -1,0 +1,290 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The PlayPlay OS authors
+//
+// playplay-console: the operator console. Runs the switcher on the house
+// clock, draws the multiviewer on the machine's screen, takes keys from the
+// keyboard and commands from the web control page.
+#include "devices.hpp"
+#include "playplay/console/console.hpp"
+
+#include <csignal>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <ctime>
+#include <fstream>
+#include <string>
+
+using namespace playplay;
+using namespace playplay::console;
+
+namespace {
+
+volatile std::sig_atomic_t g_stop = 0;
+void on_signal(int) { g_stop = 1; }
+
+std::int64_t now_ns() {
+    timespec ts{};
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return std::int64_t(ts.tv_sec) * 1'000'000'000 + ts.tv_nsec;
+}
+
+void usage() {
+    std::fprintf(stderr,
+                 "usage: playplay-console [--format 720|1080] [--rate 29.97|30|25|59.94] [--listen ADDR:PORT|off]\n"
+                 "                        [--no-browser] [--browser-url URL] [--browser-backend wpe|test]\n"
+                 "                        [--screen WxH] [--no-display] [--selftest-file PATH]\n"
+                 "       playplay-console --snapshot OUT.png [--frames N] [--ops preview:3,auto,l3,crawl] ...\n");
+}
+
+bool parse_size(const char* s, std::uint32_t& w, std::uint32_t& h) {
+    unsigned a = 0, b = 0;
+    if (std::sscanf(s, "%ux%u", &a, &b) != 2 || a < 320 || b < 240 || a > 7680 || b > 4320)
+        return false;
+    w = a;
+    h = b;
+    return true;
+}
+
+bool parse_ops(const std::string& s, std::vector<Command>& out) {
+    std::size_t at = 0;
+    while (at < s.size()) {
+        std::size_t comma = s.find(',', at);
+        if (comma == std::string::npos)
+            comma = s.size();
+        const std::string op = s.substr(at, comma - at);
+        Command c;
+        if (op.rfind("preview:", 0) == 0) {
+            c.op = Op::Preview;
+            c.value = static_cast<std::uint32_t>(std::atoi(op.c_str() + 8) - 1);
+        } else if (op == "cut") {
+            c.op = Op::Cut;
+        } else if (op == "auto") {
+            c.op = Op::Auto;
+        } else if (op == "wipe") {
+            c.op = Op::Wipe;
+        } else if (op == "l3") {
+            c.op = Op::LowerThird;
+        } else if (op == "crawl") {
+            c.op = Op::Crawl;
+        } else {
+            return false;
+        }
+        out.push_back(c);
+        at = comma + 1;
+    }
+    return true;
+}
+
+std::string read_selftest(const std::string& path) {
+    std::ifstream f(path);
+    std::string s;
+    std::getline(f, s);
+    return s == "passed" || s == "FAILED" ? s : std::string();
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    SwitcherConfig cfg;
+    std::string listen = "127.0.0.1:8080", snapshot, selftest_file = "/run/playplay/selftest-result";
+    std::uint32_t screen_w = 0, screen_h = 0;
+    std::int64_t frames = 120;
+    bool display = true;
+    std::vector<Command> ops;
+    for (int i = 1; i < argc; ++i) {
+        const std::string a = argv[i];
+        const char* v = i + 1 < argc ? argv[i + 1] : nullptr;
+        auto need = [&]() {
+            if (!v) {
+                usage();
+                std::exit(2);
+            }
+            ++i;
+            return std::string(v);
+        };
+        if (a == "--format") {
+            const std::string f = need();
+            if (f == "720") {
+                cfg.width = 1280;
+                cfg.height = 720;
+            } else if (f == "1080") {
+                cfg.width = 1920;
+                cfg.height = 1080;
+            } else {
+                usage();
+                return 2;
+            }
+        } else if (a == "--rate") {
+            const std::string r = need();
+            cfg.rate = r == "30" ? core::rates::p30 : r == "25" ? core::rates::pal_25
+                     : r == "59.94" ? core::rates::ntsc_59_94 : core::rates::ntsc_29_97;
+        } else if (a == "--listen") {
+            listen = need();
+        } else if (a == "--no-browser") {
+            cfg.browser = false;
+        } else if (a == "--browser-url") {
+            cfg.browser_url = need();
+        } else if (a == "--browser-backend") {
+            cfg.browser_backend = need();
+        } else if (a == "--browser-host") {
+            cfg.browser_host = need();
+        } else if (a == "--screen") {
+            if (!parse_size(need().c_str(), screen_w, screen_h)) {
+                usage();
+                return 2;
+            }
+        } else if (a == "--no-display") {
+            display = false;
+        } else if (a == "--selftest-file") {
+            selftest_file = need();
+        } else if (a == "--snapshot") {
+            snapshot = need();
+        } else if (a == "--frames") {
+            frames = std::atoll(need().c_str());
+        } else if (a == "--ops") {
+            if (!parse_ops(need(), ops)) {
+                usage();
+                return 2;
+            }
+        } else {
+            usage();
+            return 2;
+        }
+    }
+
+    Switcher sw(cfg);
+    std::string err;
+    if (!sw.build(&err)) {
+        std::fprintf(stderr, "playplay-console: cannot build the switcher: %s\n", err.c_str());
+        return 1;
+    }
+    Multiviewer mv;
+
+    if (!snapshot.empty()) {
+        // Offline: run the graph as fast as it goes, apply the ops spread out,
+        // then draw one multiviewer picture.
+        const std::uint32_t w = screen_w ? screen_w : 1920, h = screen_h ? screen_h : 1080;
+        std::vector<std::byte> px(std::size_t(w) * h * 4);
+        core::Frame canvas;
+        canvas.desc = {w, h, core::PixelFormat::BGRA8};
+        canvas.data = px.data();
+        canvas.stride = w * 4;
+        const std::int64_t gap = ops.empty() ? 0 : std::max<std::int64_t>(1, frames / std::int64_t(ops.size() + 1));
+        std::size_t next_op = 0;
+        for (std::int64_t i = 0; i < frames; ++i) {
+            if (next_op < ops.size() && i == gap * std::int64_t(next_op + 1))
+                sw.apply(ops[next_op++]);
+            if (cfg.browser && i % 10 == 0)
+                sw.poll();
+            sw.tick(i);
+            if (cfg.browser) { // give the browser time to draw
+                const timespec ts{0, 5'000'000};
+                nanosleep(&ts, nullptr);
+            }
+        }
+        sw.selftest = read_selftest(selftest_file);
+        mv.draw(canvas, sw, sw.state());
+        if (!gfx::save_png(snapshot, canvas, &err)) {
+            std::fprintf(stderr, "playplay-console: %s\n", err.c_str());
+            return 1;
+        }
+        std::printf("wrote %s\n", snapshot.c_str());
+        return 0;
+    }
+
+    std::signal(SIGINT, on_signal);
+    std::signal(SIGTERM, on_signal);
+    std::signal(SIGPIPE, SIG_IGN);
+
+    DrmDisplay screen;
+    if (display) {
+        if (screen.open(screen_w, screen_h, &err))
+            std::fprintf(stderr, "playplay-console: screen %s\n", screen.describe().c_str());
+        else
+            std::fprintf(stderr, "playplay-console: no screen (%s); running with the web page only\n", err.c_str());
+    }
+    Keyboard keys;
+    std::fprintf(stderr, "playplay-console: %d keyboard(s)\n", screen.ok() ? keys.open() : 0);
+
+    ControlBus bus;
+    WebControl web(bus);
+    if (listen != "off") {
+        if (web.start(listen, &err))
+            std::fprintf(stderr, "playplay-console: control page on http://%s/\n", listen.c_str());
+        else
+            std::fprintf(stderr, "playplay-console: %s\n", err.c_str());
+    }
+
+    // The web page's picture of the screen, a quarter of 1080p.
+    std::vector<std::byte> small_px(std::size_t(960) * 540 * 4), head_px;
+    core::Frame small;
+    small.desc = {960, 540, core::PixelFormat::BGRA8};
+    small.data = small_px.data();
+    small.stride = 960 * 4;
+    core::Frame headless; // drawn only for the web page when there is no screen
+    if (!screen.ok()) {
+        head_px.resize(std::size_t(1920) * 1080 * 4);
+        headless.desc = {1920, 1080, core::PixelFormat::BGRA8};
+        headless.data = head_px.data();
+        headless.stride = 1920 * 4;
+    }
+
+    const std::int64_t period = 1'000'000'000LL * cfg.rate.den / cfg.rate.num;
+    const std::int64_t start = now_ns();
+    std::int64_t index = 0;
+    while (!g_stop) {
+        for (int k : keys.pressed()) {
+            Command c;
+            if (command_for_key(k, c))
+                sw.apply(c);
+        }
+        for (const Command& c : bus.take())
+            sw.apply(c);
+        // The screen's driver can load after we start: keep looking for it.
+        if (display && !screen.ok() && index > 0 && index % 60 == 0 &&
+            screen.open(screen_w, screen_h, &err)) {
+            std::fprintf(stderr, "playplay-console: screen %s\n", screen.describe().c_str());
+            std::fprintf(stderr, "playplay-console: %d keyboard(s)\n", keys.open());
+        }
+        // Find keyboards plugged in later (about every 10 seconds).
+        if (screen.ok() && index > 0 && index % 300 == 0)
+            keys.open();
+
+        const std::int64_t t0 = now_ns();
+        sw.tick(index);
+        sw.tick_us = (now_ns() - t0) / 1000;
+        if (index % 15 == 0) {
+            sw.poll();
+            sw.selftest = read_selftest(selftest_file);
+        }
+        const State st = sw.state();
+        const std::int64_t due = start + (index + 1) * period;
+        core::Frame& canvas = screen.ok() ? screen.canvas() : headless;
+        const bool share = index % 20 == 0;
+        // Draw the screen only when there is time left in this frame.
+        if ((screen.ok() && now_ns() < due - period / 3) || (!screen.ok() && share)) {
+            mv.draw(canvas, sw, st);
+            screen.present();
+        }
+        if (share) {
+            blit_scaled(canvas, small, {0, 0, 960, 540});
+            bus.publish(st, &small);
+        }
+
+        ++index;
+        std::int64_t next = start + index * period;
+        const std::int64_t now = now_ns();
+        if (now > next + period) {
+            // Fell behind: count it and rejoin the house clock.
+            const std::int64_t behind = (now - next) / period;
+            sw.late += static_cast<std::uint64_t>(behind);
+            index += behind;
+            next = start + index * period;
+        }
+        timespec ts{static_cast<time_t>(next / 1'000'000'000), static_cast<long>(next % 1'000'000'000)};
+        clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &ts, nullptr);
+    }
+    std::fprintf(stderr, "playplay-console: stopping\n");
+    return 0;
+}

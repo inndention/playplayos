@@ -4,5 +4,7 @@
 # Runs inside the finished image tree.
 set -eu
 systemctl enable playplay-selftest.service
+# The operator console takes the machine's screen instead of the text login.
+systemctl enable playplay-console.service
 # Nothing on this box needs a graphical login or printing.
 systemctl mask getty-static.service 2>/dev/null || true

@@ -1,0 +1,192 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The PlayPlay OS authors
+//
+// The operator console: a program/preview switcher on the frame graph, a
+// multiviewer drawn to the machine's own screen, keyboard control and a small
+// web control page. Phase 0 shows the engine working end to end; the full
+// operator interface comes with the phase 2 control surface.
+#pragma once
+
+#include "playplay/core/frame_pool.hpp"
+#include "playplay/core/graph.hpp"
+#include "playplay/gfx/image.hpp"
+#include "playplay/gfx/layer.hpp"
+#include "playplay/gfx/nodes.hpp"
+
+#include <atomic>
+#include <cstdint>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace playplay::link {
+class BrowserInput;
+}
+
+namespace playplay::console {
+
+using core::Frame;
+using core::FrameRef;
+
+/// Picks one of its inputs. A missing input shows a "no signal" slate, so a
+/// source that stops never takes a hole to air.
+class Router final : public core::Node {
+  public:
+    Router(std::string name, std::size_t inputs, core::FramePool& pool);
+    void process(const core::Tick& t, const FrameRef* in, std::size_t n, FrameRef& out) noexcept override;
+    void select(std::uint32_t i) noexcept { sel_ = i; }
+    std::uint32_t selected() const noexcept { return sel_; }
+
+  private:
+    std::uint32_t sel_ = 0;
+    FrameRef slate_;
+};
+
+/// Scale a UYVY or BGRA frame into `dst` (BGRA8) at `area`, nearest sample,
+/// letterboxed to keep its shape. Opaque output.
+void blit_scaled(const Frame& src, Frame& dst, core::Rect area) noexcept;
+
+struct SwitcherConfig {
+    std::uint32_t width = 1280, height = 720;
+    core::Rate rate = core::rates::ntsc_29_97;
+    bool browser = true;
+    std::string browser_backend = "wpe";
+    std::string browser_url;  ///< empty = the installed clock page
+    std::string browser_host; ///< empty = the installed browser host
+};
+
+enum class Op : std::uint8_t {
+    Preview,      ///< value = source index
+    Cut,
+    Auto,         ///< dissolve
+    Wipe,
+    LowerThird,   ///< toggle
+    SetLowerThird,///< text = name, text2 = title
+    Crawl,        ///< toggle
+    SetCrawl,     ///< text
+};
+
+struct Command {
+    Op op = Op::Cut;
+    std::uint32_t value = 0;
+    std::string text, text2;
+};
+
+/// What the operator sees: copied once a frame for the screen and web page.
+struct State {
+    std::vector<std::string> sources;
+    std::uint32_t program = 0, preview = 1;
+    bool in_transition = false;
+    bool lower_third = false, crawl = false;
+    std::string l3_name, l3_title, crawl_text;
+    std::string format;    ///< e.g. "1280x720 29.97"
+    std::string browser;   ///< browser input status
+    std::string selftest;  ///< "passed", "FAILED" or empty
+    std::uint64_t frames = 0, late = 0;
+    std::int64_t tick_us = 0; ///< last tick's work time
+};
+
+class Switcher {
+  public:
+    explicit Switcher(SwitcherConfig cfg);
+    ~Switcher();
+    Switcher(const Switcher&) = delete;
+    Switcher& operator=(const Switcher&) = delete;
+
+    bool build(std::string* error = nullptr);
+    /// Run one frame (engine thread).
+    void tick(std::int64_t index) noexcept;
+    /// Apply an operator command (engine thread, between ticks).
+    void apply(const Command& c);
+    /// Restart a stalled browser now and then (engine thread).
+    void poll();
+
+    State state() const;
+    std::size_t source_count() const noexcept { return sources_.size(); }
+    const FrameRef& source(std::size_t i) const noexcept;
+    const FrameRef& program() const noexcept;
+    const FrameRef& preview() const noexcept;
+    const SwitcherConfig& config() const noexcept { return cfg_; }
+
+    std::uint64_t late = 0;
+    std::int64_t tick_us = 0;
+    std::string selftest;
+
+  private:
+    std::uint32_t preview_bus() const noexcept;
+    SwitcherConfig cfg_;
+    core::FrameDesc video_, bgra_;
+    std::vector<std::unique_ptr<core::FramePool>> pools_;
+    std::unique_ptr<gfx::GraphicLayer> l3_layer_;
+    std::unique_ptr<gfx::Template> l3_;
+    std::unique_ptr<link::BrowserInput> browser_;
+    std::string browser_status_ = "off";
+    core::Graph g_;
+    std::vector<core::NodeId> sources_;
+    std::vector<std::string> names_;
+    core::NodeId bus_[2]{}, mix_{}, dsk1_{}, crawl_{}, dsk2_{};
+    std::string l3_name_ = "PlayPlay OS", l3_title_ = "Operator console", crawl_text_;
+    bool l3_on_ = false, crawl_on_ = false;
+    std::uint64_t frames_ = 0;
+};
+
+/// Draws the multiviewer: preview and program windows with tally, the
+/// sources below, status and the key legend.
+class Multiviewer {
+  public:
+    Multiviewer();
+    ~Multiviewer();
+    void draw(Frame& screen, const Switcher& sw, const State& st);
+
+  private:
+    struct Fonts;
+    std::unique_ptr<Fonts> f_;
+};
+
+/// The keys the console listens for, shared by keyboard and tests.
+/// Returns false if the key means nothing.
+bool command_for_key(int linux_keycode, Command& out);
+
+/// Command queue and state snapshot shared with the web control thread.
+class ControlBus {
+  public:
+    void push(Command c);
+    std::vector<Command> take();
+    void publish(const State& s, const Frame* screen_small);
+    State state() const;
+    /// The last screen picture as a BMP file.
+    std::string screen_bmp() const;
+
+  private:
+    mutable std::mutex m_;
+    std::vector<Command> cmds_;
+    State st_;
+    std::uint32_t w_ = 0, h_ = 0;
+    std::vector<std::uint8_t> px_;
+};
+
+/// Minimal HTTP control server on its own thread: the control page, state as
+/// JSON, commands and a screen picture. Never touches the engine directly.
+class WebControl {
+  public:
+    explicit WebControl(ControlBus& bus) : bus_(bus) {}
+    ~WebControl();
+    bool start(const std::string& listen, std::string* error = nullptr);
+    void stop();
+    /// One request in, one response out (exposed for tests).
+    std::string handle(const std::string& request);
+
+  private:
+    void run();
+    ControlBus& bus_;
+    int fd_ = -1;
+    std::atomic<bool> stop_{false};
+    std::thread th_;
+};
+
+std::string url_decode(const std::string& s);
+std::string json_escape(const std::string& s);
+
+} // namespace playplay::console
