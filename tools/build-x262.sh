@@ -40,6 +40,7 @@ cd "$work/build"
 make -j"$(nproc)"
 make checkasm
 ./checkasm8
-make install-lib-static
+# An inherited DESTDIR (mkosi sets one) would put the prefix inside the image.
+make install-lib-static DESTDIR=
 grep -Eq '#define X264_MPEG2 +1' "$prefix/include/x264_config.h"
 echo "x262 installed to $prefix"
