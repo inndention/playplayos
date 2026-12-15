@@ -261,6 +261,14 @@ void browser_process(const char* host) {
         std::fprintf(stderr, "%s\n", err.c_str());
     LinkSource src("browser", in.receiver());
 
+    // A cold start can be slow (the first boot of a VM reads the browser
+    // libraries from disk), so wait for the first picture before timing.
+    for (int i = 0; i < 300 && !in.receiver().alive(now_ns()); ++i) {
+        usleep(50'000);
+        in.poll();
+    }
+    CHECK(in.receiver().alive(now_ns()));
+
     // Run the house clock for about a second.
     core::FrameRef out;
     std::uint64_t last = 0;
