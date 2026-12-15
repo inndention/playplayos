@@ -6,7 +6,8 @@
 # repository and installs it into the image.
 set -eu
 cmake -S "$SRCDIR/playplay" -B "$BUILDDIR/playplay" -G Ninja \
-    -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX=/usr -DPLAYPLAY_WERROR=ON
+    -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX=/usr -DPLAYPLAY_WERROR=ON \
+    -DPLAYPLAY_BROWSER_WPE=ON
 cmake --build "$BUILDDIR/playplay"
 ctest --test-dir "$BUILDDIR/playplay" --output-on-failure
 DESTDIR="$DESTDIR" cmake --install "$BUILDDIR/playplay"

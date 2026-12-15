@@ -18,6 +18,11 @@ struct Counters {
     std::atomic<std::uint64_t> frames_dropped{0};
     std::atomic<std::uint64_t> frames_repeated{0};
     std::atomic<std::uint64_t> deadline_misses{0};
+    /// Whole-picture processing passes on the CPU: a key, a dissolve, a format
+    /// conversion. Not copies (they make a new picture), but they cost the
+    /// same memory bandwidth, so the benchmark reports them. On the GPU path
+    /// these become shader passes.
+    std::atomic<std::uint64_t> composite_passes{0};
 };
 
 /// The process-wide counters.

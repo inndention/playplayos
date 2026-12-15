@@ -24,6 +24,9 @@ Nothing in phases 0 to 3 touches an on-air machine.
 - [x] Benchmark with per-tier budgets and a budget check
 - [x] CI: GCC and Clang on Debian trixie, sanitizers, gate and benchmark, licence and secrets scans
 - [x] Debian image scaffold (mkosi): RT kernel, A/B slots, data partition, self-test on boot
+- [x] Graphics nodes: bars, downstream keyer, mixer (cut, dissolve, wipe), text, pictures, lower-third template, crawl, with their own air-path gate
+- [x] Browser inputs: frame link (shared memory, zero copy, sound), browser host process with restart, test page backend
+- [ ] WPE WebKit backend compiled and run on Debian (written; first compile is the browser-wpe CI job)
 - [ ] First CI run on GitHub (needs the repository)
 - [ ] First image build and boot in the pilot VM
 - [ ] Parity matrix imported from the previous engine, scrubbed of station details

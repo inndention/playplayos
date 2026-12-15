@@ -11,6 +11,20 @@ target_link_libraries(test_air_path PRIVATE playplay::core playplay_warnings)
 add_test(NAME test_air_path COMMAND test_air_path)
 set_tests_properties(test_air_path PROPERTIES LABELS "gate")
 
+add_executable(test_gfx test_gfx.cpp)
+target_link_libraries(test_gfx PRIVATE playplay::gfx playplay_warnings)
+add_test(NAME test_gfx COMMAND test_gfx)
+
+add_executable(test_gfx_gate test_gfx_gate.cpp ${PROJECT_SOURCE_DIR}/testing/alloc_counter.cpp)
+target_link_libraries(test_gfx_gate PRIVATE playplay::gfx playplay_warnings)
+add_test(NAME test_gfx_gate COMMAND test_gfx_gate)
+set_tests_properties(test_gfx_gate PROPERTIES LABELS "gate")
+
+add_executable(test_link test_link.cpp ${PROJECT_SOURCE_DIR}/testing/alloc_counter.cpp)
+target_link_libraries(test_link PRIVATE playplay::link playplay_warnings)
+add_test(NAME test_link COMMAND test_link $<TARGET_FILE:playplay-browser-host>)
+set_tests_properties(test_link PROPERTIES LABELS "gate")
+
 # The plugin ABI must stay plain C and load with dlopen.
 add_executable(test_plugin_load test_plugin_load.c)
 target_link_libraries(test_plugin_load PRIVATE playplay_plugin_abi ${CMAKE_DL_LIBS})

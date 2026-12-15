@@ -32,7 +32,7 @@ jobs:
       - name: Install build tools
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends build-essential clang cmake ninja-build python3 git ca-certificates
+          apt-get install -y --no-install-recommends build-essential clang cmake ninja-build pkg-config python3 git ca-certificates libfreetype-dev libpng-dev fonts-dejavu-core procps
       - uses: actions/checkout@v4
       - name: Configure
         run: |
@@ -51,7 +51,7 @@ jobs:
       - name: Install build tools
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends build-essential cmake ninja-build python3 git ca-certificates
+          apt-get install -y --no-install-recommends build-essential cmake ninja-build pkg-config python3 git ca-certificates libfreetype-dev libpng-dev fonts-dejavu-core procps
       - uses: actions/checkout@v4
       - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DPLAYPLAY_WERROR=ON -DPLAYPLAY_SANITIZE=ON -DPLAYPLAY_BUILD_BENCH=OFF
       - run: cmake --build build
@@ -65,7 +65,7 @@ jobs:
       - name: Install build tools
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends build-essential cmake ninja-build python3 git ca-certificates
+          apt-get install -y --no-install-recommends build-essential cmake ninja-build pkg-config python3 git ca-certificates libfreetype-dev libpng-dev fonts-dejavu-core procps
       - uses: actions/checkout@v4
       - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DPLAYPLAY_WERROR=ON
       - run: cmake --build build
@@ -75,10 +75,30 @@ jobs:
         run: ./build/bench/bench_graph 200000 | tee bench-result.json
       - name: Check benchmark against the ci budget
         run: python3 tools/check_bench.py bench/budgets.json bench-result.json ci
+      - name: Graphics pass timings at 1080 (reported, not gated yet)
+        run: ./build/bench/bench_gfx 100 | tee bench-gfx.json
       - uses: actions/upload-artifact@v4
         with:
           name: bench-result
-          path: bench-result.json
+          path: |
+            bench-result.json
+            bench-gfx.json
+
+  browser-wpe:
+    name: browser inputs with WPE WebKit
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    steps:
+      - name: Install build tools and WPE WebKit
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential cmake ninja-build pkg-config python3 git \
+            ca-certificates libfreetype-dev libpng-dev fonts-dejavu-core procps \
+            libwpewebkit-2.0-dev libwpe-1.0-dev libwpebackend-fdo-1.0-dev libwayland-dev
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DPLAYPLAY_WERROR=ON -DPLAYPLAY_BROWSER_WPE=ON
+      - run: cmake --build build
+      - run: ctest --test-dir build --output-on-failure
 
   licence-and-secrets:
     name: licence headers and secrets scan

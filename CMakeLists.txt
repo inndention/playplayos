@@ -24,6 +24,8 @@ if(PLAYPLAY_SANITIZE)
 endif()
 
 add_subdirectory(core)
+add_subdirectory(gfx)
+add_subdirectory(link)
 add_subdirectory(plugins)
 
 if(PLAYPLAY_BUILD_TESTS)
@@ -35,6 +37,11 @@ if(PLAYPLAY_BUILD_BENCH)
   add_subdirectory(bench)
 endif()
 
+if(PLAYPLAY_BUILD_TESTS)
+  add_executable(gfx_demo examples/gfx_demo.cpp)
+  target_link_libraries(gfx_demo PRIVATE playplay::gfx playplay::link playplay_warnings)
+endif()
+
 # Install: the self-test runner, tests and benchmark go to libexec so the
 # phase 0 image can check itself on real or virtual hardware.
 include(GNUInstallDirs)
@@ -43,9 +50,11 @@ install(PROGRAMS tools/run-selftest.sh DESTINATION ${PLAYPLAY_LIBEXEC} RENAME ru
 install(FILES bench/budgets.json DESTINATION ${CMAKE_INSTALL_DATADIR}/playplay)
 install(PROGRAMS tools/check_bench.py DESTINATION ${CMAKE_INSTALL_DATADIR}/playplay)
 install(TARGETS pp_null_output LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}/playplay/plugins)
+install(TARGETS playplay-browser-host RUNTIME DESTINATION ${PLAYPLAY_LIBEXEC})
 if(PLAYPLAY_BUILD_TESTS)
-  install(TARGETS test_time test_pool test_graph test_air_path RUNTIME DESTINATION ${PLAYPLAY_LIBEXEC})
+  install(TARGETS test_time test_pool test_graph test_air_path test_gfx test_gfx_gate test_link
+          RUNTIME DESTINATION ${PLAYPLAY_LIBEXEC})
 endif()
 if(PLAYPLAY_BUILD_BENCH)
-  install(TARGETS bench_graph RUNTIME DESTINATION ${PLAYPLAY_LIBEXEC})
+  install(TARGETS bench_graph bench_gfx RUNTIME DESTINATION ${PLAYPLAY_LIBEXEC})
 endif()

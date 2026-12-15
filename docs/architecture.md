@@ -57,6 +57,49 @@ each node once per output frame without allocating, locking or copying.
 | Program glitches (missing, repeated or skipped frames) | 0 |
 | Tick time | within the tier's budget in `bench/budgets.json` |
 
+## Graphics
+
+Graphics live in `gfx/` and are ordinary frame graph nodes. A graphic is drawn
+into a premultiplied BGRA8 frame with an *active* rectangle, so keying only
+touches the pixels that carry the graphic.
+
+- `DownstreamKeyer` keys a graphic over the programme. When it is off it
+  passes the programme frame through untouched, with no copy.
+- `Mixer` takes two sources. A cut swaps a pointer; a dissolve or wipe writes
+  one pooled frame per tick.
+- `GraphicLayer` hands finished graphics from a control thread to the air
+  path through a lock-free queue. `Template` redraws only when a field
+  changes (the lower third is one), and `Ticker` renders its strip once and
+  moves it by the tick number, so a crawl costs one key pass per frame.
+- Text uses FreeType; pictures are PNG.
+
+Keying works directly on UYVY 4:2:2 in BT.709 limited range: each pixel
+pair's chroma is blended with the average of the pair's two alphas.
+
+## Browser inputs
+
+Any web page can be an input. `BrowserInput` starts `playplay-browser-host`
+as a separate process and talks to it over two channels:
+
+- **The frame link** (`link/`): a sealed memfd holding a header, a ring of
+  picture slots and a float audio ring. Slots move Free → Writing → Ready →
+  Reading → Free with atomic compare-and-swap. The receiving side maps the
+  slots straight into a `FramePool`, so a page's picture reaches the graph
+  with zero copies, and every index read from shared memory is range-checked
+  because the browser side is untrusted.
+- **A control socket** for "load this address" and "reload".
+
+`LinkSource` is the graph node. It takes the newest picture each tick
+(repeating the last one if none arrived) and pulls exactly one frame of
+sound. If the host dies or stops sending its heartbeat for 10 seconds,
+the input restarts it with growing back-off (1 to 30 s) while the last good
+picture stays on air.
+
+Backends: `test` (moving picture and a 1 kHz tone, used by CI) and `wpe`
+(WPE WebKit with the headless fdo backend, built when its packages are
+present). Next: DMA-BUF hand-off to the GPU and a PipeWire sink per page so
+page audio joins the house mix.
+
 ## The operating system
 
 | Layer | What runs there |

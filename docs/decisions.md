@@ -15,3 +15,6 @@ Decisions that shape the whole project, in the order they were made.
 | 9 | libobs is not used. Scenes, sources and transitions are rebuilt as video core nodes. | 2026-12-14 |
 | 10 | A clean rebuild in a new repository. The previous Windows engine and its parity matrix are the specification; no code is ported. | 2026-12-14 |
 | 11 | Every layer of the OS, from kernel to screen, is chosen and tuned for video handling. | 2026-12-14 |
+| 12 | Graphics (keyers, mixer transitions, text, lower thirds, crawls) are video core nodes, built in phase 0 ahead of phase 1. Graphics are premultiplied BGRA; keying is done in BT.709 limited range straight onto the 4:2:2 picture. | 2026-12-15 |
+| 13 | Any web page can be assigned to any input as a native browser source. Each page runs in its own browser host process, drawn offscreen with no display, so a crashed or hung page never stops the air path; it is restarted and the last good picture is held. | 2026-12-15 |
+| 14 | The browser engine is WPE WebKit (Debian packages it), not Chromium Embedded Framework. Pictures cross a shared-memory frame link now; GPU (DMA-BUF) hand-off and per-page sound routing through PipeWire follow in phase 1. | 2026-12-15 |

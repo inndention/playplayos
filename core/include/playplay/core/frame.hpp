@@ -21,6 +21,7 @@ enum class PixelFormat : std::uint8_t {
     UYVY,    ///< 8-bit 4:2:2, SDI 8-bit
     V210,    ///< 10-bit 4:2:2 packed, SDI 10-bit
     RGBA16F, ///< half-float RGBA, the compositor's working format
+    BGRA8,   ///< 8-bit premultiplied BGRA: graphics, browser pages, overlays
 };
 
 enum class ColourSpace : std::uint8_t { BT601, BT709, BT2020 };
@@ -57,6 +58,16 @@ struct Ancillary {
     std::array<std::uint8_t, 256> scte104{}; ///< raw SCTE-104 message for this frame, if any
 };
 
+/// A rectangle in pixels. An empty rectangle (w or h zero) means "all of it".
+struct Rect {
+    std::uint32_t x = 0, y = 0, w = 0, h = 0;
+    constexpr bool empty() const noexcept { return w == 0 || h == 0; }
+    friend constexpr bool operator==(const Rect&, const Rect&) = default;
+};
+
+/// Bytes per row of the first plane of a tightly packed frame of `d`.
+std::uint32_t frame_stride(const FrameDesc& d) noexcept;
+
 class FramePool;
 
 /// One frame. Owned by a FramePool; nodes only ever see it through FrameRef.
@@ -66,6 +77,8 @@ struct Frame {
     std::byte* data = nullptr; ///< CPU pixels (MemoryKind::Cpu)
     int dmabuf_fd = -1;        ///< GPU handle (MemoryKind::DmaBuf), phase 1
     std::int64_t index = 0;    ///< frame number on the house clock
+    std::uint32_t stride = 0;  ///< bytes per row of the first plane
+    Rect active{};             ///< graphics: the only area with any coverage; empty = all
     Ancillary anc{};
 
     // Pool bookkeeping. Not for nodes.
