@@ -32,7 +32,7 @@ jobs:
       - name: Install build tools
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends build-essential clang cmake ninja-build pkg-config python3 git ca-certificates libfreetype-dev libpng-dev fonts-dejavu-core procps libdrm-dev
+          apt-get install -y --no-install-recommends build-essential clang cmake ninja-build pkg-config python3 git ca-certificates libfreetype-dev libpng-dev fonts-dejavu-core procps libdrm-dev libssl-dev
       - uses: actions/checkout@v4
       - name: Configure
         run: |
@@ -51,7 +51,7 @@ jobs:
       - name: Install build tools
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends build-essential cmake ninja-build pkg-config python3 git ca-certificates libfreetype-dev libpng-dev fonts-dejavu-core procps libdrm-dev
+          apt-get install -y --no-install-recommends build-essential cmake ninja-build pkg-config python3 git ca-certificates libfreetype-dev libpng-dev fonts-dejavu-core procps libdrm-dev libssl-dev
       - uses: actions/checkout@v4
       - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DPLAYPLAY_WERROR=ON -DPLAYPLAY_SANITIZE=ON -DPLAYPLAY_BUILD_BENCH=OFF
       - run: cmake --build build
@@ -65,7 +65,7 @@ jobs:
       - name: Install build tools
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends build-essential cmake ninja-build pkg-config python3 git ca-certificates libfreetype-dev libpng-dev fonts-dejavu-core procps libdrm-dev
+          apt-get install -y --no-install-recommends build-essential cmake ninja-build pkg-config python3 git ca-certificates libfreetype-dev libpng-dev fonts-dejavu-core procps libdrm-dev libssl-dev
       - uses: actions/checkout@v4
       - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DPLAYPLAY_WERROR=ON
       - run: cmake --build build
@@ -93,7 +93,7 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends build-essential cmake ninja-build pkg-config python3 git \
-            ca-certificates libfreetype-dev libpng-dev fonts-dejavu-core procps libdrm-dev \
+            ca-certificates libfreetype-dev libpng-dev fonts-dejavu-core procps libdrm-dev libssl-dev \
             libwpewebkit-2.0-dev libwpe-1.0-dev libwpebackend-fdo-1.0-dev libwayland-dev
       - uses: actions/checkout@v4
       - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DPLAYPLAY_WERROR=ON -DPLAYPLAY_BROWSER_WPE=ON
@@ -108,7 +108,7 @@ jobs:
       - name: Install build tools
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends build-essential nasm cmake ninja-build pkg-config python3 git ca-certificates libfreetype-dev libpng-dev fonts-dejavu-core procps libdrm-dev ffmpeg
+          apt-get install -y --no-install-recommends build-essential nasm cmake ninja-build pkg-config python3 git ca-certificates libfreetype-dev libpng-dev fonts-dejavu-core procps libdrm-dev libssl-dev ffmpeg
       - uses: actions/checkout@v4
         with:
           submodules: true
@@ -125,6 +125,12 @@ jobs:
           grep -q "ATSC A53 Part 4 Closed Captions" frames.txt
           grep -q "active_format=8" frames.txt
           grep -q "top_field_first=1" frames.txt
+      - name: An outside decoder reads the cast stream cleanly
+        run: |
+          build/tests/test_cast_encode cast.ts
+          ffmpeg -v error -xerror -i cast.ts -f null -
+          ffprobe -v error -show_entries stream=codec_name,profile,width,height -of compact cast.ts | tee cast.txt
+          grep -q "codec_name=h264" cast.txt
 
   licence-and-secrets:
     name: licence headers and secrets scan

@@ -27,7 +27,7 @@ set_target_properties(x262 PROPERTIES
   INTERFACE_INCLUDE_DIRECTORIES ${X262_INCLUDE_DIR}
   INTERFACE_LINK_LIBRARIES "Threads::Threads;m;${CMAKE_DL_LIBS}")
 
-add_library(playplay_encode src/mpeg2.cpp)
+add_library(playplay_encode src/mpeg2.cpp src/h264.cpp)
 add_library(playplay::encode ALIAS playplay_encode)
 target_include_directories(playplay_encode PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>

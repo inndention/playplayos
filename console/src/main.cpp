@@ -5,6 +5,8 @@
 // clock, draws the multiviewer on the machine's screen, takes keys from the
 // keyboard and commands from the web control page.
 #include "devices.hpp"
+#include "playplay/cast/discover.hpp"
+#include "playplay/console/cast_hub.hpp"
 #include "playplay/console/console.hpp"
 #include "playplay/console/desktop.hpp"
 
@@ -35,10 +37,12 @@ void usage() {
                  "usage: playplay-console [--format 720|1080] [--rate 29.97|30|25|59.94] [--listen ADDR:PORT|off]\n"
                  "                        [--no-browser] [--browser-url URL] [--browser-backend wpe|test]\n"
                  "                        [--screen WxH] [--no-display] [--selftest-file PATH]\n"
+                 "                        [--cast-port PORT|off] [--cast-host ADDR] [--cast-kbps N]\n"
                  "       playplay-console --snapshot OUT.png [--frames N] [--ops preview:3,auto,l3,crawl]\n"
                  "                        [--open APP,..] [--close APP,..] [--launcher] [--search TEXT]\n"
-                 "                        [--click NAME,..] [--pointer X,Y] [--multiviewer-only] ...\n"
-                 "       apps: multiviewer switcher graphics browser web health\n");
+                 "                        [--click NAME,..] [--pointer X,Y] [--multiviewer-only]\n"
+                 "                        [--demo-screens] ...\n"
+                 "       apps: multiviewer switcher graphics browser web health cast\n");
 }
 
 bool parse_size(const char* s, std::uint32_t& w, std::uint32_t& h) {
@@ -99,6 +103,8 @@ bool parse_apps(const std::string& s, std::vector<App>& out) {
             out.push_back(App::WebPage);
         else if (a == "health")
             out.push_back(App::Health);
+        else if (a == "cast")
+            out.push_back(App::Cast);
         else
             return false;
         at = comma + 1;
@@ -134,7 +140,8 @@ int main(int argc, char** argv) {
     std::string listen = "127.0.0.1:8080", snapshot, selftest_file = "/run/playplay/selftest-result";
     std::uint32_t screen_w = 0, screen_h = 0;
     std::int64_t frames = 120;
-    bool display = true, launcher = false, mv_only = false;
+    bool display = true, launcher = false, mv_only = false, demo_screens = false;
+    CastHub::Options cast_opt;
     std::vector<Command> ops;
     std::vector<App> open_apps, close_apps;
     std::vector<std::string> clicks;
@@ -206,6 +213,23 @@ int main(int argc, char** argv) {
                 usage();
                 return 2;
             }
+        } else if (a == "--cast-port") {
+            const std::string p = need();
+            const long n = std::atol(p.c_str());
+            if (p == "off")
+                cast_opt.network = false;
+            else if (n > 0 && n < 65536)
+                cast_opt.port = static_cast<std::uint16_t>(n);
+            else {
+                usage();
+                return 2;
+            }
+        } else if (a == "--cast-host") {
+            cast_opt.stream_host = need();
+        } else if (a == "--cast-kbps") {
+            cast_opt.bitrate_kbps = std::max(500, std::min(40000, std::atoi(need().c_str())));
+        } else if (a == "--demo-screens") {
+            demo_screens = true;
         } else if (a == "--multiviewer-only") {
             mv_only = true;
         } else if (a == "--ops") {
@@ -233,6 +257,32 @@ int main(int argc, char** argv) {
     Desktop desk(dcfg);
 
     if (!snapshot.empty()) {
+        CastHub::Options off = cast_opt;
+        off.network = false;
+        CastHub hub(off);
+        if (demo_screens) {
+            // Made-up screens, so a picture of the Cast window has rows to show.
+            cast::Screen a;
+            a.kind = cast::ScreenKind::Dlna;
+            a.id = "demo:tv";
+            a.name = "Lobby TV";
+            a.model = "Smart TV 55";
+            a.address = "192.0.2.20";
+            hub.add_screen(a);
+            cast::Screen b;
+            b.kind = cast::ScreenKind::Chromecast;
+            b.id = "demo:cc";
+            b.name = "Studio monitor";
+            b.model = "Chromecast";
+            b.address = "192.0.2.21";
+            b.port = 8009;
+            hub.add_screen(b);
+        }
+        auto state = [&]() {
+            State s = sw.state();
+            hub.fill(s);
+            return s;
+        };
         // Offline: run the graph as fast as it goes, apply the ops spread out,
         // then draw one multiviewer picture.
         const std::uint32_t w = screen_w ? screen_w : 1920, h = screen_h ? screen_h : 1080;
@@ -256,14 +306,14 @@ int main(int argc, char** argv) {
         }
         sw.selftest = read_selftest(selftest_file);
         if (mv_only) {
-            mv.draw(canvas, sw, sw.state());
+            mv.draw(canvas, sw, state());
         } else {
             for (App a : close_apps)
                 desk.close(a);
             for (App a : open_apps)
                 desk.open(a);
             desk.show_pointer = pointer_x >= 0;
-            desk.draw(canvas, sw, sw.state());
+            desk.draw(canvas, sw, state());
             // Click through the named places, letting the engine catch up.
             std::int64_t at = frames;
             for (const std::string& name : clicks) {
@@ -276,10 +326,11 @@ int main(int argc, char** argv) {
                 desk.pointer_button(true);
                 desk.pointer_button(false);
                 for (const Command& c : desk.take_commands())
-                    sw.apply(c);
+                    if (!hub.apply(c))
+                        sw.apply(c);
                 for (int k = 0; k < 40; ++k)
                     sw.tick(at++);
-                desk.draw(canvas, sw, sw.state());
+                desk.draw(canvas, sw, state());
             }
             if (launcher && !desk.launcher_open())
                 desk.toggle_launcher();
@@ -287,7 +338,7 @@ int main(int argc, char** argv) {
                 desk.set_search(search);
             if (pointer_x >= 0)
                 desk.pointer_move(pointer_x, pointer_y);
-            desk.draw(canvas, sw, sw.state());
+            desk.draw(canvas, sw, state());
         }
         if (!gfx::save_png(snapshot, canvas, &err)) {
             std::fprintf(stderr, "playplay-console: %s\n", err.c_str());
@@ -327,6 +378,13 @@ int main(int argc, char** argv) {
         desk.show_pointer = false;
     }
 
+    CastHub hub(cast_opt);
+    std::fprintf(stderr, "playplay-console: %s\n", [&] {
+        State s;
+        hub.fill(s);
+        return s.cast;
+    }().c_str());
+
     ControlBus bus;
     WebControl web(bus);
     if (listen != "off") {
@@ -363,9 +421,11 @@ int main(int argc, char** argv) {
                     desk.pointer_button(e.down);
             }
         for (const Command& c : desk.take_commands())
-            sw.apply(c);
+            if (!hub.apply(c))
+                sw.apply(c);
         for (const Command& c : bus.take())
-            sw.apply(c);
+            if (!hub.apply(c))
+                sw.apply(c);
         // The screen's driver can load after we start: keep looking for it.
         if (display && !screen.ok() && index > 0 && index % 60 == 0 &&
             screen.open(screen_w, screen_h, &err)) {
@@ -380,11 +440,13 @@ int main(int argc, char** argv) {
         const std::int64_t t0 = now_ns();
         sw.tick(index);
         sw.tick_us = (now_ns() - t0) / 1000;
+        hub.offer(sw.program());
         if (index % 15 == 0) {
             sw.poll();
             sw.selftest = read_selftest(selftest_file);
         }
-        const State st = sw.state();
+        State st = sw.state();
+        hub.fill(st);
         const std::int64_t due = start + (index + 1) * period;
         core::Frame& canvas = screen.ok() ? screen.canvas() : headless;
         const bool share = index % 20 == 0;

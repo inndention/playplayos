@@ -28,6 +28,7 @@ The tools:
 | Browser inputs | Change the page the browser source shows, reload it, put it on preview |
 | Web page | Look at any web page; "Use as browser input" sends it to the browser source |
 | System health | Self-test, timing, late frames, load, memory, kernel |
+| Cast to screens | Smart TVs and Chromecasts on the network; Cast or Stop each one (see [casting](casting.md)) |
 
 The console starts with the multiviewer, switcher and graphics open.
 
@@ -43,4 +44,5 @@ clears it and Esc leaves it.
 `playplay-console --snapshot out.png` draws the desktop to a PNG, for checks
 and documentation. `--open`, `--close`, `--launcher`, `--search`, `--click`
 and `--pointer` set the scene; `--multiviewer-only` draws the bare
-multiviewer.
+multiviewer. `--demo-screens` adds two made-up screens so the Cast window has
+rows to show.

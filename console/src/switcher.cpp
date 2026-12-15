@@ -193,6 +193,10 @@ void Switcher::apply(const Command& c) {
         if (browser_)
             browser_->reload();
         break;
+    case Op::CastScan:
+    case Op::CastStart:
+    case Op::CastStop:
+        break; // the console's cast hub handles these
     }
 }
 

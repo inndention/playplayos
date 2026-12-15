@@ -135,7 +135,16 @@ std::string state_json(const State& s) {
          "\",\"crawl_text\":\"" + json_escape(s.crawl_text) + "\",\"format\":\"" + json_escape(s.format) +
          "\",\"browser\":\"" + json_escape(s.browser) + "\",\"selftest\":\"" + json_escape(s.selftest) +
          "\",\"frames\":" + std::to_string(s.frames) + ",\"late\":" + std::to_string(s.late) +
-         ",\"tick_us\":" + std::to_string(s.tick_us) + "}";
+         ",\"tick_us\":" + std::to_string(s.tick_us) + ",\"cast\":\"" + json_escape(s.cast) +
+         "\",\"cast_scanning\":" + (s.cast_scanning ? "true" : "false") + ",\"screens\":[";
+    for (std::size_t i = 0; i < s.screens.size(); ++i) {
+        const CastScreen& sc = s.screens[i];
+        j += std::string(i ? "," : "") + "{\"id\":\"" + json_escape(sc.id) + "\",\"name\":\"" + json_escape(sc.name) +
+             "\",\"kind\":\"" + json_escape(sc.kind) + "\",\"model\":\"" + json_escape(sc.model) +
+             "\",\"address\":\"" + json_escape(sc.address) + "\",\"state\":\"" + json_escape(sc.state) +
+             "\",\"casting\":" + (sc.casting ? "true" : "false") + "}";
+    }
+    j += "]}";
     return j;
 }
 
@@ -212,6 +221,13 @@ std::string WebControl::handle(const std::string& req) {
             c.text = args["text"].substr(0, 2000);
             if (c.text.empty())
                 return response(400, "text/plain", "empty text\n");
+        } else if (op == "castscan") {
+            c.op = Op::CastScan;
+        } else if (op == "cast" || op == "caststop") {
+            c.op = op == "cast" ? Op::CastStart : Op::CastStop;
+            c.text = args["id"].substr(0, 200);
+            if (c.text.empty())
+                return response(400, "text/plain", "no screen id\n");
         } else {
             return response(400, "text/plain", "unknown op\n");
         }

@@ -86,6 +86,7 @@ const char* app_blurb(App a) {
     case App::BrowserInputs: return "Web pages as live sources";
     case App::WebPage: return "Look at any web page";
     case App::Health: return "Self-test, timing and the machine";
+    case App::Cast: return "Send program to TVs and Chromecasts";
     }
     return "";
 }
@@ -98,6 +99,7 @@ Colour app_colour(App a) {
     case App::BrowserInputs: return {20, 160, 150, 255};
     case App::WebPage: return {40, 150, 210, 255};
     case App::Health: return {40, 170, 80, 255};
+    case App::Cast: return {230, 130, 40, 255};
     }
     return kDim;
 }
@@ -110,6 +112,7 @@ const char* app_letter(App a) {
     case App::BrowserInputs: return "B";
     case App::WebPage: return "W";
     case App::Health: return "H";
+    case App::Cast: return "C";
     }
     return "?";
 }
@@ -122,6 +125,7 @@ const std::vector<Group>& groups() {
     static const std::vector<Group> g = {
         {"AIR", {App::Switcher, App::Multiviewer, App::Graphics}},
         {"INPUTS", {App::BrowserInputs, App::WebPage}},
+        {"OUTPUTS", {App::Cast}},
         {"SYSTEM", {App::Health}},
     };
     return g;
@@ -202,6 +206,8 @@ enum class Act : std::uint8_t {
     BrowserPreview, // value = source
     WebGo,
     WebToInput,
+    CastScan,
+    CastToggle, // value = row in the Cast window
 };
 
 } // namespace
@@ -214,6 +220,7 @@ const char* app_name(App a) noexcept {
     case App::BrowserInputs: return "Browser inputs";
     case App::WebPage: return "Web page";
     case App::Health: return "System health";
+    case App::Cast: return "Cast to screens";
     }
     return "";
 }
@@ -357,6 +364,7 @@ void Desktop::place_default(Win& w) {
     case App::BrowserInputs: f = {0.16, 0.10, 0.42, 0.58}; break;
     case App::WebPage: f = {0.20, 0.06, 0.52, 0.66}; break;
     case App::Health: f = {0.30, 0.16, 0.30, 0.52}; break;
+    case App::Cast: f = {0.24, 0.12, 0.38, 0.56}; break;
     }
     w.x = std::int32_t(f.x * W);
     w.y = std::int32_t(f.y * H);
@@ -534,6 +542,11 @@ void Desktop::click_hot(const Hot& h) {
     case Act::BrowserReload: out_.push_back({Op::BrowserReload, 0, {}, {}}); break;
     case Act::BrowserPreview: out_.push_back({Op::Preview, h.value, {}, {}}); break;
     case Act::WebGo: submit_field(WebUrl); break;
+    case Act::CastScan: out_.push_back({Op::CastScan, 0, {}, {}}); break;
+    case Act::CastToggle:
+        if (h.value / 2 < cast_ids_.size())
+            out_.push_back({(h.value & 1) ? Op::CastStop : Op::CastStart, 0, cast_ids_[h.value / 2], {}});
+        break;
     case Act::WebToInput: {
         const std::string url = as_address(fields_[WebUrl]);
         if (!url.empty()) {
@@ -1122,6 +1135,49 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
         else
             gfx::fill_rect_bgra(v, area, {255, 255, 255, 255});
         frame_rect(v, area, 1, kBorderOff);
+        break;
+    }
+
+    case App::Cast: {
+        std::uint32_t y = m;
+        const std::uint32_t sbw = std::max(150u, VW / 4);
+        put(sf, m, y + (bh - (text ? sf.line_height() : 12)) / 2, st.cast, kDim);
+        button({VW > sbw + m ? VW - sbw - m : 0, y, sbw, bh}, st.cast_scanning ? "Searching..." : "Search again",
+               Act::CastScan, 0, "scan");
+        y += bh + m;
+        gfx::fill_rect_bgra(v, {m, y, VW > 2 * m ? VW - 2 * m : 0, 1}, {34, 37, 48, 255});
+        y += m;
+        cast_ids_.clear();
+        if (st.screens.empty()) {
+            put(uf, m, y, "No screens found yet.", kText);
+            y += (text ? uf.line_height() : 14) + m / 2;
+            put(sf, m, y, "Smart TVs and Chromecasts show up here when they are on and on this network.", kDim);
+            break;
+        }
+        const std::uint32_t lh = text ? sf.line_height() : 12;
+        const std::uint32_t rh = std::max(bh + m, (text ? bf.line_height() : 14) + 2 * lh + m);
+        const std::uint32_t cbw = std::max(90u, VW / 7);
+        for (const CastScreen& sc : st.screens) {
+            if (y + rh > VH)
+                break;
+            const std::uint32_t row = std::uint32_t(cast_ids_.size());
+            cast_ids_.push_back(sc.id);
+            put(bf, m, y, sc.name, kText);
+            std::string about = sc.kind;
+            if (!sc.model.empty() && sc.model != sc.name && sc.model != sc.kind)
+                about += "  " + sc.model;
+            about += "  " + sc.address;
+            put(sf, m, y + (text ? bf.line_height() : 14), about, kDim);
+            if (!sc.state.empty()) {
+                const Colour c = sc.state == "playing" ? kGreen : sc.state.rfind("failed", 0) == 0 ? kAccent : kText;
+                put(sf, m, y + (text ? bf.line_height() : 14) + lh, sc.state, c);
+            }
+            button({VW > cbw + m ? VW - cbw - m : 0, y + (rh - m - bh) / 2, cbw, bh}, sc.casting ? "Stop" : "Cast",
+                   Act::CastToggle, row * 2 + (sc.casting ? 1u : 0u), "cast." + std::to_string(row),
+                   sc.casting ? std::optional<Colour>(Colour{200, 110, 30, 255}) : std::nullopt);
+            y += rh;
+            gfx::fill_rect_bgra(v, {m, y - m / 2, VW > 2 * m ? VW - 2 * m : 0, 1}, {34, 37, 48, 255});
+        }
         break;
     }
 

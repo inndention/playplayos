@@ -68,12 +68,22 @@ enum class Op : std::uint8_t {
     SetCrawl,     ///< text
     BrowserUrl,   ///< text = the address the browser input loads
     BrowserReload,
+    CastScan,     ///< look for screens on the network now
+    CastStart,    ///< text = screen id: send program to it
+    CastStop,     ///< text = screen id
 };
 
 struct Command {
     Op op = Op::Cut;
     std::uint32_t value = 0;
     std::string text, text2;
+};
+
+/// A screen on the network that program can be cast to.
+struct CastScreen {
+    std::string id, name, kind, model, address;
+    std::string state; ///< "", "connecting", "playing", "stopped" or "failed: why"
+    bool casting = false;
 };
 
 /// What the operator sees: copied once a frame for the screen and web page.
@@ -89,6 +99,10 @@ struct State {
     std::string selftest;  ///< "passed", "FAILED" or empty
     std::uint64_t frames = 0, late = 0;
     std::int64_t tick_us = 0; ///< last tick's work time
+    // Casting (filled by the program, not the switcher).
+    std::vector<CastScreen> screens;
+    std::string cast;          ///< where the stream is, or why casting is off
+    bool cast_scanning = false;
 };
 
 class Switcher {

@@ -39,4 +39,12 @@ if(PLAYPLAY_HAVE_MPEG2)
   add_executable(test_mpeg2 test_mpeg2.cpp ${PROJECT_SOURCE_DIR}/testing/alloc_counter.cpp)
   target_link_libraries(test_mpeg2 PRIVATE playplay::encode playplay::gfx playplay_warnings)
   add_test(NAME test_mpeg2 COMMAND test_mpeg2)
+
+  add_executable(test_cast_encode test_cast_encode.cpp)
+  target_link_libraries(test_cast_encode PRIVATE playplay::cast playplay_warnings)
+  add_test(NAME test_cast_encode COMMAND test_cast_encode)
 endif()
+
+add_executable(test_cast test_cast.cpp)
+target_link_libraries(test_cast PRIVATE playplay::cast playplay_warnings)
+add_test(NAME test_cast COMMAND test_cast)

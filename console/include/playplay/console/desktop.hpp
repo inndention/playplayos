@@ -28,8 +28,9 @@ enum class App : std::uint8_t {
     BrowserInputs,
     WebPage,
     Health,
+    Cast,
 };
-inline constexpr std::size_t kAppCount = 6;
+inline constexpr std::size_t kAppCount = 7;
 
 /// The app's name as the launcher and taskbar show it.
 const char* app_name(App a) noexcept;
@@ -150,6 +151,7 @@ class Desktop {
     std::array<std::string, 5> fields_;
     std::array<bool, 5> edited_{}; // typed into since last sent
     std::int64_t frame_ = 0;
+    std::vector<std::string> cast_ids_; // the Cast window's rows, last frame
 };
 
 } // namespace playplay::console

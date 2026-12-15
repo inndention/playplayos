@@ -4,6 +4,8 @@
 // The operator console without a screen: switching, tally, scaling, keys and
 // the web control's request handling.
 #include "check.hpp"
+#include "playplay/cast/discover.hpp"
+#include "playplay/console/cast_hub.hpp"
 #include "playplay/console/console.hpp"
 #include "playplay/console/desktop.hpp"
 
@@ -291,6 +293,52 @@ int main() {
         CHECK(click(dk, "win.graphics.close"));
         CHECK(!has(dk, App::Graphics));
         CHECK_EQ(dk.windows().size(), std::size_t{4});
+
+        // Cast to screens: the window lists screens and asks for a cast.
+        // The hub runs without the network here, so it reports that.
+        CastHub::Options co;
+        co.network = false;
+        CastHub hub(co);
+        cast::Screen tv;
+        tv.kind = cast::ScreenKind::Dlna;
+        tv.id = "uuid:test";
+        tv.name = "Test TV";
+        tv.address = "192.0.2.5";
+        hub.add_screen(tv);
+        auto draw_cast = [&]() {
+            State cs = sw.state();
+            hub.fill(cs);
+            dk.draw(canvas, sw, cs);
+            return cs;
+        };
+        dk.open(App::Cast);
+        State cst = draw_cast();
+        CHECK_EQ(cst.screens.size(), std::size_t{1});
+        CHECK(!cst.cast.empty());
+        CHECK(click(dk, "cast to screens.cast.0"));
+        auto ccmds = dk.take_commands();
+        CHECK_EQ(ccmds.size(), std::size_t{1});
+        if (ccmds.size() == 1) {
+            CHECK(ccmds[0].op == Op::CastStart);
+            CHECK(ccmds[0].text == "uuid:test");
+            CHECK(hub.apply(ccmds[0]));
+        }
+        cst = draw_cast();
+        CHECK(cst.screens.size() == 1 && cst.screens[0].state.rfind("failed", 0) == 0);
+        CHECK(click(dk, "cast to screens.scan"));
+        ccmds = dk.take_commands();
+        CHECK(ccmds.size() == 1 && ccmds[0].op == Op::CastScan);
+        CHECK(!hub.apply(Command{Op::Cut, 0, {}, {}}));
+        hub.offer(sw.program());
+        CHECK(!hub.streaming());
+
+        // The web page can cast too.
+        ControlBus cbus;
+        WebControl cweb(cbus);
+        CHECK_EQ(status(cweb.handle(req("POST", "/api/cmd?op=cast&id=uuid%3Atest"))), 200);
+        CHECK_EQ(status(cweb.handle(req("POST", "/api/cmd?op=cast"))), 400);
+        const auto cgot = cbus.take();
+        CHECK(cgot.size() == 1 && cgot[0].op == Op::CastStart && cgot[0].text == "uuid:test");
     }
 
     CHECK_DONE();

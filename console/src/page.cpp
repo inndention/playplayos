@@ -27,6 +27,9 @@ button.take{font-weight:700;min-width:84px}
 button.on{outline:2px solid #ffaa00}
 input{font:inherit;width:100%;box-sizing:border-box;margin:4px 0;padding:8px;border-radius:5px;border:1px solid #3a3f4c;background:#12141a;color:inherit}
 #status{color:#8c92a0;font-size:13px}
+.note{color:#8c92a0;font-size:13px;margin-bottom:8px}
+.scr{display:flex;align-items:center;gap:8px;margin-bottom:6px}.scr span{flex:1}
+.scr small{color:#8c92a0}.scr .live{color:#1e9e50}.scr .bad{color:#ffaa00}
 @media (max-width:800px){main{grid-template-columns:1fr}}
 </style></head><body>
 <header><b>PlayPlay OS</b><span id="status">connecting…</span></header>
@@ -41,6 +44,8 @@ input{font:inherit;width:100%;box-sizing:border-box;margin:4px 0;padding:8px;bor
 <div class="row"><button id="l3set">Update text</button><button id="l3">On / off</button></div></section>
 <section><h2>CRAWL</h2><input id="crawltext" placeholder="Crawl text" maxlength="2000">
 <div class="row"><button id="crawlset">Update text</button><button id="crawl">On / off</button></div></section>
+<section><h2>CAST TO SCREENS</h2><div id="castnote" class="note"></div><div id="screens"></div>
+<div class="row"><button id="castscan">Search again</button></div></section>
 </div></main>
 <script>
 "use strict";
@@ -54,6 +59,7 @@ document.querySelectorAll("[data-op]").forEach(b => b.onclick = () => cmd({op: b
 q("l3").onclick = () => cmd({op: "l3"});
 q("crawl").onclick = () => cmd({op: "crawl"});
 q("l3set").onclick = () => cmd({op: "l3set", name: q("l3name").value, title: q("l3title").value});
+q("castscan").onclick = () => cmd({op: "castscan"});
 q("crawlset").onclick = () => { if (q("crawltext").value) cmd({op: "crawlset", text: q("crawltext").value}); };
 let filled = false;
 async function refresh() {
@@ -72,6 +78,21 @@ async function refresh() {
     q("l3").classList.toggle("on", s.lower_third);
     q("crawl").classList.toggle("on", s.crawl);
     if (!filled) { q("l3name").value = s.l3_name; q("l3title").value = s.l3_title; q("crawltext").value = s.crawl_text; filled = true; }
+    q("castnote").textContent = s.cast + (s.cast_scanning ? " · searching…" : "");
+    const scr = q("screens");
+    scr.replaceChildren(...s.screens.map(d => {
+      const row = document.createElement("div"); row.className = "scr";
+      const t = document.createElement("span");
+      t.append(d.name + " ");
+      const sm = document.createElement("small"); sm.textContent = d.kind + (d.model ? " · " + d.model : "") + " · " + d.address; t.append(sm);
+      if (d.state) { const st = document.createElement("div"); st.textContent = d.state;
+        st.className = d.state === "playing" ? "live" : d.state.startsWith("failed") ? "bad" : ""; t.append(st); }
+      const b = document.createElement("button");
+      b.textContent = d.casting ? "Stop" : "Cast";
+      b.onclick = () => cmd({op: d.casting ? "caststop" : "cast", id: d.id});
+      row.append(t, b); return row;
+    }));
+    if (!s.screens.length) scr.textContent = "No screens found yet.";
     q("status").textContent = s.format + " · frames " + s.frames + " · late " + s.late +
       (s.selftest ? " · self-test " + s.selftest : "") + " · browser " + s.browser;
   } catch (e) { q("status").textContent = "not connected"; }

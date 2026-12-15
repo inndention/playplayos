@@ -12,12 +12,13 @@ echo "PlayPlay OS self-test on $(uname -n), kernel $(uname -r)"
 fail=0
 # Each test gets a time limit, so one stuck test can't hold up the rest.
 limit=300
-for t in test_time test_pool test_graph test_air_path test_gfx test_gfx_gate test_console; do
+for t in test_time test_pool test_graph test_air_path test_gfx test_gfx_gate test_console test_cast; do
     if timeout "$limit" "$dir/$t" >/dev/null 2>"$out/$t.err"; then echo "  pass  $t"; else echo "  FAIL  $t"; head -n 30 "$out/$t.err"; fail=1; fi
 done
-if [ -x "$dir/test_mpeg2" ]; then
-    if timeout "$limit" "$dir/test_mpeg2" >/dev/null 2>"$out/test_mpeg2.err"; then echo "  pass  test_mpeg2"; else echo "  FAIL  test_mpeg2"; head -n 30 "$out/test_mpeg2.err"; fail=1; fi
-fi
+for t in test_mpeg2 test_cast_encode; do
+    [ -x "$dir/$t" ] || continue
+    if timeout "$limit" "$dir/$t" >/dev/null 2>"$out/$t.err"; then echo "  pass  $t"; else echo "  FAIL  $t"; head -n 30 "$out/$t.err"; fail=1; fi
+done
 # Browser input link, using the browser host's built-in test page.
 if timeout "$limit" "$dir/test_link" "$dir/playplay-browser-host" >/dev/null 2>"$out/test_link.err"; then
     echo "  pass  test_link"
