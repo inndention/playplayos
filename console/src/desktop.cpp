@@ -1,0 +1,1410 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The PlayPlay OS authors
+//
+// The operator desktop. Everything is drawn in software into the screen's
+// canvas each frame, in this order: wallpaper, windows (bottom to top),
+// taskbar, launcher, pointer. Clicks are matched against the places that were
+// clickable in the last frame drawn.
+#include "playplay/console/desktop.hpp"
+#include "playplay/gfx/pixels.hpp"
+#include "playplay/link/browser.hpp"
+
+#include <linux/input-event-codes.h>
+#include <sys/utsname.h>
+
+#include <algorithm>
+#include <cctype>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <ctime>
+#include <fstream>
+#include <sstream>
+
+namespace playplay::console {
+
+namespace {
+
+using gfx::Colour;
+
+const Colour kDesk0{16, 20, 30, 255}, kDesk1{8, 9, 14, 255};
+const Colour kBar{18, 20, 28, 255}, kBarLine{58, 64, 82, 255};
+const Colour kTitleOn{40, 44, 58, 255}, kTitleOff{29, 32, 42, 255};
+const Colour kClient{22, 24, 32, 255}, kBorderOn{92, 100, 126, 255}, kBorderOff{52, 57, 72, 255};
+const Colour kBtn{46, 51, 66, 255}, kBtnHover{62, 69, 90, 255}, kField{14, 16, 22, 255};
+const Colour kText{230, 232, 238, 255}, kDim{140, 146, 160, 255}, kFaint{96, 102, 118, 255};
+const Colour kAccent{255, 170, 0, 255}, kRed{220, 30, 40, 255}, kGreen{30, 190, 80, 255};
+const Colour kCloseHover{196, 43, 28, 255};
+
+std::int64_t now_ns() {
+    timespec ts{};
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return std::int64_t(ts.tv_sec) * 1'000'000'000 + ts.tv_nsec;
+}
+
+bool inside(const core::Rect& r, std::int32_t x, std::int32_t y) {
+    return x >= std::int32_t(r.x) && y >= std::int32_t(r.y) && x < std::int32_t(r.x + r.w) &&
+           y < std::int32_t(r.y + r.h);
+}
+
+void frame_rect(Frame& f, core::Rect r, std::uint32_t t, Colour c) noexcept {
+    if (r.w < 2 * t || r.h < 2 * t)
+        return;
+    gfx::fill_rect_bgra(f, {r.x, r.y, r.w, t}, c);
+    gfx::fill_rect_bgra(f, {r.x, r.y + r.h - t, r.w, t}, c);
+    gfx::fill_rect_bgra(f, {r.x, r.y, t, r.h}, c);
+    gfx::fill_rect_bgra(f, {r.x + r.w - t, r.y, t, r.h}, c);
+}
+
+/// Darken what is already there (shadows), by keep/256.
+void darken(Frame& f, core::Rect r, std::uint32_t keep) noexcept {
+    const std::uint32_t x1 = std::min(r.x + r.w, f.desc.width), y1 = std::min(r.y + r.h, f.desc.height);
+    for (std::uint32_t y = r.y; y < y1; ++y) {
+        auto* p = reinterpret_cast<std::uint8_t*>(f.data) + std::size_t(y) * f.stride + std::size_t(r.x) * 4;
+        for (std::uint32_t x = r.x; x < x1; ++x, p += 4) {
+            p[0] = std::uint8_t(p[0] * keep >> 8);
+            p[1] = std::uint8_t(p[1] * keep >> 8);
+            p[2] = std::uint8_t(p[2] * keep >> 8);
+        }
+    }
+}
+
+/// A view onto part of a frame: drawing into it draws into `f` at `r`.
+void sub_frame(const Frame& f, core::Rect r, Frame& out) noexcept {
+    r.w = std::min(r.w, f.desc.width > r.x ? f.desc.width - r.x : 0);
+    r.h = std::min(r.h, f.desc.height > r.y ? f.desc.height - r.y : 0);
+    out.desc = {r.w, r.h, core::PixelFormat::BGRA8};
+    out.data = f.data + std::size_t(r.y) * f.stride + std::size_t(r.x) * 4;
+    out.stride = f.stride;
+}
+
+const char* app_blurb(App a) {
+    switch (a) {
+    case App::Multiviewer: return "Preview, program and every source";
+    case App::Switcher: return "Pick sources, cut, dissolve and wipe";
+    case App::Graphics: return "Lower third and crawl";
+    case App::BrowserInputs: return "Web pages as live sources";
+    case App::WebPage: return "Look at any web page";
+    case App::Health: return "Self-test, timing and the machine";
+    }
+    return "";
+}
+
+Colour app_colour(App a) {
+    switch (a) {
+    case App::Multiviewer: return {52, 120, 220, 255};
+    case App::Switcher: return {210, 50, 60, 255};
+    case App::Graphics: return {150, 80, 210, 255};
+    case App::BrowserInputs: return {20, 160, 150, 255};
+    case App::WebPage: return {40, 150, 210, 255};
+    case App::Health: return {40, 170, 80, 255};
+    }
+    return kDim;
+}
+
+const char* app_letter(App a) {
+    switch (a) {
+    case App::Multiviewer: return "M";
+    case App::Switcher: return "S";
+    case App::Graphics: return "G";
+    case App::BrowserInputs: return "B";
+    case App::WebPage: return "W";
+    case App::Health: return "H";
+    }
+    return "?";
+}
+
+struct Group {
+    const char* name;
+    std::vector<App> apps;
+};
+const std::vector<Group>& groups() {
+    static const std::vector<Group> g = {
+        {"AIR", {App::Switcher, App::Multiviewer, App::Graphics}},
+        {"INPUTS", {App::BrowserInputs, App::WebPage}},
+        {"SYSTEM", {App::Health}},
+    };
+    return g;
+}
+
+std::string lower(std::string s) {
+    for (char& c : s)
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return s;
+}
+
+/// US keyboard layout: the character a key types, or 0.
+char key_char(int code, bool shift) {
+    struct Row {
+        int first;
+        const char* plain;
+        const char* shifted;
+    };
+    static const Row rows[] = {
+        {KEY_1, "1234567890-=", "!@#$%^&*()_+"},
+        {KEY_Q, "qwertyuiop[]", "QWERTYUIOP{}"},
+        {KEY_A, "asdfghjkl;'`", "ASDFGHJKL:\"~"},
+        {KEY_BACKSLASH, "\\zxcvbnm,./", "|ZXCVBNM<>?"},
+    };
+    for (const Row& r : rows) {
+        const int n = static_cast<int>(std::strlen(r.plain));
+        if (code >= r.first && code < r.first + n)
+            return (shift ? r.shifted : r.plain)[code - r.first];
+    }
+    if (code == KEY_SPACE)
+        return ' ';
+    return 0;
+}
+
+/// Turn what the operator typed into an address a browser can open.
+std::string as_address(std::string s) {
+    while (!s.empty() && s.front() == ' ')
+        s.erase(s.begin());
+    while (!s.empty() && s.back() == ' ')
+        s.pop_back();
+    if (s.empty())
+        return s;
+    if (s.find("://") == std::string::npos && s.rfind("about:", 0) != 0)
+        s = "https://" + s;
+    return s;
+}
+
+std::string read_first_line(const char* path) {
+    std::ifstream f(path);
+    std::string s;
+    std::getline(f, s);
+    return s;
+}
+
+// Text box numbers.
+enum Field : int { L3Name, L3Title, CrawlText, BrowserUrl, WebUrl };
+
+// What a clickable place does.
+enum class Act : std::uint8_t {
+    Field,      // value = text box
+    Start,      // the PLAY PLAY button
+    Task,       // taskbar button, value = app
+    Launch,     // launcher entry, value = app
+    WinMin,
+    WinMax,
+    WinClose,
+    PreviewSrc, // value = source
+    ProgramSrc, // value = source
+    Cut,
+    Auto,
+    Wipe,
+    L3Toggle,
+    CrawlToggle,
+    L3Update,
+    CrawlUpdate,
+    BrowserLoad,
+    BrowserReload,
+    BrowserPreview, // value = source
+    WebGo,
+    WebToInput,
+};
+
+} // namespace
+
+const char* app_name(App a) noexcept {
+    switch (a) {
+    case App::Multiviewer: return "Multiviewer";
+    case App::Switcher: return "Switcher";
+    case App::Graphics: return "Graphics";
+    case App::BrowserInputs: return "Browser inputs";
+    case App::WebPage: return "Web page";
+    case App::Health: return "System health";
+    }
+    return "";
+}
+
+struct Desktop::Win {
+    App app;
+    std::int32_t x = 0, y = 0, w = 0, h = 0; // w == 0: not placed yet
+    bool minimized = false, maximized = false;
+    core::Rect restore{};
+    std::uint64_t order = 0; // taskbar order: when it was opened
+};
+
+struct Desktop::Hot {
+    core::Rect r;
+    int owner;        // app index, or -1 taskbar, -2 launcher
+    Act act;
+    std::uint32_t value;
+    std::string key;  // stable name for find()
+};
+
+struct Desktop::Fonts {
+    std::uint32_t scale = 0;
+    std::unique_ptr<gfx::TextRenderer> ui, small, bold, icon;
+};
+
+struct Desktop::Web {
+    std::unique_ptr<link::BrowserInput> in;
+    core::FrameRef last;
+    std::string url, status = "Type an address and press Enter";
+};
+
+Desktop::Desktop(DesktopConfig cfg)
+    : cfg_(std::move(cfg)), mv_(std::make_unique<Multiviewer>()), f_(std::make_unique<Fonts>()),
+      web_(std::make_unique<Web>()) {
+    // Start the way an operator works: the multiviewer, with the switcher
+    // and graphics beside it.
+    open(App::Multiviewer);
+    open(App::Graphics);
+    open(App::Switcher);
+}
+
+Desktop::~Desktop() = default;
+
+// ---- windows ---------------------------------------------------------------
+
+Desktop::Win* Desktop::find_win(App a) {
+    for (auto& w : wins_)
+        if (w->app == a)
+            return w.get();
+    return nullptr;
+}
+
+const Desktop::Win* Desktop::find_win(App a) const {
+    for (const auto& w : wins_)
+        if (w->app == a)
+            return w.get();
+    return nullptr;
+}
+
+void Desktop::raise(Win& w) {
+    auto it = std::find_if(wins_.begin(), wins_.end(), [&](const auto& p) { return p.get() == &w; });
+    if (it == wins_.end())
+        return;
+    auto keep = std::move(*it);
+    wins_.erase(it);
+    wins_.push_back(std::move(keep));
+    focus_field_ = -1;
+}
+
+void Desktop::open(App a) {
+    static std::uint64_t opened = 0;
+    if (Win* w = find_win(a)) {
+        w->minimized = false;
+        raise(*w);
+        return;
+    }
+    auto w = std::make_unique<Win>();
+    w->app = a;
+    w->order = ++opened;
+    if (W_)
+        place_default(*w);
+    wins_.push_back(std::move(w));
+    focus_field_ = -1;
+}
+
+void Desktop::close(App a) {
+    wins_.erase(std::remove_if(wins_.begin(), wins_.end(), [&](const auto& w) { return w->app == a; }),
+                wins_.end());
+    focus_field_ = -1;
+    if (a == App::WebPage && web_->in) { // nobody is looking: stop its browser
+        web_->in->stop();
+        web_->in.reset();
+        web_->last = {};
+        web_->status = "Type an address and press Enter";
+    }
+}
+
+void Desktop::minimize(App a) {
+    if (Win* w = find_win(a)) {
+        w->minimized = true;
+        focus_field_ = -1;
+    }
+}
+
+std::optional<App> Desktop::focused() const {
+    for (auto it = wins_.rbegin(); it != wins_.rend(); ++it)
+        if (!(*it)->minimized)
+            return (*it)->app;
+    return std::nullopt;
+}
+
+std::vector<WindowInfo> Desktop::windows() const {
+    std::vector<WindowInfo> out;
+    const auto f = focused();
+    for (const auto& w : wins_)
+        out.push_back({w->app,
+                       {std::uint32_t(std::max(0, w->x)), std::uint32_t(std::max(0, w->y)), std::uint32_t(w->w),
+                        std::uint32_t(w->h)},
+                       w->minimized,
+                       w->maximized,
+                       f && *f == w->app});
+    return out;
+}
+
+core::Rect Desktop::desktop_area() const {
+    const std::uint32_t tb = std::max(32u, H_ / 27);
+    return {0, 0, W_, H_ > tb ? H_ - tb : 0};
+}
+
+void Desktop::place_default(Win& w) {
+    const core::Rect a = desktop_area();
+    const double W = a.w, H = a.h;
+    struct Frac {
+        double x, y, w, h;
+    };
+    Frac f{};
+    switch (w.app) {
+    case App::Multiviewer: f = {0.008, 0.015, 0.646, 0.72}; break;
+    case App::Switcher: f = {0.662, 0.015, 0.330, 0.50}; break;
+    case App::Graphics: f = {0.662, 0.53, 0.330, 0.455}; break;
+    case App::BrowserInputs: f = {0.16, 0.10, 0.42, 0.58}; break;
+    case App::WebPage: f = {0.20, 0.06, 0.52, 0.66}; break;
+    case App::Health: f = {0.30, 0.16, 0.30, 0.52}; break;
+    }
+    w.x = std::int32_t(f.x * W);
+    w.y = std::int32_t(f.y * H);
+    w.w = std::int32_t(f.w * W);
+    w.h = std::int32_t(f.h * H);
+    clamp(w);
+}
+
+void Desktop::clamp(Win& w) {
+    const core::Rect a = desktop_area();
+    const std::int32_t minw = std::min<std::int32_t>(std::max<std::int32_t>(280, W_ / 7), a.w);
+    const std::int32_t minh = std::min<std::int32_t>(std::max<std::int32_t>(180, H_ / 6), a.h);
+    w.w = std::clamp<std::int32_t>(w.w, minw, std::int32_t(a.w));
+    w.h = std::clamp<std::int32_t>(w.h, minh, std::int32_t(a.h));
+    w.x = std::clamp<std::int32_t>(w.x, 0, std::int32_t(a.w) - w.w);
+    w.y = std::clamp<std::int32_t>(w.y, 0, std::int32_t(a.h) - w.h);
+}
+
+core::Rect Desktop::title_bar(const Win& w) const {
+    const std::uint32_t th = std::max(26u, H_ / 34);
+    return {std::uint32_t(w.x), std::uint32_t(w.y), std::uint32_t(w.w), th};
+}
+
+core::Rect Desktop::client(const Win& w) const {
+    const core::Rect t = title_bar(w);
+    const std::uint32_t h = std::uint32_t(w.h) > t.h + 1 ? std::uint32_t(w.h) - t.h - 1 : 0;
+    return {std::uint32_t(w.x) + 1, t.y + t.h, std::uint32_t(w.w) - 2, h};
+}
+
+Desktop::Win* Desktop::top_at(std::int32_t x, std::int32_t y) {
+    for (auto it = wins_.rbegin(); it != wins_.rend(); ++it) {
+        Win& w = **it;
+        if (!w.minimized && w.w && x >= w.x && y >= w.y && x < w.x + w.w && y < w.y + w.h)
+            return &w;
+    }
+    return nullptr;
+}
+
+// ---- launcher --------------------------------------------------------------
+
+void Desktop::toggle_launcher() {
+    launcher_ = !launcher_;
+    search_.clear();
+    sel_ = 0;
+    focus_field_ = -1;
+}
+
+void Desktop::set_search(const std::string& s) {
+    search_ = s;
+    sel_ = 0;
+}
+
+std::vector<App> Desktop::launcher_items() const {
+    std::vector<App> out;
+    const std::string q = lower(search_);
+    for (const Group& g : groups())
+        for (App a : g.apps)
+            if (q.empty() || lower(app_name(a)).find(q) != std::string::npos ||
+                lower(app_blurb(a)).find(q) != std::string::npos)
+                out.push_back(a);
+    return out;
+}
+
+void Desktop::launch_selected() {
+    const auto items = launcher_items();
+    if (sel_ < items.size()) {
+        launcher_ = false;
+        search_.clear();
+        open(items[sel_]);
+    }
+}
+
+// ---- input -----------------------------------------------------------------
+
+std::vector<Command> Desktop::take_commands() {
+    std::vector<Command> out;
+    out.swap(out_);
+    return out;
+}
+
+std::optional<core::Rect> Desktop::find(const std::string& key) const {
+    for (auto it = hot_.rbegin(); it != hot_.rend(); ++it)
+        if (it->key == key)
+            return it->r;
+    return std::nullopt;
+}
+
+void Desktop::pointer_move(std::int32_t x, std::int32_t y) {
+    px_ = W_ ? std::clamp<std::int32_t>(x, 0, std::int32_t(W_) - 1) : x;
+    py_ = H_ ? std::clamp<std::int32_t>(y, 0, std::int32_t(H_) - 1) : y;
+    if (drag_ == Drag::None || wins_.empty())
+        return;
+    Win& w = *wins_.back();
+    if (drag_ == Drag::Move) {
+        w.x = std::int32_t(grab_rect_.x) + px_ - grab_x_;
+        w.y = std::int32_t(grab_rect_.y) + py_ - grab_y_;
+    } else {
+        w.w = std::int32_t(grab_rect_.w) + px_ - grab_x_;
+        w.h = std::int32_t(grab_rect_.h) + py_ - grab_y_;
+        // Grow only down and right: keep the top left where it is.
+        const core::Rect a = desktop_area();
+        w.w = std::min(w.w, std::int32_t(a.w) - w.x);
+        w.h = std::min(w.h, std::int32_t(a.h) - w.y);
+    }
+    clamp(w);
+}
+
+void Desktop::click_hot(const Hot& h) {
+    auto app_of = [&]() { return static_cast<App>(h.owner); };
+    switch (h.act) {
+    case Act::Field:
+        focus_field_ = int(h.value);
+        break;
+    case Act::Start:
+        toggle_launcher();
+        break;
+    case Act::Task: {
+        Win* w = find_win(static_cast<App>(h.value));
+        if (!w)
+            break;
+        const auto f = focused();
+        if (!w->minimized && f && *f == w->app)
+            minimize(w->app);
+        else
+            open(w->app);
+        break;
+    }
+    case Act::Launch:
+        launcher_ = false;
+        search_.clear();
+        open(static_cast<App>(h.value));
+        break;
+    case Act::WinMin:
+        minimize(app_of());
+        break;
+    case Act::WinMax:
+        if (Win* w = find_win(app_of())) {
+            if (w->maximized) {
+                w->x = std::int32_t(w->restore.x);
+                w->y = std::int32_t(w->restore.y);
+                w->w = std::int32_t(w->restore.w);
+                w->h = std::int32_t(w->restore.h);
+                w->maximized = false;
+            } else {
+                w->restore = {std::uint32_t(w->x), std::uint32_t(w->y), std::uint32_t(w->w), std::uint32_t(w->h)};
+                const core::Rect a = desktop_area();
+                w->x = 0;
+                w->y = 0;
+                w->w = std::int32_t(a.w);
+                w->h = std::int32_t(a.h);
+                w->maximized = true;
+            }
+            clamp(*w);
+        }
+        break;
+    case Act::WinClose:
+        close(app_of());
+        break;
+    case Act::PreviewSrc:
+        out_.push_back({Op::Preview, h.value, {}, {}});
+        break;
+    case Act::ProgramSrc:
+        // Straight to air: put it on preview, then cut.
+        out_.push_back({Op::Preview, h.value, {}, {}});
+        out_.push_back({Op::Cut, 0, {}, {}});
+        break;
+    case Act::Cut: out_.push_back({Op::Cut, 0, {}, {}}); break;
+    case Act::Auto: out_.push_back({Op::Auto, 0, {}, {}}); break;
+    case Act::Wipe: out_.push_back({Op::Wipe, 0, {}, {}}); break;
+    case Act::L3Toggle: out_.push_back({Op::LowerThird, 0, {}, {}}); break;
+    case Act::CrawlToggle: out_.push_back({Op::Crawl, 0, {}, {}}); break;
+    case Act::L3Update: submit_field(L3Name); break;
+    case Act::CrawlUpdate: submit_field(CrawlText); break;
+    case Act::BrowserLoad: submit_field(BrowserUrl); break;
+    case Act::BrowserReload: out_.push_back({Op::BrowserReload, 0, {}, {}}); break;
+    case Act::BrowserPreview: out_.push_back({Op::Preview, h.value, {}, {}}); break;
+    case Act::WebGo: submit_field(WebUrl); break;
+    case Act::WebToInput: {
+        const std::string url = as_address(fields_[WebUrl]);
+        if (!url.empty()) {
+            out_.push_back({Op::BrowserUrl, 0, url, {}});
+            fields_[BrowserUrl] = url;
+            edited_[BrowserUrl] = false;
+        }
+        break;
+    }
+    }
+}
+
+void Desktop::pointer_button(bool down) {
+    if (!down) {
+        down_ = false;
+        drag_ = Drag::None;
+        return;
+    }
+    if (down_)
+        return;
+    down_ = true;
+    const std::int32_t x = px_, y = py_;
+    const std::int64_t t = now_ns();
+    const bool dbl = t - last_click_ns_ < 400'000'000 && std::abs(x - last_click_x_) < 6 && std::abs(y - last_click_y_) < 6;
+    last_click_ns_ = t;
+    last_click_x_ = x;
+    last_click_y_ = y;
+
+    auto hot_for = [&](int owner) -> const Hot* {
+        for (auto it = hot_.rbegin(); it != hot_.rend(); ++it)
+            if (it->owner == owner && inside(it->r, x, y))
+                return &*it;
+        return nullptr;
+    };
+
+    // The launcher sits on top of everything.
+    if (launcher_) {
+        if (const Hot* h = hot_for(-2)) {
+            const Hot copy = *h;
+            if (copy.act != Act::Field)
+                click_hot(copy);
+            return;
+        }
+        if (const Hot* h = hot_for(-1); h && h->act == Act::Start) {
+            toggle_launcher();
+            return;
+        }
+        launcher_ = false; // a click anywhere else puts it away
+        search_.clear();
+    }
+    if (const Hot* h = hot_for(-1)) {
+        const Hot copy = *h;
+        click_hot(copy);
+        return;
+    }
+    if (y >= std::int32_t(desktop_area().h))
+        return; // empty part of the taskbar
+    Win* w = top_at(x, y);
+    if (!w) {
+        focus_field_ = -1;
+        return;
+    }
+    const App app = w->app;
+    if (wins_.back().get() != w)
+        raise(*w);
+    w = wins_.back().get();
+    if (const Hot* h = hot_for(int(app))) {
+        const Hot copy = *h;
+        focus_field_ = -1;
+        click_hot(copy);
+        return;
+    }
+    focus_field_ = -1;
+    if (inside(title_bar(*w), x, y)) {
+        if (dbl) {
+            click_hot({{}, int(app), Act::WinMax, 0, {}});
+            return;
+        }
+        if (!w->maximized) {
+            drag_ = Drag::Move;
+            grab_x_ = x;
+            grab_y_ = y;
+            grab_rect_ = {std::uint32_t(w->x), std::uint32_t(w->y), std::uint32_t(w->w), std::uint32_t(w->h)};
+        }
+        return;
+    }
+    // Resize from the bottom-right corner.
+    const std::int32_t grip = std::max<std::int32_t>(14, std::int32_t(H_) / 70);
+    if (!w->maximized && x >= w->x + w->w - grip && y >= w->y + w->h - grip) {
+        drag_ = Drag::Resize;
+        grab_x_ = x;
+        grab_y_ = y;
+        grab_rect_ = {std::uint32_t(w->x), std::uint32_t(w->y), std::uint32_t(w->w), std::uint32_t(w->h)};
+    }
+}
+
+void Desktop::submit_field(int field) {
+    switch (field) {
+    case L3Name:
+    case L3Title:
+        out_.push_back({Op::SetLowerThird, 0, fields_[L3Name], fields_[L3Title]});
+        edited_[L3Name] = edited_[L3Title] = false;
+        break;
+    case CrawlText:
+        out_.push_back({Op::SetCrawl, 0, fields_[CrawlText] + "  \xE2\x80\xA2  ", {}});
+        edited_[CrawlText] = false;
+        break;
+    case BrowserUrl: {
+        const std::string url = as_address(fields_[BrowserUrl]);
+        if (!url.empty()) {
+            fields_[BrowserUrl] = url;
+            out_.push_back({Op::BrowserUrl, 0, url, {}});
+        }
+        edited_[BrowserUrl] = false;
+        break;
+    }
+    case WebUrl: {
+        const std::string url = as_address(fields_[WebUrl]);
+        if (url.empty() || !cfg_.web)
+            break;
+        fields_[WebUrl] = url;
+        web_->url = url;
+        if (!web_->in) {
+            link::BrowserConfig bc;
+            bc.url = url;
+            bc.backend = cfg_.browser_backend;
+            bc.host_path = cfg_.browser_host;
+            bc.format.width = 1280;
+            bc.format.height = 720;
+            bc.transparent = false;
+            web_->in = std::make_unique<link::BrowserInput>(bc);
+            std::string err;
+            if (!web_->in->start(&err)) {
+                web_->status = "Could not start the browser: " + err;
+                web_->in.reset();
+                break;
+            }
+            web_->status = "Opening " + url;
+        } else if (web_->in->navigate(url)) {
+            web_->status = "Opening " + url;
+        }
+        break;
+    }
+    default:
+        break;
+    }
+}
+
+void Desktop::type_into(std::string& field, const KeyPress& k) {
+    if (k.code == KEY_BACKSPACE) {
+        // Remove one whole UTF-8 character.
+        while (!field.empty() && (static_cast<unsigned char>(field.back()) & 0xC0) == 0x80)
+            field.pop_back();
+        if (!field.empty())
+            field.pop_back();
+        return;
+    }
+    if (k.ctrl && k.code == KEY_U) {
+        field.clear();
+        return;
+    }
+    if (k.ctrl || k.alt)
+        return;
+    if (const char c = key_char(k.code, k.shift); c && field.size() < 400)
+        field.push_back(c);
+}
+
+void Desktop::key(const KeyPress& k) {
+    // The launcher: Windows key or F1.
+    if (!k.repeat && (k.code == KEY_LEFTMETA || k.code == KEY_RIGHTMETA || k.code == KEY_F1 ||
+                      (k.ctrl && k.code == KEY_ESC))) {
+        toggle_launcher();
+        return;
+    }
+    if (launcher_) {
+        const auto items = launcher_items();
+        switch (k.code) {
+        case KEY_ESC: launcher_ = false; search_.clear(); return;
+        case KEY_UP: if (sel_ > 0) --sel_; return;
+        case KEY_DOWN: if (sel_ + 1 < items.size()) ++sel_; return;
+        case KEY_ENTER: case KEY_KPENTER: launch_selected(); return;
+        default:
+            type_into(search_, k);
+            sel_ = 0;
+            return;
+        }
+    }
+    if (focus_field_ >= 0) {
+        switch (k.code) {
+        case KEY_ESC: focus_field_ = -1; return;
+        case KEY_ENTER: case KEY_KPENTER: submit_field(focus_field_); return;
+        case KEY_TAB:
+            // Between the two lower-third boxes.
+            if (focus_field_ == L3Name || focus_field_ == L3Title)
+                focus_field_ = focus_field_ == L3Name ? L3Title : L3Name;
+            return;
+        default:
+            type_into(fields_[std::size_t(focus_field_)], k);
+            edited_[std::size_t(focus_field_)] = true;
+            return;
+        }
+    }
+    if (k.repeat)
+        return;
+    if (k.alt && k.code == KEY_F4) {
+        if (const auto f = focused())
+            close(*f);
+        return;
+    }
+    if (k.ctrl || k.alt)
+        return;
+    Command c;
+    if (command_for_key(k.code, c))
+        out_.push_back(c);
+}
+
+// ---- drawing ---------------------------------------------------------------
+
+void Desktop::draw_background(Frame& s) {
+    if (bg_w_ != W_ || bg_h_ != H_) {
+        bg_.assign(std::size_t(W_) * H_ * 4, std::byte{0});
+        Frame b;
+        b.desc = {W_, H_, core::PixelFormat::BGRA8};
+        b.data = bg_.data();
+        b.stride = W_ * 4;
+        // A quiet diagonal-ish gradient, lighter at the top left.
+        for (std::uint32_t y = 0; y < H_; ++y) {
+            auto* p = reinterpret_cast<std::uint8_t*>(b.data) + std::size_t(y) * b.stride;
+            for (std::uint32_t x = 0; x < W_; ++x, p += 4) {
+                const std::uint32_t t = std::min<std::uint32_t>(255, (x * 160 / W_ + y * 255 / H_) * 255 / 415);
+                p[0] = std::uint8_t((kDesk0.b * (255 - t) + kDesk1.b * t) / 255);
+                p[1] = std::uint8_t((kDesk0.g * (255 - t) + kDesk1.g * t) / 255);
+                p[2] = std::uint8_t((kDesk0.r * (255 - t) + kDesk1.r * t) / 255);
+                p[3] = 255;
+            }
+        }
+        if (f_->bold && f_->bold->ok()) {
+            gfx::TextRenderer big(gfx::default_font_path(), std::max(24u, H_ / 14));
+            if (big.ok()) {
+                const std::string mark = "PLAY PLAY";
+                const std::uint32_t mw = big.measure(mark);
+                const std::uint32_t area_h = desktop_area().h;
+                big.draw(b, std::int32_t(W_ > mw + W_ / 30 ? W_ - mw - W_ / 30 : 0),
+                         std::int32_t(area_h - area_h / 14), mark, {255, 255, 255, 18});
+            }
+        }
+        bg_w_ = W_;
+        bg_h_ = H_;
+    }
+    const std::size_t row = std::size_t(W_) * 4;
+    for (std::uint32_t y = 0; y < H_; ++y)
+        std::memcpy(reinterpret_cast<std::uint8_t*>(s.data) + std::size_t(y) * s.stride,
+                    bg_.data() + y * row, row);
+}
+
+void Desktop::draw(Frame& screen, const Switcher& sw, const State& st) {
+    ++frame_;
+    W_ = screen.desc.width;
+    H_ = screen.desc.height;
+    if (f_->scale != H_) {
+        const std::string font = gfx::default_font_path();
+        f_->ui = std::make_unique<gfx::TextRenderer>(font, std::max(12u, H_ / 56));
+        f_->small = std::make_unique<gfx::TextRenderer>(font, std::max(10u, H_ / 74));
+        f_->bold = std::make_unique<gfx::TextRenderer>(font, std::max(13u, H_ / 50));
+        f_->icon = std::make_unique<gfx::TextRenderer>(font, std::max(10u, H_ / 64));
+        f_->scale = H_;
+        bg_w_ = 0;
+    }
+    for (auto& w : wins_) {
+        if (!w->w)
+            place_default(*w);
+        else
+            clamp(*w);
+    }
+    // Text boxes show the engine's text until the operator edits them.
+    const std::string* from[4] = {&st.l3_name, &st.l3_title, &st.crawl_text, &st.browser_url};
+    for (int i = 0; i < 4; ++i) {
+        if (focus_field_ == i || edited_[std::size_t(i)])
+            continue;
+        std::string v = *from[i];
+        if (i == CrawlText) { // the crawl repeats with a separator: show the words
+            const std::string sep = "  \xE2\x80\xA2  ";
+            if (v.size() >= sep.size() && v.compare(v.size() - sep.size(), sep.size(), sep) == 0)
+                v.resize(v.size() - sep.size());
+        }
+        fields_[std::size_t(i)] = v;
+    }
+    // The web page window's own browser.
+    if (web_->in) {
+        if (frame_ % 15 == 0)
+            web_->in->poll();
+        core::FrameRef f;
+        if (web_->in->receiver().take({frame_, core::rates::ntsc_29_97, 0}, f) && f) {
+            web_->last = f;
+            web_->status = web_->url;
+        }
+    }
+
+    hot_.clear();
+    draw_background(screen);
+    for (auto& w : wins_)
+        if (!w->minimized)
+            draw_window(screen, *w, sw, st);
+    draw_taskbar(screen, st);
+    if (launcher_)
+        draw_launcher(screen);
+    if (show_pointer)
+        draw_pointer(screen);
+}
+
+void Desktop::draw_window(Frame& s, Win& w, const Switcher& sw, const State& st) {
+    const bool on = wins_.back().get() == &w;
+    const core::Rect fr{std::uint32_t(w.x), std::uint32_t(w.y), std::uint32_t(w.w), std::uint32_t(w.h)};
+    const std::uint32_t sh = std::max(4u, H_ / 180);
+    if (!w.maximized) {
+        darken(s, {fr.x + sh, fr.y + fr.h, fr.w, sh}, 120);
+        darken(s, {fr.x + fr.w, fr.y + sh, sh, fr.h}, 120);
+    }
+    const core::Rect tb = title_bar(w);
+    gfx::fill_rect_bgra(s, tb, on ? kTitleOn : kTitleOff);
+    if (on)
+        gfx::fill_rect_bgra(s, {tb.x, tb.y, tb.w, 2}, kAccent);
+    // Icon and title.
+    const std::uint32_t is = tb.h * 6 / 10, ix = tb.x + tb.h / 3, iy = tb.y + (tb.h - is) / 2;
+    gfx::fill_rect_bgra(s, {ix, iy, is, is}, app_colour(w.app));
+    auto& icf = *f_->icon;
+    if (icf.ok())
+        icf.draw(s, std::int32_t(ix + (is - icf.measure(app_letter(w.app))) / 2),
+                 std::int32_t(iy + (is + icf.ascender()) / 2 - 1), app_letter(w.app), kText);
+    auto& uf = *f_->ui;
+    if (uf.ok())
+        uf.draw(s, std::int32_t(ix + is + tb.h / 3), std::int32_t(tb.y + (tb.h + uf.ascender()) / 2 - 1),
+                app_name(w.app), on ? kText : kDim);
+    // Minimise, maximise, close.
+    const std::uint32_t bw = tb.h * 14 / 10;
+    const char* glyph[3] = {"\xE2\x80\x94", w.maximized ? "\xE2\x9D\x90" : "\xE2\x98\x90", "\xE2\x9C\x95"};
+    const Act acts[3] = {Act::WinMin, Act::WinMax, Act::WinClose};
+    const char* keys[3] = {"min", "max", "close"};
+    for (int i = 0; i < 3; ++i) {
+        const core::Rect b{tb.x + tb.w - std::uint32_t(3 - i) * bw, tb.y, bw, tb.h};
+        if (inside(b, px_, py_) && !launcher_ && drag_ == Drag::None)
+            gfx::fill_rect_bgra(s, {b.x, b.y + (on ? 2u : 0u), b.w, b.h - (on ? 2u : 0u)}, i == 2 ? kCloseHover : kBtnHover);
+        if (uf.ok())
+            uf.draw(s, std::int32_t(b.x + (b.w - uf.measure(glyph[i])) / 2), std::int32_t(b.y + (b.h + uf.ascender()) / 2 - 1),
+                    glyph[i], kText);
+        hot_.push_back({b, int(w.app), acts[i], 0, std::string("win.") + lower(app_name(w.app)) + "." + keys[i]});
+    }
+    // Client area.
+    const core::Rect cr = client(w);
+    frame_rect(s, {fr.x, tb.y + tb.h - 1, fr.w, fr.h - tb.h + 1}, 1, on ? kBorderOn : kBorderOff);
+    Frame view;
+    sub_frame(s, cr, view);
+    gfx::fill_rect_bgra(view, {0, 0, view.desc.width, view.desc.height}, kClient);
+    draw_app(view, w, cr, sw, st);
+    // Resize grip.
+    if (!w.maximized) {
+        const std::uint32_t g = std::max(14u, H_ / 70);
+        for (std::uint32_t i = 0; i < 3; ++i) {
+            const std::uint32_t d = (i + 1) * g / 4;
+            gfx::fill_rect_bgra(s, {fr.x + fr.w - 3 - d, fr.y + fr.h - 5, 2, 2}, kFaint);
+            gfx::fill_rect_bgra(s, {fr.x + fr.w - 5, fr.y + fr.h - 3 - d, 2, 2}, kFaint);
+        }
+    }
+}
+
+void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, const State& st) {
+    const int owner = int(w.app);
+    const std::string prefix = lower(app_name(w.app)) + ".";
+    auto& uf = *f_->ui;
+    auto& sf = *f_->small;
+    auto& bf = *f_->bold;
+    const bool text = uf.ok();
+    const std::uint32_t VW = v.desc.width, VH = v.desc.height;
+    const std::uint32_t m = std::max(8u, H_ / 100);
+    const std::uint32_t bh = std::max(26u, H_ / 32);
+
+    auto put = [&](gfx::TextRenderer& t, std::uint32_t x, std::uint32_t y_top, const std::string& str, Colour c) {
+        if (text)
+            t.draw(v, std::int32_t(x), std::int32_t(y_top + t.ascender()), str, c);
+    };
+    auto hot = [&](core::Rect r, Act a, std::uint32_t value, const std::string& key) {
+        // Keep only what shows inside the window.
+        if (r.x >= VW || r.y >= VH)
+            return;
+        r.w = std::min(r.w, VW - r.x);
+        r.h = std::min(r.h, VH - r.y);
+        hot_.push_back({{r.x + at.x, r.y + at.y, r.w, r.h}, owner, a, value, prefix + key});
+    };
+    auto button = [&](core::Rect r, const std::string& label, Act a, std::uint32_t value, const std::string& key,
+                      std::optional<Colour> lit = std::nullopt) {
+        const bool hover = inside({r.x + at.x, r.y + at.y, r.w, r.h}, px_, py_) && !launcher_ && drag_ == Drag::None;
+        gfx::fill_rect_bgra(v, r, lit ? *lit : hover ? kBtnHover : kBtn);
+        if (hover && lit)
+            frame_rect(v, r, 1, kText);
+        if (text) {
+            const std::uint32_t tw = uf.measure(label);
+            uf.draw(v, std::int32_t(r.x + (r.w > tw ? (r.w - tw) / 2 : 2)), std::int32_t(r.y + (r.h + uf.ascender()) / 2 - 1),
+                    label, kText);
+        }
+        hot(r, a, value, key);
+    };
+    auto field = [&](core::Rect r, int idx, const std::string& placeholder) {
+        const bool focus = focus_field_ == idx && wins_.back().get() == &w;
+        gfx::fill_rect_bgra(v, r, kField);
+        frame_rect(v, r, focus ? 2 : 1, focus ? kAccent : kBorderOff);
+        const std::string& s = fields_[std::size_t(idx)];
+        if (text) {
+            // Show the end of a long entry, where the typing is.
+            // Not typing: show the start.
+            std::size_t from = 0;
+            const std::uint32_t room = r.w > 2 * m + 4 ? r.w - 2 * m - 4 : 0;
+            std::string shown;
+            if (focus) {
+                while (from < s.size() && uf.measure(s.substr(from)) > room) {
+                    ++from;
+                    while (from < s.size() && (static_cast<unsigned char>(s[from]) & 0xC0) == 0x80)
+                        ++from;
+                }
+                shown = s.substr(from);
+            } else {
+                shown = s;
+                while (!shown.empty() && uf.measure(shown) > room) {
+                    shown.pop_back();
+                    while (!shown.empty() && (static_cast<unsigned char>(shown.back()) & 0xC0) == 0x80)
+                        shown.pop_back();
+                    if (!shown.empty() && (static_cast<unsigned char>(shown.back()) & 0xC0) == 0xC0)
+                        shown.pop_back();
+                }
+            }
+            const std::int32_t base = std::int32_t(r.y + (r.h + uf.ascender()) / 2 - 1);
+            std::int32_t end = std::int32_t(r.x + m);
+            if (shown.empty() && !focus)
+                uf.draw(v, end, base, placeholder, kFaint);
+            else
+                end = uf.draw(v, end, base, shown, kText);
+            if (focus && (frame_ / 15) % 2 == 0)
+                gfx::fill_rect_bgra(v, {std::uint32_t(end + 1), r.y + r.h / 5, 2, r.h * 3 / 5}, kAccent);
+        }
+        hot(r, Act::Field, std::uint32_t(idx), "field." + std::to_string(idx));
+    };
+    auto picture = [&](core::Rect r, const FrameRef& f, const std::string& label, Colour tally) {
+        const std::uint32_t lh = text ? sf.line_height() + 6 : 14;
+        gfx::fill_rect_bgra(v, {r.x, r.y, r.w, lh}, tally);
+        put(sf, r.x + 6, r.y + 3, label, kText);
+        const core::Rect area{r.x, r.y + lh, r.w, r.h > lh ? r.h - lh : 0};
+        if (f)
+            blit_scaled(*f, v, area);
+        else
+            gfx::fill_rect_bgra(v, area, {0, 0, 0, 255});
+        frame_rect(v, r, 2, tally);
+    };
+    auto source_name = [&](std::uint32_t i) { return i < st.sources.size() ? st.sources[i] : std::string("?"); };
+    const std::uint32_t n = std::uint32_t(sw.source_count());
+
+    switch (w.app) {
+    case App::Multiviewer:
+        mv_->draw(v, sw, st);
+        break;
+
+    case App::Switcher: {
+        // Pictures on top, then the preview and program rows, transitions
+        // and the keyers.
+        const std::uint32_t rows_h = 4 * bh + 3 * (text ? sf.line_height() : 12) + 8 * m;
+        const std::uint32_t pic_h = VH > rows_h + m ? VH - rows_h - m : 0;
+        std::uint32_t pw = (VW - 3 * m) / 2;
+        const std::uint32_t lh = text ? sf.line_height() + 6 : 14;
+        if (pic_h > lh)
+            pw = std::min(pw, (pic_h - lh) * 16 / 9);
+        const std::uint32_t ph = pw * 9 / 16 + lh;
+        const std::uint32_t px0 = (VW - 2 * pw - m) / 2;
+        picture({px0, m, pw, ph}, sw.preview(), "PREVIEW  " + source_name(st.preview), kGreen);
+        picture({px0 + pw + m, m, pw, ph}, sw.program(),
+                "PROGRAM  " + source_name(st.program) + (st.in_transition ? "  (moving)" : ""), kRed);
+        std::uint32_t y = m + ph + m;
+        const std::uint32_t bw = n ? (VW - (n + 1) * m) / n : 0;
+        for (int row = 0; row < 2; ++row) {
+            put(sf, m, y, row == 0 ? "PREVIEW" : "PROGRAM (straight to air)", kDim);
+            y += (text ? sf.line_height() : 12) + m / 2;
+            for (std::uint32_t i = 0; i < n; ++i) {
+                const bool sel = row == 0 ? i == st.preview : i == st.program;
+                std::optional<Colour> lit;
+                if (sel)
+                    lit = row == 0 ? Colour{20, 120, 52, 255} : Colour{160, 24, 32, 255};
+                button({m + i * (bw + m), y, bw, bh}, source_name(i), row == 0 ? Act::PreviewSrc : Act::ProgramSrc, i,
+                       std::string(row == 0 ? "pvw." : "pgm.") + lower(source_name(i)), lit);
+            }
+            y += bh + m;
+        }
+        put(sf, m, y, "TRANSITION", kDim);
+        y += (text ? sf.line_height() : 12) + m / 2;
+        const std::uint32_t tw = (VW - 4 * m) / 3;
+        button({m, y, tw, bh}, "CUT", Act::Cut, 0, "cut");
+        button({2 * m + tw, y, tw, bh}, "AUTO", Act::Auto, 0, "auto");
+        button({3 * m + 2 * tw, y, tw, bh}, "WIPE", Act::Wipe, 0, "wipe");
+        y += bh + m;
+        const std::uint32_t kw = (VW - 3 * m) / 2;
+        button({m, y, kw, bh}, std::string("LOWER THIRD ") + (st.lower_third ? "ON" : "OFF"), Act::L3Toggle, 0, "l3",
+               st.lower_third ? std::optional<Colour>(Colour{180, 110, 0, 255}) : std::nullopt);
+        button({2 * m + kw, y, kw, bh}, std::string("CRAWL ") + (st.crawl ? "ON" : "OFF"), Act::CrawlToggle, 0, "crawl",
+               st.crawl ? std::optional<Colour>(Colour{180, 110, 0, 255}) : std::nullopt);
+        break;
+    }
+
+    case App::Graphics: {
+        std::uint32_t y = m;
+        const std::uint32_t lbl = text ? sf.line_height() : 12;
+        const std::uint32_t bw = std::max(90u, VW / 5);
+        const std::uint32_t fw = VW > 2 * m + bw + m ? VW - 3 * m - bw : VW;
+        put(bf, m, y, "Lower third", kText);
+        y += (text ? bf.line_height() : 14) + m / 2;
+        put(sf, m, y, "Name", kDim);
+        y += lbl + 2;
+        field({m, y, fw, bh}, L3Name, "Name");
+        button({2 * m + fw, y, bw, bh}, "Update", Act::L3Update, 0, "l3.update");
+        y += bh + m / 2;
+        put(sf, m, y, "Title", kDim);
+        y += lbl + 2;
+        field({m, y, fw, bh}, L3Title, "Title");
+        button({2 * m + fw, y, bw, bh}, st.lower_third ? "Hide" : "Show", Act::L3Toggle, 0, "l3.toggle",
+               st.lower_third ? std::optional<Colour>(Colour{180, 110, 0, 255}) : std::nullopt);
+        y += bh + m;
+        put(bf, m, y, "Crawl", kText);
+        y += (text ? bf.line_height() : 14) + m / 2;
+        field({m, y, fw, bh}, CrawlText, "Crawl text");
+        button({2 * m + fw, y, bw, bh}, "Update", Act::CrawlUpdate, 0, "crawl.update");
+        y += bh + m / 2;
+        button({2 * m + fw, y, bw, bh}, st.crawl ? "Hide" : "Show", Act::CrawlToggle, 0, "crawl.toggle",
+               st.crawl ? std::optional<Colour>(Colour{180, 110, 0, 255}) : std::nullopt);
+        put(sf, m, y + (bh - lbl) / 2, "Enter updates, Esc leaves the box", kFaint);
+        y += bh + m;
+        // What air looks like with them.
+        if (VH > y + m + 40) {
+            const std::uint32_t ah = VH - y - m;
+            std::uint32_t aw = std::min(VW - 2 * m, (ah - (text ? sf.line_height() + 6 : 14)) * 16 / 9);
+            picture({(VW - aw) / 2, y, aw, ah}, sw.program(), "PROGRAM", kRed);
+        }
+        break;
+    }
+
+    case App::BrowserInputs: {
+        std::uint32_t browser_src = n;
+        for (std::uint32_t i = 0; i < n; ++i)
+            if (source_name(i) == "BROWSER")
+                browser_src = i;
+        std::uint32_t y = m;
+        if (browser_src == n) {
+            put(uf, m, y, "The browser input is off on this machine.", kDim);
+            break;
+        }
+        put(bf, m, y, "BROWSER  (source " + std::to_string(browser_src + 1) + ")", kText);
+        y += (text ? bf.line_height() : 14) + m / 2;
+        put(sf, m, y, "Status: " + st.browser, st.browser.rfind("running", 0) == 0 ? kGreen : kAccent);
+        y += (text ? sf.line_height() : 12) + m;
+        const std::uint32_t bw = std::max(90u, VW / 6);
+        const std::uint32_t fw = VW > 4 * m + 2 * bw ? VW - 4 * m - 2 * bw : VW;
+        field({m, y, fw, bh}, BrowserUrl, "Address of the page");
+        button({2 * m + fw, y, bw, bh}, "Load", Act::BrowserLoad, 0, "load");
+        button({3 * m + fw + bw, y, bw, bh}, "Reload", Act::BrowserReload, 0, "reload");
+        y += bh + m;
+        const bool pvw = st.preview == browser_src, pgm = st.program == browser_src;
+        button({m, y, std::max(140u, VW / 3), bh}, pvw ? "On preview" : "Put on preview", Act::BrowserPreview, browser_src,
+               "preview", pvw ? std::optional<Colour>(Colour{20, 120, 52, 255}) : std::nullopt);
+        if (pgm)
+            put(sf, 2 * m + std::max(140u, VW / 3), y + (bh - (text ? sf.line_height() : 12)) / 2, "ON AIR", kRed);
+        y += bh + m;
+        if (VH > y + m + 40)
+            picture({m, y, VW - 2 * m, VH - y - m}, sw.source(browser_src), "BROWSER",
+                    pgm ? kRed : pvw ? kGreen : kBorderOff);
+        break;
+    }
+
+    case App::WebPage: {
+        std::uint32_t y = m;
+        const std::uint32_t bw = std::max(80u, VW / 8);
+        const std::uint32_t uw = std::max(150u, VW / 4);
+        const std::uint32_t fw = VW > 4 * m + bw + uw ? VW - 4 * m - bw - uw : VW;
+        field({m, y, fw, bh}, WebUrl, "Type an address, then Enter");
+        button({2 * m + fw, y, bw, bh}, "Go", Act::WebGo, 0, "go");
+        button({3 * m + fw + bw, y, uw, bh}, "Use as browser input", Act::WebToInput, 0, "to-input");
+        y += bh + m / 2;
+        put(sf, m, y, cfg_.web ? web_->status : "The web page window is off on this machine.", kDim);
+        y += (text ? sf.line_height() : 12) + m / 2;
+        const core::Rect area{m, y, VW - 2 * m, VH > y + m ? VH - y - m : 0};
+        if (web_->last)
+            blit_scaled(*web_->last, v, area);
+        else
+            gfx::fill_rect_bgra(v, area, {255, 255, 255, 255});
+        frame_rect(v, area, 1, kBorderOff);
+        break;
+    }
+
+    case App::Health: {
+        static std::string kernel = [] {
+            utsname u{};
+            return uname(&u) == 0 ? std::string(u.release) : std::string("?");
+        }();
+        static std::int64_t when = -1000;
+        static std::string uptime, load, memory;
+        if (frame_ - when >= 30) { // about once a second
+            when = frame_;
+            const double up = std::atof(read_first_line("/proc/uptime").c_str());
+            char b[64];
+            std::snprintf(b, sizeof b, "%dh %02dm %02ds", int(up / 3600), int(up / 60) % 60, int(up) % 60);
+            uptime = b;
+            std::istringstream ls(read_first_line("/proc/loadavg"));
+            std::string a1, a5, a15;
+            ls >> a1 >> a5 >> a15;
+            load = a1 + "  " + a5 + "  " + a15;
+            std::ifstream mi("/proc/meminfo");
+            std::string k;
+            long total = 0, avail = 0, val = 0;
+            std::string unit;
+            while (mi >> k >> val >> unit) {
+                if (k == "MemTotal:")
+                    total = val;
+                else if (k == "MemAvailable:")
+                    avail = val;
+            }
+            std::snprintf(b, sizeof b, "%ld MB used of %ld MB", (total - avail) / 1024, total / 1024);
+            memory = total ? b : "?";
+        }
+        char tick[32];
+        std::snprintf(tick, sizeof tick, "%.1f ms", double(st.tick_us) / 1000.0);
+        const std::pair<std::string, std::string> rows[] = {
+            {"Self-test", st.selftest.empty() ? "not run" : st.selftest},
+            {"Picture", st.format},
+            {"Frames run", std::to_string(st.frames)},
+            {"Late frames", std::to_string(st.late)},
+            {"Engine work per frame", tick},
+            {"Browser input", st.browser},
+            {"Screen", cfg_.screen.empty() ? "none" : cfg_.screen},
+            {"Up time", uptime},
+            {"Load (1, 5, 15 min)", load},
+            {"Memory", memory},
+            {"Kernel", kernel},
+        };
+        std::uint32_t y = m;
+        const std::uint32_t rh = (text ? uf.line_height() : 14) + m;
+        const std::uint32_t col = std::min(VW / 2, std::max(160u, VW * 9 / 20));
+        for (const auto& [k, val] : rows) {
+            if (y + rh > VH)
+                break;
+            Colour c = kText;
+            if (k == "Self-test")
+                c = val == "passed" ? kGreen : val == "FAILED" ? kRed : kAccent;
+            if (k == "Late frames" && val != "0")
+                c = kAccent;
+            put(sf, m, y + (rh - (text ? sf.line_height() : 12)) / 2, k, kDim);
+            put(uf, col, y + (rh - (text ? uf.line_height() : 14)) / 2, val, c);
+            gfx::fill_rect_bgra(v, {m, y + rh - 1, VW - 2 * m, 1}, {34, 37, 48, 255});
+            y += rh;
+        }
+        break;
+    }
+    }
+}
+
+void Desktop::draw_taskbar(Frame& s, const State& st) {
+    const core::Rect a = desktop_area();
+    const std::uint32_t tb = H_ - a.h, y0 = a.h;
+    gfx::fill_rect_bgra(s, {0, y0, W_, tb}, kBar);
+    gfx::fill_rect_bgra(s, {0, y0, W_, 1}, kBarLine);
+    auto& uf = *f_->ui;
+    auto& bf = *f_->bold;
+    auto& sf = *f_->small;
+    const bool text = uf.ok();
+    auto mid = [&](gfx::TextRenderer& t, std::uint32_t top, std::uint32_t h) {
+        return std::int32_t(top + (h + t.ascender()) / 2 - 1);
+    };
+
+    // PLAY PLAY: opens the launcher.
+    const std::string start = "PLAY PLAY";
+    const std::uint32_t tri = tb * 2 / 5;
+    const std::uint32_t sw = (text ? bf.measure(start) : 90) + tri + tb;
+    const core::Rect sb{0, y0 + 1, sw, tb - 1};
+    const bool hover = inside(sb, px_, py_);
+    gfx::fill_rect_bgra(s, sb, launcher_ ? Colour{70, 52, 14, 255} : hover ? kBtnHover : Colour{30, 33, 44, 255});
+    // A play triangle in the accent colour.
+    const std::uint32_t tx = tb / 3, ty = y0 + (tb - tri) / 2;
+    for (std::uint32_t i = 0; i < tri; ++i) {
+        const std::uint32_t half = i < tri / 2 ? i : tri - i;
+        gfx::fill_rect_bgra(s, {tx, ty + i, half * 2 / 1 + 1, 1}, kAccent);
+    }
+    if (text)
+        bf.draw(s, std::int32_t(tx + tri + tb / 4), mid(bf, y0, tb), start, kText);
+    hot_.push_back({sb, -1, Act::Start, 0, "start"});
+
+    // Right side, from the right edge: clock, then status lights.
+    std::int32_t right = std::int32_t(W_) - std::int32_t(tb / 3);
+    if (text) {
+        char clock[32];
+        std::time_t now = std::time(nullptr);
+        std::tm tm{};
+        localtime_r(&now, &tm);
+        std::strftime(clock, sizeof clock, "%H:%M:%S", &tm);
+        const std::uint32_t cw = uf.measure(clock);
+        right -= std::int32_t(cw);
+        uf.draw(s, right, mid(uf, y0, tb), clock, kText);
+        right -= std::int32_t(tb / 2);
+        auto light = [&](const std::string& label, Colour dot, bool lit) {
+            const std::uint32_t lw = sf.measure(label);
+            const std::uint32_t d = tb / 4;
+            right -= std::int32_t(lw);
+            sf.draw(s, right, mid(sf, y0, tb), label, lit ? kText : kFaint);
+            right -= std::int32_t(d + d / 2);
+            gfx::fill_rect_bgra(s, {std::uint32_t(right), y0 + (tb - d) / 2, d, d}, lit ? dot : Colour{50, 54, 66, 255});
+            right -= std::int32_t(tb / 2);
+        };
+        const Colour test = st.selftest == "passed" ? kGreen : st.selftest == "FAILED" ? kRed : kFaint;
+        light("SELF-TEST", test, !st.selftest.empty());
+        light("CRAWL", kAccent, st.crawl);
+        light("L3", kAccent, st.lower_third);
+        light("PVW " + (st.preview < st.sources.size() ? st.sources[st.preview] : std::string("?")), kGreen, true);
+        light("PGM " + (st.program < st.sources.size() ? st.sources[st.program] : std::string("?")), kRed, true);
+    }
+
+    // One button per window, in the order they were opened.
+    std::vector<const Win*> order;
+    for (const auto& w : wins_)
+        order.push_back(w.get());
+    std::sort(order.begin(), order.end(), [](const Win* p, const Win* q) { return p->order < q->order; });
+    const std::int32_t x0 = std::int32_t(sw + tb / 4);
+    const std::int32_t room = right - x0;
+    if (order.empty() || room <= 0)
+        return;
+    const std::uint32_t each = std::min<std::uint32_t>(tb * 5, std::uint32_t(room) / std::uint32_t(order.size()));
+    const auto f = focused();
+    for (std::size_t i = 0; i < order.size(); ++i) {
+        const Win& w = *order[i];
+        const core::Rect b{std::uint32_t(x0) + std::uint32_t(i) * each, y0 + 1, each > 4 ? each - 4 : each, tb - 1};
+        const bool active = f && *f == w.app && !w.minimized;
+        const bool hov = inside(b, px_, py_);
+        gfx::fill_rect_bgra(s, b, active ? Colour{48, 53, 70, 255} : hov ? kBtnHover : kBar);
+        if (active)
+            gfx::fill_rect_bgra(s, {b.x, b.y + b.h - 3, b.w, 3}, kAccent);
+        else if (!w.minimized)
+            gfx::fill_rect_bgra(s, {b.x + b.w / 3, b.y + b.h - 3, b.w / 3, 3}, kFaint);
+        const std::uint32_t is = tb / 2, iy = y0 + (tb - is) / 2;
+        gfx::fill_rect_bgra(s, {b.x + is / 2, iy, is, is}, app_colour(w.app));
+        if (text) {
+            auto& icf = *f_->icon;
+            icf.draw(s, std::int32_t(b.x + is / 2 + (is - icf.measure(app_letter(w.app))) / 2),
+                     std::int32_t(iy + (is + icf.ascender()) / 2 - 1), app_letter(w.app), kText);
+            std::string name = app_name(w.app);
+            const std::uint32_t avail = b.w > 2 * is ? b.w - 2 * is : 0;
+            while (!name.empty() && uf.measure(name) > avail)
+                name.pop_back();
+            uf.draw(s, std::int32_t(b.x + is * 2), mid(uf, y0, tb), name, w.minimized ? kDim : kText);
+        }
+        hot_.push_back({b, -1, Act::Task, std::uint32_t(w.app), "task." + lower(app_name(w.app))});
+    }
+}
+
+void Desktop::draw_launcher(Frame& s) {
+    auto& uf = *f_->ui;
+    auto& sf = *f_->small;
+    auto& bf = *f_->bold;
+    const bool text = uf.ok();
+    const core::Rect a = desktop_area();
+    const std::uint32_t m = std::max(8u, H_ / 100);
+    const std::uint32_t lw = std::min(W_, std::max(340u, W_ * 22 / 100));
+    const std::uint32_t ih = std::max(34u, H_ / 22);
+    const std::uint32_t gh = text ? sf.line_height() + m : 16;
+    const std::uint32_t sh = std::max(28u, H_ / 30);
+    const auto items = launcher_items();
+
+    // Height: title, search, then the groups (or the results).
+    std::uint32_t body = 0;
+    if (search_.empty()) {
+        for (const Group& g : groups())
+            body += gh + std::uint32_t(g.apps.size()) * ih;
+    } else {
+        body = gh + std::max<std::uint32_t>(1, std::uint32_t(items.size())) * ih;
+    }
+    const std::uint32_t title_h = (text ? bf.line_height() : 16) + m;
+    const std::uint32_t foot = (text ? sf.line_height() : 12) + m;
+    const std::uint32_t lh = std::min(a.h, m + title_h + sh + m + body + foot + m);
+    const core::Rect box{std::min(m / 2, W_ - lw), a.h - lh - m / 2, lw, lh};
+    darken(s, {box.x + 6, box.y + 6, box.w, box.h}, 90);
+    gfx::fill_rect_bgra(s, box, {24, 27, 36, 255});
+    frame_rect(s, box, 1, kBorderOn);
+    gfx::fill_rect_bgra(s, {box.x, box.y, box.w, 3}, kAccent);
+    hot_.push_back({box, -2, Act::Field, 99, "launcher"}); // clicks inside never fall through
+
+    std::uint32_t y = box.y + m;
+    if (text)
+        bf.draw(s, std::int32_t(box.x + m), std::int32_t(y + bf.ascender()), "PLAY PLAY", kAccent);
+    y += title_h;
+    // Search box: typing goes here while the launcher is open.
+    const core::Rect sr{box.x + m, y, box.w - 2 * m, sh};
+    gfx::fill_rect_bgra(s, sr, kField);
+    frame_rect(s, sr, 2, kAccent);
+    if (text) {
+        const std::int32_t base = std::int32_t(sr.y + (sr.h + uf.ascender()) / 2 - 1);
+        std::int32_t end = std::int32_t(sr.x + m);
+        if (search_.empty())
+            uf.draw(s, end, base, "Type to search", kFaint);
+        else
+            end = uf.draw(s, end, base, search_, kText);
+        if (!search_.empty() && (frame_ / 15) % 2 == 0)
+            gfx::fill_rect_bgra(s, {std::uint32_t(end + 1), sr.y + sr.h / 5, 2, sr.h * 3 / 5}, kAccent);
+    }
+    y += sh + m;
+
+    std::size_t idx = 0;
+    auto item = [&](App app) {
+        const core::Rect r{box.x + 2, y, box.w - 4, ih};
+        const bool sel = idx == sel_;
+        const bool hov = inside(r, px_, py_);
+        if (sel || hov)
+            gfx::fill_rect_bgra(s, r, sel ? Colour{52, 58, 76, 255} : Colour{38, 42, 55, 255});
+        if (sel)
+            gfx::fill_rect_bgra(s, {r.x, r.y, 3, r.h}, kAccent);
+        const std::uint32_t is = ih * 6 / 10, iy = r.y + (ih - is) / 2;
+        gfx::fill_rect_bgra(s, {r.x + m, iy, is, is}, app_colour(app));
+        if (text) {
+            auto& icf = *f_->icon;
+            icf.draw(s, std::int32_t(r.x + m + (is - icf.measure(app_letter(app))) / 2),
+                     std::int32_t(iy + (is + icf.ascender()) / 2 - 1), app_letter(app), kText);
+            const std::uint32_t tx = r.x + m + is + m;
+            const std::uint32_t two = uf.line_height() + sf.line_height();
+            const std::uint32_t top = r.y + (ih > two ? (ih - two) / 2 : 0);
+            uf.draw(s, std::int32_t(tx), std::int32_t(top + uf.ascender()), app_name(app), kText);
+            sf.draw(s, std::int32_t(tx), std::int32_t(top + uf.line_height() + sf.ascender()), app_blurb(app), kDim);
+            if (find_win(app))
+                sf.draw(s, std::int32_t(r.x + r.w - m - sf.measure("open")), std::int32_t(top + uf.ascender()), "open",
+                        kGreen);
+        }
+        hot_.push_back({r, -2, Act::Launch, std::uint32_t(app), "launch." + lower(app_name(app))});
+        y += ih;
+        ++idx;
+    };
+    auto heading = [&](const char* g) {
+        if (text)
+            sf.draw(s, std::int32_t(box.x + m), std::int32_t(y + m / 2 + sf.ascender()), g, kFaint);
+        y += gh;
+    };
+    if (search_.empty()) {
+        for (const Group& g : groups()) {
+            heading(g.name);
+            for (App app : g.apps)
+                item(app);
+        }
+    } else {
+        heading("RESULTS");
+        for (App app : items)
+            item(app);
+        if (items.empty() && text)
+            uf.draw(s, std::int32_t(box.x + m), std::int32_t(y + (ih + uf.ascender()) / 2), "Nothing matches", kDim);
+    }
+    if (text)
+        sf.draw(s, std::int32_t(box.x + m), std::int32_t(box.y + box.h - m - sf.line_height() + sf.ascender()),
+                "Enter opens   Esc closes   F1 toggles", kFaint);
+}
+
+void Desktop::draw_pointer(Frame& s) {
+    // The classic arrow: X outline, . fill.
+    static const char* const arrow[] = {
+        "X",          "XX",          "X.X",         "X..X",       "X...X",     "X....X",   "X.....X",
+        "X......X",   "X.......X",   "X........X",  "X.....XXXXX", "X..X..X",  "X.X X..X", "XX  X..X",
+        "X    X..X",  "     X..X",   "      X..X",  "      X..X",  "       XX",
+    };
+    const std::uint32_t k = H_ >= 1400 ? 2 : 1;
+    for (std::uint32_t r = 0; r < sizeof arrow / sizeof arrow[0]; ++r)
+        for (std::uint32_t c = 0; arrow[r][c]; ++c) {
+            const char ch = arrow[r][c];
+            if (ch == ' ')
+                continue;
+            const std::uint32_t x = std::uint32_t(px_) + c * k, y = std::uint32_t(py_) + r * k;
+            gfx::fill_rect_bgra(s, {x, y, k, k}, ch == 'X' ? Colour{0, 0, 0, 255} : Colour{255, 255, 255, 255});
+        }
+}
+
+} // namespace playplay::console

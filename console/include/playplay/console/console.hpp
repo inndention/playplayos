@@ -66,6 +66,8 @@ enum class Op : std::uint8_t {
     SetLowerThird,///< text = name, text2 = title
     Crawl,        ///< toggle
     SetCrawl,     ///< text
+    BrowserUrl,   ///< text = the address the browser input loads
+    BrowserReload,
 };
 
 struct Command {
@@ -83,6 +85,7 @@ struct State {
     std::string l3_name, l3_title, crawl_text;
     std::string format;    ///< e.g. "1280x720 29.97"
     std::string browser;   ///< browser input status
+    std::string browser_url; ///< the page the browser input shows
     std::string selftest;  ///< "passed", "FAILED" or empty
     std::uint64_t frames = 0, late = 0;
     std::int64_t tick_us = 0; ///< last tick's work time
@@ -123,6 +126,7 @@ class Switcher {
     std::unique_ptr<gfx::Template> l3_;
     std::unique_ptr<link::BrowserInput> browser_;
     std::string browser_status_ = "off";
+    std::string browser_url_;
     core::Graph g_;
     std::vector<core::NodeId> sources_;
     std::vector<std::string> names_;

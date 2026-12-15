@@ -5,6 +5,7 @@
 // run time: without them the console still runs and the web page works.
 #pragma once
 
+#include "playplay/console/desktop.hpp"
 #include "playplay/core/frame.hpp"
 
 #include <cstdint>
@@ -41,16 +42,44 @@ class DrmDisplay {
     core::Frame canvas_;
 };
 
+/// A list of the input devices present, to notice one plugged in or out.
+std::string input_devices_signature();
+
 class Keyboard {
   public:
     ~Keyboard();
     /// Open every keyboard. Returns how many were found.
     int open();
-    /// Keys pressed since the last call (Linux key codes).
-    std::vector<int> pressed();
+    /// Keys pressed (and held, repeating) since the last call.
+    std::vector<KeyPress> read();
 
   private:
     std::vector<int> fds_;
+    bool lshift_ = false, rshift_ = false, lctrl_ = false, rctrl_ = false, lalt_ = false, ralt_ = false;
+};
+
+/// Every mouse, touchpad, tablet and touch screen, as one pointer on the
+/// screen. Relative devices move it; absolute ones (a tablet, or a virtual
+/// machine's pointer) place it, scaled to the screen.
+class Pointer {
+  public:
+    ~Pointer();
+    int open();
+    struct Event {
+        bool button = false; ///< false: the pointer moved
+        bool down = false;
+        std::int32_t x = 0, y = 0;
+    };
+    std::vector<Event> read(std::uint32_t screen_w, std::uint32_t screen_h);
+    std::int32_t x = 0, y = 0;
+
+  private:
+    struct Dev {
+        int fd = -1;
+        std::int32_t min_x = 0, max_x = 0, min_y = 0, max_y = 0;
+        bool abs = false;
+    };
+    std::vector<Dev> devs_;
 };
 
 } // namespace playplay::console

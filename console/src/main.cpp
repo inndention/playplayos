@@ -6,6 +6,7 @@
 // keyboard and commands from the web control page.
 #include "devices.hpp"
 #include "playplay/console/console.hpp"
+#include "playplay/console/desktop.hpp"
 
 #include <csignal>
 #include <cstdio>
@@ -34,7 +35,10 @@ void usage() {
                  "usage: playplay-console [--format 720|1080] [--rate 29.97|30|25|59.94] [--listen ADDR:PORT|off]\n"
                  "                        [--no-browser] [--browser-url URL] [--browser-backend wpe|test]\n"
                  "                        [--screen WxH] [--no-display] [--selftest-file PATH]\n"
-                 "       playplay-console --snapshot OUT.png [--frames N] [--ops preview:3,auto,l3,crawl] ...\n");
+                 "       playplay-console --snapshot OUT.png [--frames N] [--ops preview:3,auto,l3,crawl]\n"
+                 "                        [--open APP,..] [--close APP,..] [--launcher] [--search TEXT]\n"
+                 "                        [--click NAME,..] [--pointer X,Y] [--multiviewer-only] ...\n"
+                 "       apps: multiviewer switcher graphics browser web health\n");
 }
 
 bool parse_size(const char* s, std::uint32_t& w, std::uint32_t& h) {
@@ -76,6 +80,46 @@ bool parse_ops(const std::string& s, std::vector<Command>& out) {
     return true;
 }
 
+bool parse_apps(const std::string& s, std::vector<App>& out) {
+    std::size_t at = 0;
+    while (at < s.size()) {
+        std::size_t comma = s.find(',', at);
+        if (comma == std::string::npos)
+            comma = s.size();
+        const std::string a = s.substr(at, comma - at);
+        if (a == "multiviewer")
+            out.push_back(App::Multiviewer);
+        else if (a == "switcher")
+            out.push_back(App::Switcher);
+        else if (a == "graphics")
+            out.push_back(App::Graphics);
+        else if (a == "browser")
+            out.push_back(App::BrowserInputs);
+        else if (a == "web")
+            out.push_back(App::WebPage);
+        else if (a == "health")
+            out.push_back(App::Health);
+        else
+            return false;
+        at = comma + 1;
+    }
+    return true;
+}
+
+std::vector<std::string> split(const std::string& s) {
+    std::vector<std::string> out;
+    std::size_t at = 0;
+    while (at <= s.size()) {
+        std::size_t comma = s.find(',', at);
+        if (comma == std::string::npos)
+            comma = s.size();
+        if (comma > at)
+            out.push_back(s.substr(at, comma - at));
+        at = comma + 1;
+    }
+    return out;
+}
+
 std::string read_selftest(const std::string& path) {
     std::ifstream f(path);
     std::string s;
@@ -90,8 +134,12 @@ int main(int argc, char** argv) {
     std::string listen = "127.0.0.1:8080", snapshot, selftest_file = "/run/playplay/selftest-result";
     std::uint32_t screen_w = 0, screen_h = 0;
     std::int64_t frames = 120;
-    bool display = true;
+    bool display = true, launcher = false, mv_only = false;
     std::vector<Command> ops;
+    std::vector<App> open_apps, close_apps;
+    std::vector<std::string> clicks;
+    std::string search;
+    std::int32_t pointer_x = -1, pointer_y = -1;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         const char* v = i + 1 < argc ? argv[i + 1] : nullptr;
@@ -142,6 +190,24 @@ int main(int argc, char** argv) {
             snapshot = need();
         } else if (a == "--frames") {
             frames = std::atoll(need().c_str());
+        } else if (a == "--open" || a == "--close") {
+            if (!parse_apps(need(), a == "--open" ? open_apps : close_apps)) {
+                usage();
+                return 2;
+            }
+        } else if (a == "--launcher") {
+            launcher = true;
+        } else if (a == "--search") {
+            search = need();
+        } else if (a == "--click") {
+            clicks = split(need());
+        } else if (a == "--pointer") {
+            if (std::sscanf(need().c_str(), "%d,%d", &pointer_x, &pointer_y) != 2) {
+                usage();
+                return 2;
+            }
+        } else if (a == "--multiviewer-only") {
+            mv_only = true;
         } else if (a == "--ops") {
             if (!parse_ops(need(), ops)) {
                 usage();
@@ -160,6 +226,11 @@ int main(int argc, char** argv) {
         return 1;
     }
     Multiviewer mv;
+    DesktopConfig dcfg;
+    dcfg.browser_backend = cfg.browser_backend;
+    dcfg.browser_host = cfg.browser_host;
+    dcfg.web = cfg.browser;
+    Desktop desk(dcfg);
 
     if (!snapshot.empty()) {
         // Offline: run the graph as fast as it goes, apply the ops spread out,
@@ -184,7 +255,40 @@ int main(int argc, char** argv) {
             }
         }
         sw.selftest = read_selftest(selftest_file);
-        mv.draw(canvas, sw, sw.state());
+        if (mv_only) {
+            mv.draw(canvas, sw, sw.state());
+        } else {
+            for (App a : close_apps)
+                desk.close(a);
+            for (App a : open_apps)
+                desk.open(a);
+            desk.show_pointer = pointer_x >= 0;
+            desk.draw(canvas, sw, sw.state());
+            // Click through the named places, letting the engine catch up.
+            std::int64_t at = frames;
+            for (const std::string& name : clicks) {
+                const auto r = desk.find(name);
+                if (!r) {
+                    std::fprintf(stderr, "playplay-console: nothing called %s on the desktop\n", name.c_str());
+                    return 1;
+                }
+                desk.pointer_move(std::int32_t(r->x + r->w / 2), std::int32_t(r->y + r->h / 2));
+                desk.pointer_button(true);
+                desk.pointer_button(false);
+                for (const Command& c : desk.take_commands())
+                    sw.apply(c);
+                for (int k = 0; k < 40; ++k)
+                    sw.tick(at++);
+                desk.draw(canvas, sw, sw.state());
+            }
+            if (launcher && !desk.launcher_open())
+                desk.toggle_launcher();
+            if (!search.empty())
+                desk.set_search(search);
+            if (pointer_x >= 0)
+                desk.pointer_move(pointer_x, pointer_y);
+            desk.draw(canvas, sw, sw.state());
+        }
         if (!gfx::save_png(snapshot, canvas, &err)) {
             std::fprintf(stderr, "playplay-console: %s\n", err.c_str());
             return 1;
@@ -205,7 +309,23 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "playplay-console: no screen (%s); running with the web page only\n", err.c_str());
     }
     Keyboard keys;
-    std::fprintf(stderr, "playplay-console: %d keyboard(s)\n", screen.ok() ? keys.open() : 0);
+    Pointer mouse;
+    std::string inputs_seen;
+    auto open_inputs = [&]() {
+        inputs_seen = input_devices_signature();
+        const int k = keys.open(), p = mouse.open();
+        std::fprintf(stderr, "playplay-console: %d keyboard(s), %d pointer device(s)\n", k, p);
+        desk.show_pointer = p > 0;
+    };
+    if (screen.ok()) {
+        desk.config().screen = screen.describe();
+        open_inputs();
+        mouse.x = std::int32_t(screen.canvas().desc.width / 2);
+        mouse.y = std::int32_t(screen.canvas().desc.height / 2);
+        desk.pointer_move(mouse.x, mouse.y);
+    } else {
+        desk.show_pointer = false;
+    }
 
     ControlBus bus;
     WebControl web(bus);
@@ -234,22 +354,28 @@ int main(int argc, char** argv) {
     const std::int64_t start = now_ns();
     std::int64_t index = 0;
     while (!g_stop) {
-        for (int k : keys.pressed()) {
-            Command c;
-            if (command_for_key(k, c))
-                sw.apply(c);
-        }
+        for (const KeyPress& k : keys.read())
+            desk.key(k);
+        if (screen.ok())
+            for (const Pointer::Event& e : mouse.read(screen.canvas().desc.width, screen.canvas().desc.height)) {
+                desk.pointer_move(e.x, e.y);
+                if (e.button)
+                    desk.pointer_button(e.down);
+            }
+        for (const Command& c : desk.take_commands())
+            sw.apply(c);
         for (const Command& c : bus.take())
             sw.apply(c);
         // The screen's driver can load after we start: keep looking for it.
         if (display && !screen.ok() && index > 0 && index % 60 == 0 &&
             screen.open(screen_w, screen_h, &err)) {
             std::fprintf(stderr, "playplay-console: screen %s\n", screen.describe().c_str());
-            std::fprintf(stderr, "playplay-console: %d keyboard(s)\n", keys.open());
+            desk.config().screen = screen.describe();
+            open_inputs();
         }
-        // Find keyboards plugged in later (about every 10 seconds).
-        if (screen.ok() && index > 0 && index % 300 == 0)
-            keys.open();
+        // Notice keyboards and mice plugged in later (checked twice a second).
+        if (screen.ok() && index % 15 == 0 && input_devices_signature() != inputs_seen)
+            open_inputs();
 
         const std::int64_t t0 = now_ns();
         sw.tick(index);
@@ -264,7 +390,7 @@ int main(int argc, char** argv) {
         const bool share = index % 20 == 0;
         // Draw the screen only when there is time left in this frame.
         if ((screen.ok() && now_ns() < due - period / 3) || (!screen.ok() && share)) {
-            mv.draw(canvas, sw, st);
+            desk.draw(canvas, sw, st);
             screen.present();
         }
         if (share) {

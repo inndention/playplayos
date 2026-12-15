@@ -5,7 +5,7 @@
 # library so the tests can drive them; the program adds the screen (DRM/KMS
 # through libdrm) and the keyboard (evdev).
 include(GNUInstallDirs)
-add_library(playplay_console src/switcher.cpp src/multiview.cpp src/control.cpp src/page.cpp)
+add_library(playplay_console src/switcher.cpp src/multiview.cpp src/control.cpp src/page.cpp src/desktop.cpp)
 add_library(playplay::console ALIAS playplay_console)
 target_include_directories(playplay_console PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)

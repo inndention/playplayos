@@ -13,6 +13,8 @@
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
+#include <dirent.h>
+#include <algorithm>
 
 namespace playplay::console {
 
@@ -204,17 +206,155 @@ int Keyboard::open() {
     return static_cast<int>(fds_.size());
 }
 
-std::vector<int> Keyboard::pressed() {
-    std::vector<int> out;
-    input_event ev[32];
+std::vector<KeyPress> Keyboard::read() {
+    std::vector<KeyPress> out;
+    input_event ev[64];
     for (int fd : fds_) {
         for (;;) {
-            const ssize_t n = read(fd, ev, sizeof ev);
+            const ssize_t n = ::read(fd, ev, sizeof ev);
             if (n <= 0)
                 break;
-            for (std::size_t i = 0; i < static_cast<std::size_t>(n) / sizeof(input_event); ++i)
-                if (ev[i].type == EV_KEY && ev[i].value == 1)
-                    out.push_back(ev[i].code);
+            for (std::size_t i = 0; i < static_cast<std::size_t>(n) / sizeof(input_event); ++i) {
+                const input_event& e = ev[i];
+                if (e.type != EV_KEY)
+                    continue;
+                const bool held = e.value != 0;
+                switch (e.code) {
+                case KEY_LEFTSHIFT: lshift_ = held; continue;
+                case KEY_RIGHTSHIFT: rshift_ = held; continue;
+                case KEY_LEFTCTRL: lctrl_ = held; continue;
+                case KEY_RIGHTCTRL: rctrl_ = held; continue;
+                case KEY_LEFTALT: lalt_ = held; continue;
+                case KEY_RIGHTALT: ralt_ = held; continue;
+                default: break;
+                }
+                if (e.value == 0 || e.code >= BTN_MISC)
+                    continue; // releases, and mouse buttons on combined devices
+                KeyPress k;
+                k.code = e.code;
+                k.shift = lshift_ || rshift_;
+                k.ctrl = lctrl_ || rctrl_;
+                k.alt = lalt_ || ralt_;
+                k.repeat = e.value == 2;
+                out.push_back(k);
+            }
+        }
+    }
+    return out;
+}
+
+std::string input_devices_signature() {
+    std::string sig;
+    if (DIR* d = opendir("/dev/input")) {
+        std::vector<std::string> names;
+        while (dirent* e = readdir(d))
+            if (std::strncmp(e->d_name, "event", 5) == 0)
+                names.emplace_back(e->d_name);
+        closedir(d);
+        std::sort(names.begin(), names.end());
+        for (const auto& n : names)
+            sig += n + ",";
+    }
+    return sig;
+}
+
+namespace {
+
+template <std::size_t N>
+bool bit(const unsigned long (&bits)[N], int b) {
+    constexpr int per = 8 * sizeof(unsigned long);
+    return std::size_t(b / per) < N && ((bits[b / per] >> (b % per)) & 1ul);
+}
+
+} // namespace
+
+Pointer::~Pointer() {
+    for (const Dev& d : devs_)
+        close(d.fd);
+}
+
+int Pointer::open() {
+    for (const Dev& d : devs_)
+        close(d.fd);
+    devs_.clear();
+    for (int n = 0; n < 32; ++n) {
+        const std::string path = "/dev/input/event" + std::to_string(n);
+        const int fd = ::open(path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+        if (fd < 0)
+            continue;
+        unsigned long types[1] = {}, rel[(REL_MAX + 1) / (8 * sizeof(unsigned long)) + 1] = {},
+                      abs[(ABS_MAX + 1) / (8 * sizeof(unsigned long)) + 1] = {};
+        ioctl(fd, EVIOCGBIT(0, sizeof types), types);
+        ioctl(fd, EVIOCGBIT(EV_REL, sizeof rel), rel);
+        ioctl(fd, EVIOCGBIT(EV_ABS, sizeof abs), abs);
+        Dev d;
+        d.fd = fd;
+        const bool has_rel = bit(types, EV_REL) && bit(rel, REL_X) && bit(rel, REL_Y);
+        const bool has_abs = bit(types, EV_ABS) && bit(abs, ABS_X) && bit(abs, ABS_Y);
+        if (has_abs) {
+            input_absinfo ax{}, ay{};
+            if (ioctl(fd, EVIOCGABS(ABS_X), &ax) == 0 && ioctl(fd, EVIOCGABS(ABS_Y), &ay) == 0 &&
+                ax.maximum > ax.minimum && ay.maximum > ay.minimum) {
+                d.abs = true;
+                d.min_x = ax.minimum;
+                d.max_x = ax.maximum;
+                d.min_y = ay.minimum;
+                d.max_y = ay.maximum;
+            }
+        }
+        if (d.abs || has_rel)
+            devs_.push_back(d);
+        else
+            close(fd);
+    }
+    return static_cast<int>(devs_.size());
+}
+
+std::vector<Pointer::Event> Pointer::read(std::uint32_t w, std::uint32_t h) {
+    std::vector<Event> out;
+    if (!w || !h)
+        return out;
+    input_event ev[64];
+    for (const Dev& d : devs_) {
+        for (;;) {
+            const ssize_t n = ::read(d.fd, ev, sizeof ev);
+            if (n <= 0)
+                break;
+            bool moved = false;
+            for (std::size_t i = 0; i < static_cast<std::size_t>(n) / sizeof(input_event); ++i) {
+                const input_event& e = ev[i];
+                if (e.type == EV_REL && e.code == REL_X) {
+                    x += e.value;
+                    moved = true;
+                } else if (e.type == EV_REL && e.code == REL_Y) {
+                    y += e.value;
+                    moved = true;
+                } else if (e.type == EV_ABS && d.abs && e.code == ABS_X) {
+                    x = static_cast<std::int32_t>(std::int64_t(e.value - d.min_x) * (w - 1) / (d.max_x - d.min_x));
+                    moved = true;
+                } else if (e.type == EV_ABS && d.abs && e.code == ABS_Y) {
+                    y = static_cast<std::int32_t>(std::int64_t(e.value - d.min_y) * (h - 1) / (d.max_y - d.min_y));
+                    moved = true;
+                } else if (e.type == EV_KEY && (e.code == BTN_LEFT || e.code == BTN_TOUCH) && e.value != 2) {
+                    x = std::clamp<std::int32_t>(x, 0, std::int32_t(w) - 1);
+                    y = std::clamp<std::int32_t>(y, 0, std::int32_t(h) - 1);
+                    if (moved)
+                        out.push_back({false, false, x, y});
+                    moved = false;
+                    out.push_back({true, e.value == 1, x, y});
+                    continue;
+                } else if (e.type == EV_SYN && moved) {
+                    x = std::clamp<std::int32_t>(x, 0, std::int32_t(w) - 1);
+                    y = std::clamp<std::int32_t>(y, 0, std::int32_t(h) - 1);
+                    out.push_back({false, false, x, y});
+                    moved = false;
+                }
+            }
+            if (moved) {
+                x = std::clamp<std::int32_t>(x, 0, std::int32_t(w) - 1);
+                y = std::clamp<std::int32_t>(y, 0, std::int32_t(h) - 1);
+                out.push_back({false, false, x, y});
+            }
         }
     }
     return out;

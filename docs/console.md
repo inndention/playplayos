@@ -1,0 +1,46 @@
+# The operator console
+
+`playplay-console` runs the switcher on the house clock and draws the
+operator desktop straight onto the machine's screen (DRM/KMS). There is no
+window system underneath: the desktop, its windows and the pointer are drawn
+by the console itself each frame.
+
+## The desktop
+
+- **Taskbar** along the bottom: the PLAY PLAY button opens the launcher, then
+  one button per open window (click to bring it up, click again to minimise),
+  then program and preview tally, lower third and crawl lights, the self-test
+  light and the clock.
+- **Launcher**: a small menu above the PLAY PLAY button. Type to search, use
+  the arrow keys and Enter, or click. F1 or the Windows key opens and closes
+  it, and Esc closes it.
+- **Windows**: each tool has one window that can be moved by its title bar,
+  resized from its bottom-right corner, minimised, maximised (or double-click
+  the title bar) and closed. Alt+F4 closes the window in front.
+
+The tools:
+
+| Tool | What it does |
+| --- | --- |
+| Multiviewer | Preview, program and every source |
+| Switcher | Preview and program rows, CUT / AUTO / WIPE, lower third and crawl |
+| Graphics | Edit the lower third and crawl text, show or hide them |
+| Browser inputs | Change the page the browser source shows, reload it, put it on preview |
+| Web page | Look at any web page; "Use as browser input" sends it to the browser source |
+| System health | Self-test, timing, late frames, load, memory, kernel |
+
+The console starts with the multiviewer, switcher and graphics open.
+
+## Keys
+
+When no text box has the keyboard: 1-6 preview a source, Space or Enter cuts,
+A dissolves, W wipes, L toggles the lower third and C toggles the crawl. In a
+text box, Enter sends it, Tab moves between the lower-third boxes, Ctrl+U
+clears it and Esc leaves it.
+
+## Pictures without a screen
+
+`playplay-console --snapshot out.png` draws the desktop to a PNG, for checks
+and documentation. `--open`, `--close`, `--launcher`, `--search`, `--click`
+and `--pointer` set the scene; `--multiviewer-only` draws the bare
+multiviewer.

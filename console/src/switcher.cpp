@@ -77,6 +77,7 @@ bool Switcher::build(std::string* error) {
         bc.format.height = cfg_.height;
         bc.format.rate = cfg_.rate;
         bc.transparent = false;
+        browser_url_ = bc.url;
         browser_ = std::make_unique<link::BrowserInput>(bc);
         std::string err;
         if (browser_->start(&err)) {
@@ -184,6 +185,14 @@ void Switcher::apply(const Command& c) {
             k.cut_off();
         break;
     }
+    case Op::BrowserUrl:
+        if (browser_ && !c.text.empty() && browser_->navigate(c.text))
+            browser_url_ = c.text;
+        break;
+    case Op::BrowserReload:
+        if (browser_)
+            browser_->reload();
+        break;
     }
 }
 
@@ -218,6 +227,7 @@ State Switcher::state() const {
     s.crawl_text = crawl_text_;
     s.format = std::to_string(cfg_.width) + "x" + std::to_string(cfg_.height) + " " + rate_text(cfg_.rate);
     s.browser = browser_ ? browser_status_ : "off";
+    s.browser_url = browser_url_;
     s.selftest = selftest;
     s.frames = frames_;
     s.late = late;

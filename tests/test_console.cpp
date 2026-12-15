@@ -5,6 +5,7 @@
 // the web control's request handling.
 #include "check.hpp"
 #include "playplay/console/console.hpp"
+#include "playplay/console/desktop.hpp"
 
 #include <cstring>
 #include <linux/input-event-codes.h>
@@ -23,6 +24,38 @@ std::string req(const std::string& method, const std::string& target, bool heade
 }
 
 int status(const std::string& resp) { return std::atoi(resp.c_str() + 9); }
+
+// Click the middle of a named place on the desktop. False if it isn't there.
+bool click(Desktop& d, const std::string& name) {
+    const auto r = d.find(name);
+    if (!r)
+        return false;
+    d.pointer_move(std::int32_t(r->x + r->w / 2), std::int32_t(r->y + r->h / 2));
+    d.pointer_button(true);
+    d.pointer_button(false);
+    return true;
+}
+
+void press(Desktop& d, int code, bool ctrl = false) {
+    KeyPress k;
+    k.code = code;
+    k.ctrl = ctrl;
+    d.key(k);
+}
+
+WindowInfo info(const Desktop& d, App a) {
+    for (const WindowInfo& w : d.windows())
+        if (w.app == a)
+            return w;
+    return {App::Health, {}, true, false, false};
+}
+
+bool has(const Desktop& d, App a) {
+    for (const WindowInfo& w : d.windows())
+        if (w.app == a)
+            return true;
+    return false;
+}
 
 void run(Switcher& sw, std::int64_t& i, int n) {
     for (int k = 0; k < n; ++k)
@@ -145,6 +178,120 @@ int main() {
     CHECK_EQ(status(bmp), 200);
     CHECK(bmp.find("\r\n\r\nBM") != std::string::npos);
     CHECK(url_decode("%41%2b+x") == "A+ x");
+
+    // The desktop: windows, taskbar, launcher, mouse and typing.
+    {
+        DesktopConfig dc;
+        dc.web = false;
+        Desktop dk(dc);
+        std::vector<std::byte> px(std::size_t(1280) * 720 * 4);
+        Frame canvas;
+        canvas.desc = {1280, 720, core::PixelFormat::BGRA8};
+        canvas.data = px.data();
+        canvas.stride = 1280 * 4;
+        auto draw = [&]() { dk.draw(canvas, sw, sw.state()); };
+        draw();
+        CHECK_EQ(dk.windows().size(), std::size_t{3});
+        CHECK(dk.focused() == App::Switcher);
+        for (const WindowInfo& w : dk.windows())
+            CHECK(w.frame.x + w.frame.w <= 1280 && w.frame.y + w.frame.h <= 720);
+
+        // Switcher buttons become commands.
+        CHECK(click(dk, "switcher.cut"));
+        auto got = dk.take_commands();
+        CHECK(got.size() == 1 && got[0].op == Op::Cut);
+        CHECK(click(dk, "switcher.pgm.black"));
+        got = dk.take_commands();
+        CHECK(got.size() == 2 && got[0].op == Op::Preview && got[0].value == 1 && got[1].op == Op::Cut);
+        CHECK(click(dk, "switcher.pvw.colour"));
+        got = dk.take_commands();
+        CHECK(got.size() == 1 && got[0].op == Op::Preview && got[0].value == 2);
+
+        // Shortcuts still work with no text box in use.
+        press(dk, KEY_SPACE);
+        got = dk.take_commands();
+        CHECK(got.size() == 1 && got[0].op == Op::Cut);
+
+        // Taskbar: minimise the focused window, then bring it back.
+        CHECK(click(dk, "task.switcher"));
+        CHECK(info(dk, App::Switcher).minimized);
+        draw();
+        CHECK(!dk.find("switcher.cut"));
+        CHECK(click(dk, "task.switcher"));
+        CHECK(!info(dk, App::Switcher).minimized);
+        CHECK(dk.focused() == App::Switcher);
+        draw();
+
+        // Launcher: search and open.
+        press(dk, KEY_F1);
+        CHECK(dk.launcher_open());
+        press(dk, KEY_H);
+        press(dk, KEY_E);
+        press(dk, KEY_A);
+        CHECK(dk.launcher_items().size() == 1 && dk.launcher_items()[0] == App::Health);
+        press(dk, KEY_ENTER);
+        CHECK(!dk.launcher_open());
+        CHECK(has(dk, App::Health));
+        CHECK(dk.focused() == App::Health);
+        CHECK(dk.take_commands().empty()); // typing in the launcher is not a shortcut
+        draw();
+        CHECK(click(dk, "start"));
+        CHECK(dk.launcher_open());
+        draw();
+        CHECK(click(dk, "launch.browser inputs"));
+        CHECK(!dk.launcher_open());
+        CHECK(dk.focused() == App::BrowserInputs);
+        draw();
+
+        // Move a window by its title bar, and resize it from its corner.
+        CHECK(click(dk, "task.graphics"));
+        draw();
+        const WindowInfo g0 = info(dk, App::Graphics);
+        CHECK(dk.focused() == App::Graphics);
+        dk.pointer_move(std::int32_t(g0.frame.x + 60), std::int32_t(g0.frame.y + 8));
+        dk.pointer_button(true);
+        dk.pointer_move(std::int32_t(g0.frame.x + 60 - 200), std::int32_t(g0.frame.y + 8 - 100));
+        dk.pointer_button(false);
+        const WindowInfo g1 = info(dk, App::Graphics);
+        CHECK_EQ(g1.frame.x, g0.frame.x - 200);
+        CHECK_EQ(g1.frame.y, g0.frame.y - 100);
+        dk.pointer_move(std::int32_t(g1.frame.x + g1.frame.w - 3), std::int32_t(g1.frame.y + g1.frame.h - 3));
+        dk.pointer_button(true);
+        dk.pointer_move(std::int32_t(g1.frame.x + g1.frame.w + 37), std::int32_t(g1.frame.y + g1.frame.h + 17));
+        dk.pointer_button(false);
+        const WindowInfo g2 = info(dk, App::Graphics);
+        CHECK_EQ(g2.frame.w, g1.frame.w + 40);
+        CHECK_EQ(g2.frame.h, g1.frame.h + 20);
+        draw();
+
+        // Type a new lower third.
+        CHECK(click(dk, "graphics.field.0"));
+        press(dk, KEY_U, true); // clear
+        KeyPress k;
+        k.code = KEY_H;
+        k.shift = true;
+        dk.key(k);
+        press(dk, KEY_I);
+        press(dk, KEY_SPACE); // goes into the box, not a cut
+        press(dk, KEY_BACKSPACE);
+        press(dk, KEY_ENTER);
+        got = dk.take_commands();
+        CHECK(got.size() == 1 && got[0].op == Op::SetLowerThird && got[0].text == "Hi" && got[0].text2 == sw.state().l3_title);
+        press(dk, KEY_ESC);
+        press(dk, KEY_L);
+        got = dk.take_commands();
+        CHECK(got.size() == 1 && got[0].op == Op::LowerThird);
+
+        // Maximise and close from the title bar.
+        draw();
+        CHECK(click(dk, "win.graphics.max"));
+        CHECK(info(dk, App::Graphics).maximized);
+        CHECK_EQ(info(dk, App::Graphics).frame.w, 1280u);
+        draw();
+        CHECK(click(dk, "win.graphics.close"));
+        CHECK(!has(dk, App::Graphics));
+        CHECK_EQ(dk.windows().size(), std::size_t{4});
+    }
 
     CHECK_DONE();
 }

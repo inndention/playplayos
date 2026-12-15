@@ -1,0 +1,155 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The PlayPlay OS authors
+//
+// The operator desktop: the console's tools in their own windows, a small
+// launcher and a taskbar, all drawn straight onto the screen. Windows can be
+// moved, resized, minimised, maximised and closed with the mouse; the console's
+// keyboard shortcuts keep working whenever no text box has the keyboard.
+//
+// The desktop never touches the engine itself: what the operator does comes
+// out as Commands (take_commands) for the engine loop to apply.
+#pragma once
+
+#include "playplay/console/console.hpp"
+
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace playplay::console {
+
+enum class App : std::uint8_t {
+    Multiviewer,
+    Switcher,
+    Graphics,
+    BrowserInputs,
+    WebPage,
+    Health,
+};
+inline constexpr std::size_t kAppCount = 6;
+
+/// The app's name as the launcher and taskbar show it.
+const char* app_name(App a) noexcept;
+
+struct DesktopConfig {
+    std::string screen;          ///< shown in System health, e.g. "/dev/dri/card0 1920x1080@60"
+    bool web = true;             ///< the web page window can start its own browser
+    std::string browser_backend = "wpe";
+    std::string browser_host;    ///< empty = the installed browser host
+};
+
+/// One key from the keyboard, with the modifiers held at the time.
+struct KeyPress {
+    int code = 0;        ///< Linux key code
+    bool shift = false, ctrl = false, alt = false;
+    bool repeat = false; ///< held down (auto-repeat)
+};
+
+/// What a window looks like from outside, for the taskbar and tests.
+struct WindowInfo {
+    App app;
+    core::Rect frame;    ///< the whole window, title bar included
+    bool minimized = false, maximized = false, focused = false;
+};
+
+class Desktop {
+  public:
+    explicit Desktop(DesktopConfig cfg = {});
+    ~Desktop();
+    Desktop(const Desktop&) = delete;
+    Desktop& operator=(const Desktop&) = delete;
+
+    /// Draw everything: windows, taskbar, launcher and the pointer.
+    void draw(Frame& screen, const Switcher& sw, const State& st);
+
+    // Input. Positions are screen pixels.
+    void pointer_move(std::int32_t x, std::int32_t y);
+    void pointer_button(bool down);
+    void key(const KeyPress& k);
+
+    /// What the operator asked the engine to do since the last call.
+    std::vector<Command> take_commands();
+
+    // Windows and launcher.
+    void open(App a);                   ///< open (or bring up) the app's window
+    void close(App a);
+    void minimize(App a);
+    void toggle_launcher();
+    bool launcher_open() const noexcept { return launcher_; }
+    void set_search(const std::string& s);
+    /// Apps the launcher shows for the current search, in order.
+    std::vector<App> launcher_items() const;
+    std::vector<WindowInfo> windows() const; ///< bottom to top
+    std::optional<App> focused() const;
+
+    /// Where a labelled button or text box was drawn last frame (tests and
+    /// scripted snapshots click through this).
+    std::optional<core::Rect> find(const std::string& label) const;
+    /// The pointer position.
+    std::int32_t pointer_x() const noexcept { return px_; }
+    std::int32_t pointer_y() const noexcept { return py_; }
+    bool show_pointer = true;
+    DesktopConfig& config() noexcept { return cfg_; }
+
+  private:
+    struct Win;
+    struct Hot;
+    struct Fonts;
+    struct Web;
+
+    Win* find_win(App a);
+    const Win* find_win(App a) const;
+    Win* top_at(std::int32_t x, std::int32_t y);
+    void raise(Win& w);
+    void place_default(Win& w);
+    void clamp(Win& w);
+    core::Rect desktop_area() const;
+    core::Rect title_bar(const Win& w) const;
+    core::Rect client(const Win& w) const;
+    void launch_selected();
+    void click_hot(const Hot& h);
+    void type_into(std::string& field, const KeyPress& k);
+    void submit_field(int field);
+    void layout_defaults();
+
+    void draw_background(Frame& s);
+    void draw_window(Frame& s, Win& w, const Switcher& sw, const State& st);
+    void draw_app(Frame& view, Win& w, core::Rect at, const Switcher& sw, const State& st);
+    void draw_taskbar(Frame& s, const State& st);
+    void draw_launcher(Frame& s);
+    void draw_pointer(Frame& s);
+
+    DesktopConfig cfg_;
+    std::uint32_t W_ = 0, H_ = 0;
+    std::vector<std::unique_ptr<Win>> wins_; // bottom to top
+    std::unique_ptr<Multiviewer> mv_;
+    std::unique_ptr<Fonts> f_;
+    std::unique_ptr<Web> web_;
+    std::vector<Hot> hot_;     // last frame's clickable places
+    std::vector<Command> out_;
+    std::vector<std::byte> bg_; // cached wallpaper
+    std::uint32_t bg_w_ = 0, bg_h_ = 0;
+
+    bool launcher_ = false;
+    std::string search_;
+    std::size_t sel_ = 0;
+
+    std::int32_t px_ = 0, py_ = 0;
+    bool down_ = false;
+    enum class Drag : std::uint8_t { None, Move, Resize } drag_ = Drag::None;
+    std::int32_t grab_x_ = 0, grab_y_ = 0;
+    core::Rect grab_rect_{};
+    std::int64_t last_click_ns_ = 0;
+    std::int32_t last_click_x_ = -100, last_click_y_ = -100;
+
+    // Text boxes: which one has the keyboard (-1 = none) and their text.
+    int focus_field_ = -1;
+    std::array<std::string, 5> fields_;
+    std::array<bool, 5> edited_{}; // typed into since last sent
+    std::int64_t frame_ = 0;
+};
+
+} // namespace playplay::console
