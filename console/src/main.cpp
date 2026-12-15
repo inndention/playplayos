@@ -16,6 +16,7 @@
 #include <cstring>
 #include <ctime>
 #include <fstream>
+#include <optional>
 #include <string>
 
 using namespace playplay;
@@ -38,11 +39,12 @@ void usage() {
                  "                        [--no-browser] [--browser-url URL] [--browser-backend wpe|test]\n"
                  "                        [--screen WxH] [--no-display] [--selftest-file PATH]\n"
                  "                        [--cast-port PORT|off] [--cast-host ADDR] [--cast-kbps N]\n"
+                 "                        [--schedule PATH|off] [--today YYYY-MM-DD]\n"
                  "       playplay-console --snapshot OUT.png [--frames N] [--ops preview:3,auto,l3,crawl]\n"
                  "                        [--open APP,..] [--close APP,..] [--launcher] [--search TEXT]\n"
                  "                        [--click NAME,..] [--pointer X,Y] [--multiviewer-only]\n"
                  "                        [--demo-screens] ...\n"
-                 "       apps: multiviewer switcher graphics browser web health cast\n");
+                 "       apps: multiviewer switcher graphics browser web health cast grid hour recipes\n");
 }
 
 bool parse_size(const char* s, std::uint32_t& w, std::uint32_t& h) {
@@ -105,6 +107,12 @@ bool parse_apps(const std::string& s, std::vector<App>& out) {
             out.push_back(App::Health);
         else if (a == "cast")
             out.push_back(App::Cast);
+        else if (a == "grid")
+            out.push_back(App::Grid);
+        else if (a == "hour")
+            out.push_back(App::HourLog);
+        else if (a == "recipes")
+            out.push_back(App::Recipes);
         else
             return false;
         at = comma + 1;
@@ -145,7 +153,8 @@ int main(int argc, char** argv) {
     std::vector<Command> ops;
     std::vector<App> open_apps, close_apps;
     std::vector<std::string> clicks;
-    std::string search;
+    std::string search, schedule;
+    std::optional<playplay::sched::Date> today;
     std::int32_t pointer_x = -1, pointer_y = -1;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
@@ -193,6 +202,14 @@ int main(int argc, char** argv) {
             display = false;
         } else if (a == "--selftest-file") {
             selftest_file = need();
+        } else if (a == "--schedule") {
+            schedule = need();
+        } else if (a == "--today") {
+            today = sched::parse_date(need());
+            if (!today) {
+                usage();
+                return 2;
+            }
         } else if (a == "--snapshot") {
             snapshot = need();
         } else if (a == "--frames") {
@@ -254,6 +271,13 @@ int main(int argc, char** argv) {
     dcfg.browser_backend = cfg.browser_backend;
     dcfg.browser_host = cfg.browser_host;
     dcfg.web = cfg.browser;
+    // The schedule lives in the service's state folder unless told otherwise.
+    if (schedule.empty()) {
+        if (const char* dir = std::getenv("STATE_DIRECTORY"); dir && *dir && snapshot.empty())
+            schedule = std::string(dir) + "/schedule.txt";
+    }
+    dcfg.schedule_path = schedule == "off" ? std::string() : schedule;
+    dcfg.today = today;
     Desktop desk(dcfg);
 
     if (!snapshot.empty()) {

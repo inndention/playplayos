@@ -11,6 +11,7 @@
 #pragma once
 
 #include "playplay/console/console.hpp"
+#include "playplay/sched/sched.hpp"
 
 #include <array>
 #include <cstdint>
@@ -29,8 +30,11 @@ enum class App : std::uint8_t {
     WebPage,
     Health,
     Cast,
+    Grid,     ///< the 7 x 24 week grid
+    HourLog,  ///< one planned hour, item by item
+    Recipes,  ///< hour recipes and their parts
 };
-inline constexpr std::size_t kAppCount = 7;
+inline constexpr std::size_t kAppCount = 10;
 
 /// The app's name as the launcher and taskbar show it.
 const char* app_name(App a) noexcept;
@@ -40,6 +44,12 @@ struct DesktopConfig {
     bool web = true;             ///< the web page window can start its own browser
     std::string browser_backend = "wpe";
     std::string browser_host;    ///< empty = the installed browser host
+    /// The schedule file (the text form in sched.hpp). Empty: the demo
+    /// schedule, which can be changed but not saved. A path that doesn't
+    /// exist yet starts from the demo and saves there.
+    std::string schedule_path;
+    /// The day the grid opens on; unset = today on the station clock.
+    std::optional<sched::Date> today;
 };
 
 /// One key from the keyboard, with the modifiers held at the time.
@@ -95,11 +105,20 @@ class Desktop {
     bool show_pointer = true;
     DesktopConfig& config() noexcept { return cfg_; }
 
+    /// The schedule the grid, hour log and recipes windows edit.
+    const sched::Schedule& schedule() const;
+    /// The week the grid shows (its Monday) and the hour picked in it.
+    sched::Date grid_monday() const;
+    void select_hour(int weekday, int hour);
+    /// Writes the schedule file. False (and why) if there is none or it fails.
+    bool save_schedule(std::string* error = nullptr);
+
   private:
     struct Win;
     struct Hot;
     struct Fonts;
     struct Web;
+    struct Sched;
 
     Win* find_win(App a);
     const Win* find_win(App a) const;
@@ -129,6 +148,7 @@ class Desktop {
     std::unique_ptr<Multiviewer> mv_;
     std::unique_ptr<Fonts> f_;
     std::unique_ptr<Web> web_;
+    std::unique_ptr<Sched> sc_;
     std::vector<Hot> hot_;     // last frame's clickable places
     std::vector<Command> out_;
     std::vector<std::byte> bg_; // cached wallpaper

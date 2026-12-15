@@ -9,7 +9,10 @@
 #include "playplay/console/console.hpp"
 #include "playplay/console/desktop.hpp"
 
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <unistd.h>
 #include <linux/input-event-codes.h>
 #include <string>
 
@@ -339,6 +342,86 @@ int main() {
         CHECK_EQ(status(cweb.handle(req("POST", "/api/cmd?op=cast"))), 400);
         const auto cgot = cbus.take();
         CHECK(cgot.size() == 1 && cgot[0].op == Op::CastStart && cgot[0].text == "uuid:test");
+    }
+
+
+    // The schedule windows: pick an hour, paint a recipe into it, edit a
+    // recipe, see the hour's items, and save to the schedule file.
+    {
+        char tmpl[] = "/tmp/playplay-sched-XXXXXX";
+        const int fd = mkstemp(tmpl);
+        CHECK(fd >= 0);
+        if (fd >= 0)
+            close(fd);
+        std::remove(tmpl); // a path with no file: starts from the demo
+        DesktopConfig dc;
+        dc.web = false;
+        dc.schedule_path = tmpl;
+        dc.today = sched::Date{2026, 12, 22};
+        Desktop dk(dc);
+        std::vector<std::byte> px(std::size_t(1920) * 1080 * 4);
+        Frame canvas;
+        canvas.desc = {1920, 1080, core::PixelFormat::BGRA8};
+        canvas.data = px.data();
+        canvas.stride = 1920 * 4;
+        auto draw = [&]() { dk.draw(canvas, sw, sw.state()); };
+        dk.open(App::Grid);
+        draw();
+        CHECK(dk.grid_monday() == (sched::Date{2026, 12, 21}));
+        CHECK(dk.schedule().grid.week[0][3] == "music");
+        CHECK(click(dk, "week grid.cell.0.3"));
+        draw();
+        CHECK(click(dk, "week grid.paint.feature"));
+        CHECK(dk.schedule().grid.week[0][3] == "feature");
+        draw();
+        CHECK(click(dk, "week grid.paint.gospel")); // the pick moved down an hour
+        CHECK(dk.schedule().grid.week[0][4] == "gospel");
+        draw();
+        CHECK(click(dk, "week grid.copy"));
+        draw();
+        CHECK(click(dk, "week grid.cell.3.0"));
+        draw();
+        CHECK(click(dk, "week grid.paste"));
+        CHECK(dk.schedule().grid.week[3][3] == "feature");
+        draw();
+        CHECK(click(dk, "week grid.hour log"));
+        draw();
+        CHECK(dk.focused() == App::HourLog);
+        dk.open(App::Recipes);
+        draw();
+        CHECK(click(dk, "recipes.pick.music"));
+        draw();
+        const auto before = dk.schedule().recipes.at("music").parts.size();
+        CHECK(click(dk, "recipes.add.feature"));
+        CHECK_EQ(dk.schedule().recipes.at("music").parts.size(), before + 1);
+        draw();
+        CHECK(click(dk, "recipes.part.1.more"));
+        CHECK_EQ(dk.schedule().recipes.at("music").parts[1].count, 4);
+        draw();
+        CHECK(click(dk, "recipes.part." + std::to_string(before) + ".drop"));
+        CHECK_EQ(dk.schedule().recipes.at("music").parts.size(), before);
+        draw();
+        CHECK(click(dk, "recipes.turns more"));
+        CHECK_EQ(dk.schedule().recipes.at("music").cycles, 1);
+        dk.open(App::Grid);
+        draw();
+        CHECK(click(dk, "week grid.next"));
+        CHECK(dk.grid_monday() == (sched::Date{2026, 12, 28}));
+        draw();
+        CHECK(click(dk, "week grid.save"));
+        std::string why;
+        CHECK(dk.save_schedule(&why));
+        {
+            DesktopConfig again = dc;
+            Desktop reloaded(again);
+            CHECK(reloaded.schedule().grid.week[0][3] == "feature");
+            CHECK_EQ(reloaded.schedule().recipes.at("music").parts[1].count, 4);
+        }
+        std::remove(tmpl);
+        DesktopConfig none;
+        none.web = false;
+        Desktop demo(none);
+        CHECK(!demo.save_schedule(&why)); // no file set: nothing to save to
     }
 
     CHECK_DONE();

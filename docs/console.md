@@ -29,6 +29,9 @@ The tools:
 | Web page | Look at any web page; "Use as browser input" sends it to the browser source |
 | System health | Self-test, timing, late frames, load, memory, kernel |
 | Cast to screens | Smart TVs and Chromecasts on the network; Cast or Stop each one (see [casting](casting.md)) |
+| Week grid | The hourly grid: paint recipes onto hours of the week (see [scheduling](scheduling.md)) |
+| Hour log | What the picked hour will play, with time left and warnings |
+| Recipes | Edit the hour recipes: turns and parts |
 
 The console starts with the multiviewer, switcher and graphics open.
 

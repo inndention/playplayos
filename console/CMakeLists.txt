@@ -9,7 +9,7 @@ add_library(playplay_console src/switcher.cpp src/multiview.cpp src/control.cpp 
 add_library(playplay::console ALIAS playplay_console)
 target_include_directories(playplay_console PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
-target_link_libraries(playplay_console PUBLIC playplay::gfx playplay::link playplay::cast Threads::Threads PRIVATE playplay_warnings)
+target_link_libraries(playplay_console PUBLIC playplay::gfx playplay::link playplay::cast playplay::sched Threads::Threads PRIVATE playplay_warnings)
 target_compile_definitions(playplay_console PRIVATE
   PLAYPLAY_CONSOLE_SHARE_DIR="${CMAKE_INSTALL_FULL_DATADIR}/playplay/console")
 

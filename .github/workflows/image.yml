@@ -33,15 +33,32 @@ jobs:
           sudo apt-get install -y --no-install-recommends debian-archive-keyring mmdebstrap \
             systemd-container dosfstools mtools squashfs-tools qemu-utils python3-pip
           sudo python3 -m pip install --break-system-packages "git+https://github.com/systemd/mkosi@v25"
+      # Debian doesn't package TSDuck, so it is built from the pinned source in
+      # a trixie container (the same build and cache key the CI check uses)
+      # and added to the image as an extra tree.
+      - name: Cache TSDuck (pinned in tools/build-tsduck.sh)
+        id: tsduck-cache
+        uses: actions/cache@v4
+        with:
+          path: tsduck
+          key: tsduck-${{ hashFiles('tools/build-tsduck.sh') }}-trixie
+      - name: Build TSDuck for trixie
+        if: steps.tsduck-cache.outputs.cache-hit != 'true'
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w debian:trixie sh -c \
+            'apt-get update && apt-get install -y --no-install-recommends build-essential python3 git ca-certificates && tools/build-tsduck.sh /w/tsduck'
+          sudo chown -R "$(id -u):$(id -g)" tsduck
+      - name: Lay out TSDuck for the image
+        run: tools/stage-tsduck.sh "$PWD/tsduck" "$PWD/image/tsduck.tree"
       - name: Build image
         working-directory: image
         env:
           PROFILE: ${{ inputs.profile }}
         run: |
           if [ -n "$PROFILE" ]; then
-            sudo mkosi --profile "$PROFILE" -f build
+            sudo mkosi --profile "$PROFILE" --extra-tree=tsduck.tree -f build
           else
-            sudo mkosi -f build
+            sudo mkosi --extra-tree=tsduck.tree -f build
           fi
       - name: Make a VirtualBox disk too
         working-directory: image

@@ -46,13 +46,15 @@ video encoder, so the encoder's delay is matched.
 - `test_atsc_encode`: real x262 MPEG-2 (480i 16:9) and real AC-3 through the
   mux. CI decodes the stream with ffmpeg (no errors allowed) and checks it
   with TSDuck.
-- Both run in the image's self-test.
+- Both run in the image's self-test. The image carries TSDuck too (built from
+  source by the image workflow, since Debian has no package), so the
+  self-test also checks the stream with `tsanalyze` on the box.
 
 ## Still to come
 
 - Statistical multiplexing between channels (phase 2; the encoder side is
   ready).
-- The guide fed from the PlayPlay schedule (with the hourly grid).
+- The live guide fed from the PlayPlay schedule. The schedule already lists its guide entries (`sched::guide`, see [scheduling](scheduling.md)); joining it to the running encoder is next.
 - Output to a DekTec card through DekTec's own Linux SDK, which the user
   installs; nothing of DekTec's is in this repository.
 - RRT and content advisories, and E-AC-3, when a station needs them.

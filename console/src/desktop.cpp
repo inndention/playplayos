@@ -87,6 +87,9 @@ const char* app_blurb(App a) {
     case App::WebPage: return "Look at any web page";
     case App::Health: return "Self-test, timing and the machine";
     case App::Cast: return "Send program to TVs and Chromecasts";
+    case App::Grid: return "The week, hour by hour, in recipes";
+    case App::HourLog: return "Every item in the picked hour";
+    case App::Recipes: return "What an hour is made of";
     }
     return "";
 }
@@ -100,6 +103,9 @@ Colour app_colour(App a) {
     case App::WebPage: return {40, 150, 210, 255};
     case App::Health: return {40, 170, 80, 255};
     case App::Cast: return {230, 130, 40, 255};
+    case App::Grid: return {60, 140, 230, 255};
+    case App::HourLog: return {90, 160, 120, 255};
+    case App::Recipes: return {200, 90, 150, 255};
     }
     return kDim;
 }
@@ -113,6 +119,9 @@ const char* app_letter(App a) {
     case App::WebPage: return "W";
     case App::Health: return "H";
     case App::Cast: return "C";
+    case App::Grid: return "#";
+    case App::HourLog: return "L";
+    case App::Recipes: return "R";
     }
     return "?";
 }
@@ -125,6 +134,7 @@ const std::vector<Group>& groups() {
     static const std::vector<Group> g = {
         {"AIR", {App::Switcher, App::Multiviewer, App::Graphics}},
         {"INPUTS", {App::BrowserInputs, App::WebPage}},
+        {"SCHEDULE", {App::Grid, App::HourLog, App::Recipes}},
         {"OUTPUTS", {App::Cast}},
         {"SYSTEM", {App::Health}},
     };
@@ -208,6 +218,22 @@ enum class Act : std::uint8_t {
     WebToInput,
     CastScan,
     CastToggle, // value = row in the Cast window
+    GridCell,   // value = weekday * 24 + hour
+    GridPaint,  // value = recipe index: put it in the picked hour
+    GridWeek,   // value 0 = back a week, 1 = this week, 2 = on a week
+    GridCopyDay,
+    GridPasteDay,
+    GridFill,
+    GridClear,
+    SchedSave,
+    OpenHourLog,
+    RecipePick, // value = recipe index
+    PartMore,   // value = part
+    PartLess,
+    PartDrop,
+    PartAdd,    // value = category index
+    TurnsMore,
+    TurnsLess,
 };
 
 } // namespace
@@ -221,6 +247,9 @@ const char* app_name(App a) noexcept {
     case App::WebPage: return "Web page";
     case App::Health: return "System health";
     case App::Cast: return "Cast to screens";
+    case App::Grid: return "Week grid";
+    case App::HourLog: return "Hour log";
+    case App::Recipes: return "Recipes";
     }
     return "";
 }
@@ -252,9 +281,117 @@ struct Desktop::Web {
     std::string url, status = "Type an address and press Enter";
 };
 
+// The schedule the grid, hour log and recipes windows share. Planning a
+// week takes a few milliseconds, so it is redone only after a change.
+struct Desktop::Sched {
+    sched::Schedule s;
+    std::string path;
+    std::string status;
+    sched::Date today, monday;
+    int dow = 0, hour = 0;                         // the picked hour
+    std::optional<std::array<std::string, 24>> clip; // a copied day
+    std::string recipe;                            // the picked recipe
+    std::vector<sched::Hour> plan;                 // the shown week
+    bool dirty = true, unsaved = false;
+
+    void changed() {
+        dirty = true;
+        unsaved = true;
+    }
+    void replan() {
+        if (!dirty)
+            return;
+        sched::Rotation rot;
+        plan = sched::plan_days(s, rot, monday, 7);
+        dirty = false;
+    }
+    const sched::Hour* at(int d, int h) {
+        replan();
+        const std::size_t i = std::size_t(d) * 24 + std::size_t(h);
+        return i < plan.size() ? &plan[i] : nullptr;
+    }
+    std::vector<std::string> names() const {
+        std::vector<std::string> out;
+        for (const auto& [name, r] : s.recipes)
+            out.push_back(name);
+        return out;
+    }
+    sched::Recipe* picked() {
+        auto it = s.recipes.find(recipe);
+        return it == s.recipes.end() ? nullptr : &it->second;
+    }
+};
+
+namespace {
+
+sched::Date station_today() {
+    const std::time_t t = std::time(nullptr);
+    std::tm tm{};
+    localtime_r(&t, &tm);
+    return {tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday};
+}
+
+sched::Date monday_of(sched::Date d) {
+    return sched::civil_from_days(sched::days_from_civil(d) - sched::weekday(d));
+}
+
+const char* kDayShort[7] = {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"};
+const char* kMonthShort[12] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                               "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+
+std::string day_text(sched::Date d) {
+    return std::string(kDayShort[sched::weekday(d)]) + " " + std::to_string(d.day) + " " +
+           kMonthShort[(d.month + 11) % 12];
+}
+
+Colour rgb(std::uint32_t c) {
+    return {std::uint8_t(c >> 16), std::uint8_t(c >> 8), std::uint8_t(c), 255};
+}
+
+Colour shade(Colour c, int pct) {
+    return {std::uint8_t(c.r * pct / 100), std::uint8_t(c.g * pct / 100), std::uint8_t(c.b * pct / 100), 255};
+}
+
+} // namespace
+
 Desktop::Desktop(DesktopConfig cfg)
     : cfg_(std::move(cfg)), mv_(std::make_unique<Multiviewer>()), f_(std::make_unique<Fonts>()),
-      web_(std::make_unique<Web>()) {
+      web_(std::make_unique<Web>()), sc_(std::make_unique<Sched>()) {
+    sc_->path = cfg_.schedule_path;
+    sc_->today = cfg_.today ? *cfg_.today : station_today();
+    sc_->monday = monday_of(sc_->today);
+    sc_->dow = sched::weekday(sc_->today);
+    {
+        const std::time_t t = std::time(nullptr);
+        std::tm tm{};
+        localtime_r(&t, &tm);
+        sc_->hour = cfg_.today ? 12 : tm.tm_hour;
+    }
+    bool loaded = false;
+    if (!sc_->path.empty()) {
+        std::ifstream in(sc_->path, std::ios::binary);
+        if (in) {
+            std::ostringstream text;
+            text << in.rdbuf();
+            sched::LoadError err;
+            if (auto got = sched::load_text(text.str(), &err)) {
+                sc_->s = std::move(*got);
+                sc_->status = "Schedule loaded";
+                loaded = true;
+            } else {
+                sc_->status = "Schedule file line " + std::to_string(err.line) + ": " + err.reason +
+                              " (showing the demo; saving would replace the file)";
+            }
+        } else {
+            sc_->status = "New schedule: starting from the demo";
+        }
+    } else {
+        sc_->status = "Demo schedule (no schedule file)";
+    }
+    if (!loaded)
+        sc_->s = sched::demo_schedule();
+    if (!sc_->s.recipes.empty())
+        sc_->recipe = sc_->s.recipes.begin()->first;
     // Start the way an operator works: the multiviewer, with the switcher
     // and graphics beside it.
     open(App::Multiviewer);
@@ -263,6 +400,41 @@ Desktop::Desktop(DesktopConfig cfg)
 }
 
 Desktop::~Desktop() = default;
+
+const sched::Schedule& Desktop::schedule() const { return sc_->s; }
+
+sched::Date Desktop::grid_monday() const { return sc_->monday; }
+
+void Desktop::select_hour(int weekday, int hour) {
+    sc_->dow = std::clamp(weekday, 0, 6);
+    sc_->hour = std::clamp(hour, 0, 23);
+}
+
+bool Desktop::save_schedule(std::string* error) {
+    auto fail = [&](std::string why) {
+        sc_->status = "Not saved: " + why;
+        if (error)
+            *error = why;
+        return false;
+    };
+    if (sc_->path.empty())
+        return fail("no schedule file is set");
+    const std::string tmp = sc_->path + ".new";
+    {
+        std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+        out << sched::save_text(sc_->s);
+        out.flush();
+        if (!out)
+            return fail("cannot write " + tmp);
+    }
+    if (std::rename(tmp.c_str(), sc_->path.c_str()) != 0) {
+        std::remove(tmp.c_str());
+        return fail("cannot replace " + sc_->path);
+    }
+    sc_->unsaved = false;
+    sc_->status = "Saved";
+    return true;
+}
 
 // ---- windows ---------------------------------------------------------------
 
@@ -365,6 +537,9 @@ void Desktop::place_default(Win& w) {
     case App::WebPage: f = {0.20, 0.06, 0.52, 0.66}; break;
     case App::Health: f = {0.30, 0.16, 0.30, 0.52}; break;
     case App::Cast: f = {0.24, 0.12, 0.38, 0.56}; break;
+    case App::Grid: f = {0.03, 0.02, 0.56, 0.96}; break;
+    case App::HourLog: f = {0.60, 0.02, 0.38, 0.62}; break;
+    case App::Recipes: f = {0.60, 0.30, 0.38, 0.66}; break;
     }
     w.x = std::int32_t(f.x * W);
     w.y = std::int32_t(f.y * H);
@@ -546,6 +721,86 @@ void Desktop::click_hot(const Hot& h) {
     case Act::CastToggle:
         if (h.value / 2 < cast_ids_.size())
             out_.push_back({(h.value & 1) ? Op::CastStop : Op::CastStart, 0, cast_ids_[h.value / 2], {}});
+        break;
+    case Act::GridCell:
+        sc_->dow = int(h.value / 24);
+        sc_->hour = int(h.value % 24);
+        if (const sched::Hour* hr = sc_->at(sc_->dow, sc_->hour); hr && sc_->s.recipe(hr->recipe))
+            sc_->recipe = hr->recipe;
+        break;
+    case Act::GridPaint: {
+        const auto names = sc_->names();
+        if (h.value < names.size()) {
+            sc_->s.grid.week[std::size_t(sc_->dow)][std::size_t(sc_->hour)] = names[h.value];
+            sc_->recipe = names[h.value];
+            sc_->hour = std::min(sc_->hour + 1, 23); // paint down the day
+            sc_->changed();
+        }
+        break;
+    }
+    case Act::GridWeek: {
+        const std::int64_t m = sched::days_from_civil(sc_->monday);
+        sc_->monday = h.value == 1 ? monday_of(sc_->today) : sched::civil_from_days(m + (h.value == 0 ? -7 : 7));
+        sc_->dirty = true;
+        break;
+    }
+    case Act::GridCopyDay:
+        sc_->clip = sc_->s.grid.week[std::size_t(sc_->dow)];
+        sc_->status = std::string("Copied ") + kDayShort[sc_->dow];
+        break;
+    case Act::GridPasteDay:
+        if (sc_->clip) {
+            sc_->s.grid.week[std::size_t(sc_->dow)] = *sc_->clip;
+            sc_->status = std::string("Pasted onto ") + kDayShort[sc_->dow];
+            sc_->changed();
+        }
+        break;
+    case Act::GridFill:
+        if (sc_->s.recipe(sc_->recipe)) {
+            sc_->s.grid.autofill(sc_->recipe);
+            sc_->changed();
+        }
+        break;
+    case Act::GridClear:
+        sc_->s.grid.week[std::size_t(sc_->dow)][std::size_t(sc_->hour)].clear();
+        sc_->changed();
+        break;
+    case Act::SchedSave: save_schedule(); break;
+    case Act::OpenHourLog: open(App::HourLog); break;
+    case Act::RecipePick: {
+        const auto names = sc_->names();
+        if (h.value < names.size())
+            sc_->recipe = names[h.value];
+        break;
+    }
+    case Act::PartMore:
+    case Act::PartLess:
+    case Act::PartDrop:
+        if (sched::Recipe* r = sc_->picked(); r && h.value < r->parts.size()) {
+            auto& part = r->parts[h.value];
+            if (h.act == Act::PartMore)
+                part.count = std::min(part.count + 1, 20);
+            else if (h.act == Act::PartLess)
+                part.count = std::max(part.count - 1, 1);
+            else
+                r->parts.erase(r->parts.begin() + std::ptrdiff_t(h.value));
+            sc_->changed();
+        }
+        break;
+    case Act::PartAdd: {
+        const auto cats = sc_->s.library.categories();
+        if (sched::Recipe* r = sc_->picked(); r && h.value < cats.size()) {
+            r->parts.push_back({sched::PartKind::Category, cats[h.value], 1, 0});
+            sc_->changed();
+        }
+        break;
+    }
+    case Act::TurnsMore:
+    case Act::TurnsLess:
+        if (sched::Recipe* r = sc_->picked()) {
+            r->cycles = h.act == Act::TurnsMore ? std::min(r->cycles + 1, 12) : std::max(r->cycles - 1, 0);
+            sc_->changed();
+        }
         break;
     case Act::WebToInput: {
         const std::string url = as_address(fields_[WebUrl]);
@@ -1177,6 +1432,277 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
                    sc.casting ? std::optional<Colour>(Colour{200, 110, 30, 255}) : std::nullopt);
             y += rh;
             gfx::fill_rect_bgra(v, {m, y - m / 2, VW > 2 * m ? VW - 2 * m : 0, 1}, {34, 37, 48, 255});
+        }
+        break;
+    }
+
+    case App::Grid: {
+        Sched& S = *sc_;
+        S.replan();
+        const std::uint32_t lh = text ? sf.line_height() : 12;
+        auto fit = [&](gfx::TextRenderer& t, std::string str, std::uint32_t room) {
+            if (!text)
+                return str;
+            while (!str.empty() && t.measure(str) > room) {
+                str.pop_back();
+                while (!str.empty() && (static_cast<unsigned char>(str.back()) & 0xC0) == 0x80)
+                    str.pop_back();
+            }
+            return str;
+        };
+        // Header: the week and the buttons that move it.
+        std::uint32_t y = m;
+        const std::uint32_t nb = std::max(44u, bh * 3 / 2), tb = (text ? uf.measure("This week") : 80) + 2 * m;
+        put(bf, m, y + (bh - (text ? bf.line_height() : 14)) / 2,
+            "Week of " + day_text(S.monday) + " " + std::to_string(S.monday.year), kText);
+        if (VW > nb * 2 + tb + 3 * m) {
+            std::uint32_t x = VW - m - nb;
+            button({x, y, nb, bh}, ">", Act::GridWeek, 2, "next");
+            x -= tb + m / 2;
+            button({x, y, tb, bh}, "This week", Act::GridWeek, 1, "this week");
+            x -= nb + m / 2;
+            button({x, y, nb, bh}, "<", Act::GridWeek, 0, "back");
+        }
+        y += bh + m;
+        // The bottom: recipes to paint with, tools, and a status line.
+        const std::uint32_t bottom = 2 * bh + lh + 3 * m;
+        const std::uint32_t lw = (text ? sf.measure("00:00") : 30) + m;
+        const std::uint32_t gx = m + lw;
+        const std::uint32_t gw = VW > gx + m ? VW - gx - m : 0;
+        const std::uint32_t cw = gw / 7;
+        const std::uint32_t hh = lh + m / 2;
+        const std::uint32_t avail = VH > y + bottom + hh ? VH - y - bottom - hh : 0;
+        const std::uint32_t rh = avail / 24;
+        const bool this_week = S.monday == monday_of(S.today);
+        std::tm now{};
+        {
+            const std::time_t t = std::time(nullptr);
+            localtime_r(&t, &now);
+        }
+        if (rh < 5 || cw < 20) {
+            put(uf, m, y, "Make this window bigger to see the grid.", kDim);
+            break;
+        }
+        for (int d = 0; d < 7; ++d) {
+            const sched::Date day = sched::civil_from_days(sched::days_from_civil(S.monday) + d);
+            const bool is_today = day == S.today;
+            put(sf, gx + std::uint32_t(d) * cw + 4, y, fit(sf, day_text(day), cw - 6), is_today ? kAccent : kDim);
+        }
+        const std::uint32_t gy = y + hh;
+        for (int h = 0; h < 24; ++h) {
+            const std::uint32_t ry = gy + std::uint32_t(h) * rh;
+            if (rh >= lh || h % 3 == 0) {
+                char b[8];
+                std::snprintf(b, sizeof b, "%02d:00", h);
+                put(sf, m, ry + (rh > lh ? (rh - lh) / 2 : 0), b, kFaint);
+            }
+            for (int d = 0; d < 7; ++d) {
+                const core::Rect c{gx + std::uint32_t(d) * cw, ry, cw - 1, rh - 1};
+                const sched::Hour* hr = S.at(d, h);
+                const sched::Recipe* r = hr ? S.s.recipe(hr->recipe) : nullptr;
+                gfx::fill_rect_bgra(v, c, r ? shade(rgb(r->colour), 62) : Colour{30, 33, 43, 255});
+                if (r && rh >= lh + 2) {
+                    // A run of the same recipe shows its name once.
+                    const sched::Hour* above = h > 0 ? S.at(d, h - 1) : nullptr;
+                    if (!above || above->recipe != hr->recipe)
+                        put(sf, c.x + 4, c.y + (rh - lh) / 2,
+                            fit(sf, r->title.empty() ? r->name : r->title, c.w > 14 ? c.w - 14 : 0), kText);
+                }
+                const bool trouble = hr && ((!hr->recipe.empty() && !r) || hr->gap > 30'000);
+                if (trouble) {
+                    const std::uint32_t q = std::max(4u, std::min(rh / 3, 8u));
+                    gfx::fill_rect_bgra(v, {c.x + c.w - q - 2, c.y + 2, q, q}, kRed);
+                }
+                if (this_week && d == sched::weekday(S.today) && h == now.tm_hour && !cfg_.today)
+                    frame_rect(v, c, 1, kText);
+                if (d == S.dow && h == S.hour)
+                    frame_rect(v, c, 2, kAccent);
+                hot(c, Act::GridCell, std::uint32_t(d * 24 + h),
+                    "cell." + std::to_string(d) + "." + std::to_string(h));
+            }
+        }
+        y = gy + 24 * rh + m;
+        // Recipes: a click puts the recipe in the picked hour, then moves down.
+        {
+            std::uint32_t x = m;
+            const auto names = S.names();
+            for (std::size_t i = 0; i < names.size(); ++i) {
+                const sched::Recipe& r = S.s.recipes.at(names[i]);
+                const std::string label = r.title.empty() ? r.name : r.title;
+                const std::uint32_t bw2 = (text ? uf.measure(label) : 60) + 2 * m;
+                if (x + bw2 > VW)
+                    break;
+                button({x, y, bw2, bh}, label, Act::GridPaint, std::uint32_t(i), "paint." + r.name,
+                       shade(rgb(r.colour), names[i] == S.recipe ? 100 : 55));
+                if (names[i] == S.recipe)
+                    frame_rect(v, {x, y, bw2, bh}, 2, kText);
+                x += bw2 + m / 2;
+            }
+        }
+        y += bh + m / 2;
+        {
+            struct Tool {
+                const char* label;
+                Act act;
+                const char* key;
+            };
+            const Tool tools[] = {{"Copy day", Act::GridCopyDay, "copy"},   {"Paste day", Act::GridPasteDay, "paste"},
+                                  {"Fill empty", Act::GridFill, "fill"},    {"Clear hour", Act::GridClear, "clear"},
+                                  {"Hour log", Act::OpenHourLog, "hour log"},
+                                  {S.unsaved ? "Save *" : "Save", Act::SchedSave, "save"}};
+            std::uint32_t x = m;
+            for (const auto& [label, act, key] : tools) {
+                const std::uint32_t bw2 = (text ? uf.measure(label) : 60) + 2 * m;
+                if (x + bw2 > VW)
+                    break;
+                button({x, y, bw2, bh}, label, act, 0, key);
+                x += bw2 + m / 2;
+            }
+        }
+        y += bh + m / 2;
+        std::string line = S.status;
+        if (const sched::Hour* hr = S.at(S.dow, S.hour)) {
+            char b[16];
+            std::snprintf(b, sizeof b, "%02d:00", S.hour);
+            const sched::Date day = sched::civil_from_days(sched::days_from_civil(S.monday) + S.dow);
+            line = day_text(day) + " " + b + ": " +
+                   (hr->recipe.empty() ? std::string("nothing scheduled")
+                                       : hr->recipe + ", " + std::to_string(hr->items.size()) + " items, " +
+                                             sched::clock_text(hr->gap) + " left") +
+                   "   " + S.status;
+        }
+        put(sf, m, y, fit(sf, line, VW > 2 * m ? VW - 2 * m : 0), kDim);
+        break;
+    }
+
+    case App::HourLog: {
+        Sched& S = *sc_;
+        const sched::Hour* hr = S.at(S.dow, S.hour);
+        const std::uint32_t lh = text ? sf.line_height() : 12;
+        const sched::Date day = sched::civil_from_days(sched::days_from_civil(S.monday) + S.dow);
+        const sched::Recipe* r = hr ? S.s.recipe(hr->recipe) : nullptr;
+        char hb[16];
+        std::snprintf(hb, sizeof hb, "%02d:00", S.hour);
+        std::uint32_t y = m;
+        put(bf, m, y, day_text(day) + "  " + hb + "  " + (r ? (r->title.empty() ? r->name : r->title) : "Nothing scheduled"),
+            kText);
+        y += (text ? bf.line_height() : 14) + m / 2;
+        if (!hr || hr->items.empty()) {
+            put(sf, m, y, hr && !hr->warnings.empty() ? hr->warnings.front() : "Pick an hour in the week grid.", kDim);
+            break;
+        }
+        put(sf, m, y,
+            "Recipe " + hr->recipe + ", " + std::to_string(hr->cycles) + (hr->cycles == 1 ? " turn" : " turns") +
+                ", " + std::to_string(hr->items.size()) + " items",
+            kDim);
+        y += lh + m;
+        const std::uint32_t tx = m + 8, lx = tx + (text ? sf.measure("00:00:00") : 50) + m;
+        const std::uint32_t nx = lx + (text ? sf.measure("00:00") : 40) + 2 * m;
+        const std::uint32_t kx = VW > m + (text ? sf.measure("program") : 50) + m ? VW - m - (text ? sf.measure("program") : 50) : nx;
+        const std::uint32_t rowh = lh + std::max(2u, m / 3);
+        const std::uint32_t foot = lh * std::uint32_t(1 + std::min<std::size_t>(hr->warnings.size(), 2)) + 2 * m;
+        std::size_t shown = 0;
+        for (const sched::Item& it : hr->items) {
+            if (y + rowh + foot + lh > VH)
+                break;
+            char tb[32];
+            std::snprintf(tb, sizeof tb, "%02d:%02d:%02d", S.hour, int(it.start / 60000 % 60), int(it.start / 1000 % 60));
+            const Colour strip = it.part >= 0 && r ? rgb(r->colour) : kFaint;
+            gfx::fill_rect_bgra(v, {m, y + 1, 4, rowh - 2}, strip);
+            put(sf, tx, y, tb, kDim);
+            put(sf, lx, y, sched::clock_text(it.length), kDim);
+            std::string title = it.asset->title;
+            while (text && !title.empty() && nx + sf.measure(title) + m > kx)
+                title.pop_back();
+            put(sf, nx, y, title, it.part >= 0 ? kText : kDim);
+            put(sf, kx, y, it.asset->category, kFaint);
+            y += rowh;
+            ++shown;
+        }
+        if (shown < hr->items.size()) {
+            put(sf, nx, y, "+" + std::to_string(hr->items.size() - shown) + " more", kFaint);
+            y += rowh;
+        }
+        y = std::max(y + m / 2, VH > foot ? VH - foot : 0);
+        put(sf, m, y,
+            "Filled " + sched::clock_text(hr->filled) + "   " + sched::clock_text(hr->gap) + " left before the hour",
+            hr->gap > 30'000 ? kAccent : kGreen);
+        y += lh;
+        for (std::size_t i = 0; i < hr->warnings.size() && i < 2; ++i, y += lh)
+            put(sf, m, y, hr->warnings[i], kAccent);
+        break;
+    }
+
+    case App::Recipes: {
+        Sched& S = *sc_;
+        const std::uint32_t lh = text ? sf.line_height() : 12;
+        const auto names = S.names();
+        const std::uint32_t lw = std::max(150u, VW * 3 / 10);
+        std::uint32_t y = m;
+        for (std::size_t i = 0; i < names.size(); ++i) {
+            if (y + bh > VH)
+                break;
+            const sched::Recipe& rc = S.s.recipes.at(names[i]);
+            const bool on = names[i] == S.recipe;
+            button({m, y, lw, bh}, rc.title.empty() ? rc.name : rc.title, Act::RecipePick, std::uint32_t(i),
+                   "pick." + rc.name, on ? std::optional<Colour>(shade(rgb(rc.colour), 80)) : std::nullopt);
+            gfx::fill_rect_bgra(v, {m, y, 5, bh}, rgb(rc.colour));
+            y += bh + m / 2;
+        }
+        sched::Recipe* r = S.picked();
+        const std::uint32_t x0 = m + lw + 2 * m;
+        if (!r || x0 + 100 > VW)
+            break;
+        const std::uint32_t rw = VW - x0 - m;
+        y = m;
+        put(bf, x0, y, r->title.empty() ? r->name : r->title, kText);
+        y += (text ? bf.line_height() : 14) + m / 3;
+        put(sf, x0, y, "Grid name " + r->name + (r->fill.empty() ? std::string(", no fill") : ", filled with " + r->fill),
+            kDim);
+        y += lh + m;
+        const std::uint32_t sb = std::max(30u, bh);
+        put(uf, x0, y + (bh - (text ? uf.line_height() : 14)) / 2,
+            r->cycles == 0 ? std::string("Repeat until the hour is full") : "Repeat " + std::to_string(r->cycles) +
+                                                                              (r->cycles == 1 ? " time" : " times"),
+            kText);
+        if (rw > 2 * sb + m) {
+            button({x0 + rw - 2 * sb - m / 2, y, sb, bh}, "-", Act::TurnsLess, 0, "turns less");
+            button({x0 + rw - sb, y, sb, bh}, "+", Act::TurnsMore, 0, "turns more");
+        }
+        y += bh + m;
+        for (std::size_t j = 0; j < r->parts.size(); ++j) {
+            if (y + bh > VH)
+                break;
+            const sched::Part& p = r->parts[j];
+            const char* kind = p.kind == sched::PartKind::Category ? "" : p.kind == sched::PartKind::Folder ? "folder " : "asset ";
+            std::string label = std::to_string(j + 1) + ".  " + std::to_string(p.count) + " x " + kind + p.value;
+            if (p.target > 0)
+                label += ", about " + sched::clock_text(p.target);
+            gfx::fill_rect_bgra(v, {x0, y, rw, bh}, {30, 33, 43, 255});
+            put(uf, x0 + m / 2, y + (bh - (text ? uf.line_height() : 14)) / 2, label, kText);
+            if (rw > 3 * sb + m) {
+                const std::string k = "part." + std::to_string(j);
+                button({x0 + rw - 3 * sb - m, y, sb, bh}, "-", Act::PartLess, std::uint32_t(j), k + ".less");
+                button({x0 + rw - 2 * sb - m / 2, y, sb, bh}, "+", Act::PartMore, std::uint32_t(j), k + ".more");
+                button({x0 + rw - sb, y, sb, bh}, "\xE2\x9C\x95", Act::PartDrop, std::uint32_t(j), k + ".drop");
+            }
+            y += bh + m / 3;
+        }
+        y += m;
+        put(sf, x0, y, "Add a part:", kDim);
+        y += lh + m / 3;
+        std::uint32_t x = x0;
+        const auto cats = S.s.library.categories();
+        for (std::size_t i = 0; i < cats.size(); ++i) {
+            const std::uint32_t bw2 = (text ? uf.measure(cats[i]) : 50) + 2 * m;
+            if (x + bw2 > VW) {
+                x = x0;
+                y += bh + m / 3;
+            }
+            if (y + bh > VH)
+                break;
+            button({x, y, bw2, bh}, cats[i], Act::PartAdd, std::uint32_t(i), "add." + cats[i]);
+            x += bw2 + m / 3;
         }
         break;
     }

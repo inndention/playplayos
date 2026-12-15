@@ -29,7 +29,14 @@ make -C "$work" -j"$(nproc)" nodep NODTAPI=1 NODOC=1 NOTEST=1 >"$work.log" 2>&1 
     tail -n 40 "$work.log" >&2
     exit 1
 }
-mkdir -p "$dest"
 rm -rf "$dest/bin"
-cp -a "$work"/bin/release-*/ "$dest/bin"
+mkdir -p "$dest/bin"
+# The tools, libraries and data files; not the object files or headers.
+for f in "$work"/bin/release-*/*; do
+    case $(basename "$f") in
+        objs-*|include|*.a) continue ;;
+    esac
+    cp -a "$f" "$dest/bin/"
+done
+cp "$work/LICENSE.txt" "$dest/LICENSE.txt"
 LD_LIBRARY_PATH="$dest/bin" "$dest/bin/tsp" --version
