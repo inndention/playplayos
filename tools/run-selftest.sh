@@ -10,22 +10,24 @@ out=/var/log/playplay
 mkdir -p "$out" 2>/dev/null || out=/tmp
 echo "PlayPlay OS self-test on $(uname -n), kernel $(uname -r)"
 fail=0
+# Each test gets a time limit, so one stuck test can't hold up the rest.
+limit=300
 for t in test_time test_pool test_graph test_air_path test_gfx test_gfx_gate; do
-    if "$dir/$t" >/dev/null 2>"$out/$t.err"; then echo "  pass  $t"; else echo "  FAIL  $t"; head -n 30 "$out/$t.err"; fail=1; fi
+    if timeout "$limit" "$dir/$t" >/dev/null 2>"$out/$t.err"; then echo "  pass  $t"; else echo "  FAIL  $t"; head -n 30 "$out/$t.err"; fail=1; fi
 done
 if [ -x "$dir/test_mpeg2" ]; then
-    if "$dir/test_mpeg2" >/dev/null 2>"$out/test_mpeg2.err"; then echo "  pass  test_mpeg2"; else echo "  FAIL  test_mpeg2"; head -n 30 "$out/test_mpeg2.err"; fail=1; fi
+    if timeout "$limit" "$dir/test_mpeg2" >/dev/null 2>"$out/test_mpeg2.err"; then echo "  pass  test_mpeg2"; else echo "  FAIL  test_mpeg2"; head -n 30 "$out/test_mpeg2.err"; fail=1; fi
 fi
 # Browser input link, using the browser host's built-in test page.
-if "$dir/test_link" "$dir/playplay-browser-host" >/dev/null 2>"$out/test_link.err"; then
+if timeout "$limit" "$dir/test_link" "$dir/playplay-browser-host" >/dev/null 2>"$out/test_link.err"; then
     echo "  pass  test_link"
 else
     echo "  FAIL  test_link"
     head -n 30 "$out/test_link.err"
     fail=1
 fi
-"$dir/bench_gfx" 100 >"$out/selftest-gfx.json" && cat "$out/selftest-gfx.json"
-"$dir/bench_graph" 200000 >"$out/selftest.json"
+timeout "$limit" "$dir/bench_gfx" 100 >"$out/selftest-gfx.json" && cat "$out/selftest-gfx.json"
+timeout "$limit" "$dir/bench_graph" 200000 >"$out/selftest.json"
 cat "$out/selftest.json"
 if [ -x /usr/bin/python3 ] && [ -f /usr/share/playplay/budgets.json ]; then
     python3 /usr/share/playplay/check_bench.py /usr/share/playplay/budgets.json "$out/selftest.json" ci || fail=1
