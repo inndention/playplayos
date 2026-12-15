@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Phase 0: on every boot, run the PlayPlay core tests and the frame graph
+# benchmark, show the result on the console and keep it in
+# /var/log/playplay/selftest.json. Phase 1 replaces this with the engine.
+[Unit]
+Description=PlayPlay core self-test and benchmark
+After=local-fs.target
+Wants=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/playplay/run-selftest
+StandardOutput=journal+console
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

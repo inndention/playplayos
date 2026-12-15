@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 The PlayPlay OS authors
+#
+# Builds the PlayPlay OS Debian disk image with mkosi. Run by hand, on
+# version tags and weekly, because an image build takes several minutes.
+name: image
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+  schedule:
+    - cron: "17 6 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install mkosi and image tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends debian-archive-keyring mmdebstrap \
+            systemd-container dosfstools mtools squashfs-tools qemu-utils python3-pip
+          sudo python3 -m pip install --break-system-packages "git+https://github.com/systemd/mkosi@v25"
+      - name: Build image
+        working-directory: image
+        run: sudo mkosi -f build
+      - name: Make a VirtualBox disk too
+        working-directory: image
+        run: |
+          raw=$(ls mkosi.output/*.raw | head -n1)
+          qemu-img convert -O vdi "$raw" mkosi.output/playplay-os.vdi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: playplay-os-image
+          path: |
+            image/mkosi.output/*.raw
+            image/mkosi.output/*.vdi
+          retention-days: 14

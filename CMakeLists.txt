@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 The PlayPlay OS authors
+cmake_minimum_required(VERSION 3.25)
+project(playplay_os VERSION 0.0.1 LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+option(PLAYPLAY_BUILD_TESTS "Build the tests" ON)
+option(PLAYPLAY_BUILD_BENCH "Build the benchmarks" ON)
+option(PLAYPLAY_WERROR "Treat warnings as errors" OFF)
+option(PLAYPLAY_SANITIZE "Build with address and undefined-behaviour sanitizers" OFF)
+
+add_library(playplay_warnings INTERFACE)
+target_compile_options(playplay_warnings INTERFACE
+  -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion
+  $<$<BOOL:${PLAYPLAY_WERROR}>:-Werror>)
+
+if(PLAYPLAY_SANITIZE)
+  add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer)
+  add_link_options(-fsanitize=address,undefined)
+endif()
+
+add_subdirectory(core)
+add_subdirectory(plugins)
+
+if(PLAYPLAY_BUILD_TESTS)
+  enable_testing()
+  add_subdirectory(tests)
+endif()
+
+if(PLAYPLAY_BUILD_BENCH)
+  add_subdirectory(bench)
+endif()
+
+# Install: the self-test runner, tests and benchmark go to libexec so the
+# phase 0 image can check itself on real or virtual hardware.
+include(GNUInstallDirs)
+set(PLAYPLAY_LIBEXEC ${CMAKE_INSTALL_LIBEXECDIR}/playplay)
+install(PROGRAMS tools/run-selftest.sh DESTINATION ${PLAYPLAY_LIBEXEC} RENAME run-selftest)
+install(FILES bench/budgets.json DESTINATION ${CMAKE_INSTALL_DATADIR}/playplay)
+install(PROGRAMS tools/check_bench.py DESTINATION ${CMAKE_INSTALL_DATADIR}/playplay)
+install(TARGETS pp_null_output LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}/playplay/plugins)
+if(PLAYPLAY_BUILD_TESTS)
+  install(TARGETS test_time test_pool test_graph test_air_path RUNTIME DESTINATION ${PLAYPLAY_LIBEXEC})
+endif()
+if(PLAYPLAY_BUILD_BENCH)
+  install(TARGETS bench_graph RUNTIME DESTINATION ${PLAYPLAY_LIBEXEC})
+endif()

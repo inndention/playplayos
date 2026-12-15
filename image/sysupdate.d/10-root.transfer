@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Phase 3: A/B updates with systemd-sysupdate. Not installed into the image
+# yet. The update server address is chosen in phase 3.
+[Source]
+Type=url-file
+Path=https://updates.playplay.invalid/playplay-os/
+MatchPattern=playplay-os_@v.root.raw.xz
+
+[Target]
+Type=partition
+Path=auto
+MatchPattern=playplay-os_@v
+MatchPartitionType=root
+ReadOnly=yes

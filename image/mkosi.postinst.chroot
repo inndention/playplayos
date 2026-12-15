@@ -1,0 +1,8 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 The PlayPlay OS authors
+# Runs inside the finished image tree.
+set -eu
+systemctl enable playplay-selftest.service
+# Nothing on this box needs a graphical login or printing.
+systemctl mask getty-static.service 2>/dev/null || true

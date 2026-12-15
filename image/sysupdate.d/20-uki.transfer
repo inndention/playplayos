@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Phase 3: the matching boot entry for each system slot.
+[Source]
+Type=url-file
+Path=https://updates.playplay.invalid/playplay-os/
+MatchPattern=playplay-os_@v.efi
+
+[Target]
+Type=regular-file
+Path=/EFI/Linux
+PathRelativeTo=boot
+MatchPattern=playplay-os_@v+@l-@d.efi playplay-os_@v+@l.efi playplay-os_@v.efi
+Mode=0444
+TriesLeft=3
+TriesDone=0
+InstancesMax=2

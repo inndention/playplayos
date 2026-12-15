@@ -1,0 +1,24 @@
+{
+  "_comment": "Per-tier budgets for bench_graph. CI runners are shared and noisy, so the ci tier only catches large regressions. Real tiers get measured numbers on the hardware in phase 1.",
+  "tiers": {
+    "ci": {
+      "p50_ns": 5000,
+      "p99_ns": 50000,
+      "heap_allocations": 0,
+      "cpu_frame_copies": 0,
+      "program_glitches": 0
+    },
+    "station": {
+      "_comment": "Intel 12th-gen class with Quick Sync. To be measured in phase 1.",
+      "heap_allocations": 0,
+      "cpu_frame_copies": 0,
+      "program_glitches": 0
+    },
+    "old64": {
+      "_comment": "Old 64-bit PC, CPU-only SD. To be measured in phase 1.",
+      "heap_allocations": 0,
+      "cpu_frame_copies": 0,
+      "program_glitches": 0
+    }
+  }
+}

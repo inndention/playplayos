@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 The PlayPlay OS authors
+#
+# Every push and pull request: build on Debian stable with GCC and Clang, run
+# the tests, the air-path gate (zero allocations, zero CPU frame copies), the
+# benchmark against its budget, the licence-header check and the secrets scan.
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    name: build and test (${{ matrix.compiler }}, ${{ matrix.build_type }})
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc, clang]
+        build_type: [Debug, RelWithDebInfo]
+    steps:
+      - name: Install build tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential clang cmake ninja-build python3 git ca-certificates
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: |
+          if [ "${{ matrix.compiler }}" = clang ]; then export CC=clang CXX=clang++; fi
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DPLAYPLAY_WERROR=ON
+      - name: Build
+        run: cmake --build build
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+  sanitize:
+    name: address and undefined-behaviour sanitizers
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    steps:
+      - name: Install build tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential cmake ninja-build python3 git ca-certificates
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DPLAYPLAY_WERROR=ON -DPLAYPLAY_SANITIZE=ON -DPLAYPLAY_BUILD_BENCH=OFF
+      - run: cmake --build build
+      - run: ctest --test-dir build --output-on-failure
+
+  air-path-and-bench:
+    name: air-path gate and benchmark budget
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    steps:
+      - name: Install build tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential cmake ninja-build python3 git ca-certificates
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DPLAYPLAY_WERROR=ON
+      - run: cmake --build build
+      - name: Air-path gate (zero heap allocations, zero CPU frame copies)
+        run: ctest --test-dir build -L gate --output-on-failure
+      - name: Benchmark
+        run: ./build/bench/bench_graph 200000 | tee bench-result.json
+      - name: Check benchmark against the ci budget
+        run: python3 tools/check_bench.py bench/budgets.json bench-result.json ci
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bench-result
+          path: bench-result.json
+
+  licence-and-secrets:
+    name: licence headers and secrets scan
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Every source file carries the GPL-3.0-or-later SPDX line
+        run: python3 tools/check_spdx.py
+      - name: No keys, passwords or private addresses anywhere in history
+        run: python3 tools/scrub_scan.py --history
