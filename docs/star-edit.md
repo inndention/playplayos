@@ -1,0 +1,182 @@
+# Star Edit
+
+Star Edit is PlayPlay OS's non-linear editor: a timeline for cutting news,
+promos and spots, with titles and lower thirds drawn by the editor itself and
+a model harness to ask for ideas, scripts and cut suggestions. It is a clean
+rebuild of the Windows Star Edit design, not a port of its code.
+
+It is in two parts:
+
+- `edit/`: the library. Projects, every timeline edit, undo and redo, the
+  `.starproj` file, a small JSON reader and writer, ZIP files, an HTTP/HTTPS
+  client and the model harness. No screen and no media decoding needed.
+- The **Star Edit** window on the operator desktop, and the
+  `playplay-staredit` command for the shell and scripts.
+
+## The project
+
+A project has a picture format, a media list, six tracks, markers and an in
+and out point. Times are whole microseconds; the format's frame rate (for
+example 30000/1001) turns them into frames and timecode.
+
+| Track | Takes |
+| --- | --- |
+| V1, V2 | video and pictures (V2 is over V1) |
+| CG | titles, lower thirds, colour cards and captions, over the video |
+| Voice, Music, FX | sound |
+
+Each clip has its place on the timeline, the part of its source it shows,
+speed, fades, opacity and volume keyframes, and how it comes in over the clip
+before it (cut, dissolve, dip, wipe or a stinger). A clip never overlaps
+another on the same track: an edit that would is refused and nothing changes.
+
+## Edits
+
+| Edit | What it does |
+| --- | --- |
+| Add (overwrite or insert) | Puts media or a card on a track; insert pushes later clips along |
+| Move | To another time or track |
+| Trim start / end | Moves one edge; ripple closes or opens the gap after it |
+| Roll | Moves the cut between two clips, one grows as the other shrinks |
+| Slip | Shows an earlier or later part of the source in the same place |
+| Split | Cuts one clip in two at the playhead |
+| Cut all | Cuts every unlocked track at the playhead |
+| Delete / ripple delete | Takes a clip out, leaving a gap or closing it |
+| Speed | 25% to 400% |
+| Transitions, fades, keyframes | Dissolve, dip, wipe, stinger; fade in and out; opacity and volume |
+| Markers, in and out | Mark places to come back to and the part to export |
+| Undo / redo | Every edit is one step, up to 1000 back |
+
+Locked tracks refuse every edit. Snapping pulls a moved clip to the nearest
+clip edge, marker or the playhead.
+
+## The window
+
+Open it from the launcher (MAKE, Star Edit) or with
+`playplay-console --open edit --edit news.starproj`.
+
+- **Media**: type a path and press Add / open. A `.starproj` (or a bare
+  `project.json`) opens as the project; anything else is added to the media
+  list. To timeline puts the picked media at the playhead (Enter does too).
+- **Preview**: what the viewer sees at the playhead. Titles, lower thirds,
+  colour cards and captions are drawn; video and pictures show their name and
+  source timecode until the media reader is in (see below).
+- **Clip**: the picked clip's times and speed, with buttons for its
+  transition, speed and fades.
+- **Ask the model**: type a question and press Ask. The project and the
+  playhead go with it. The answer shows under the box when it comes; the
+  desktop keeps running while it waits. Nothing is sent until Ask is pressed.
+- **Timeline**: click the ruler or a track to move the playhead, click a clip
+  to pick it, drag it to move it (up or down to change track), M and L on a
+  track mute or lock it.
+
+Keys while Star Edit is in front:
+
+| Key | Does |
+| --- | --- |
+| Space | Play or stop |
+| J / K / L | Back (faster each press) / stop / forward (faster each press) |
+| Left / Right | One frame (Shift: one second) |
+| Up / Down | Previous / next cut |
+| Home / End | Start / end |
+| S | Split the picked clip (or the clip on the picked track) at the playhead |
+| C | Cut all tracks at the playhead |
+| Q / W | Trim the picked clip's start / end to the playhead (ripple) |
+| , / . | Nudge the picked clip a frame (Shift: ten) |
+| Delete | Delete the picked clip (Shift+Delete or Backspace: ripple delete) |
+| T / Shift+T | Title / lower third at the playhead |
+| M | Marker at the playhead (again to remove it) |
+| I / O | In / out |
+| N | Snapping on or off |
+| = / - | Zoom in / out |
+| Ctrl+Z, Ctrl+Y (or Ctrl+Shift+Z), Ctrl+S | Undo, redo, save |
+
+A project with no file yet saves to `~/StarEdit/<title>.starproj`.
+
+## The .starproj file
+
+A ZIP holding `project.json` (and room for a poster picture and media later).
+`project.json` has `app: "playplay-star-edit"`, `version: 1`, the title, the
+`video` format (`width`, `height`, `fps` as "30000/1001", `sampleRate`), the
+`media` list, `tracks` with their `clips`, `markers`, `in`, `out` and
+`nextId`. Keys this version doesn't know are kept and written back as they
+were, so a newer Star Edit's project survives a round trip. A project with a
+higher version, a clip whose media isn't listed, overlapping clips or repeated
+clip ids is refused with the reason. Saving writes a new file next to the old
+one and swaps it in, so a failed save never leaves half a project.
+
+## The model harness
+
+Three routes, each a ladder of steps tried in order until one answers:
+
+| Route | For | Steps |
+| --- | --- | --- |
+| haiku | quick jobs: cleanup, tags, descriptions | OpenRouter, the Anthropic API, the Gemini command, a local model |
+| sonnet | the Ask box, scripts, storyboards, pictures | the same, with the larger models |
+| plan | planning | the sonnet ladder, unless the keys file names another |
+
+A step is skipped when it has no key (and the Gemini step when the question
+has pictures). Any failure hands over to the next step: no credit (402), too
+many requests (429), a bad or missing key (401, 403), a server error (5xx), a
+timeout or an empty answer. Every step that was tried is written to the log,
+with keys scrubbed out; errors shown on screen are scrubbed the same way.
+
+Newer Anthropic models get adaptive thinking with an effort level; older ones
+get a thinking budget. No request carries a temperature.
+
+### Keys
+
+Keys come from the environment first (`OPENROUTER_API_KEY`,
+`ANTHROPIC_API_KEY`, `GEMINI_API_KEY`), then from the keys file,
+`~/.config/playplay/ai-keys`. The keys file is ignored unless only its owner
+can read it. Set a key without it showing on the screen or in the shell
+history:
+
+```sh
+playplay-staredit set-key openrouter     # paste the key, then Enter
+playplay-staredit models                 # which steps are ready
+```
+
+The keys file can also change a route, one `ROUTE_<name>=` line each, for
+example `ROUTE_plan=anthropic:<model>,openrouter:<model>,local:qwen3:8b`.
+`PP_OPENROUTER_BASE`, `PP_ANTHROPIC_BASE`, `PP_LOCAL_AI_BASE` and
+`PP_GEMINI_CLI` point the steps somewhere else (the local step expects an
+OpenAI-style server such as Ollama on `127.0.0.1:11434`).
+
+HTTPS always checks the server's certificate. The self-test never makes a
+paid call: the harness tests run against a stand-in network.
+
+## playplay-staredit
+
+```sh
+playplay-staredit new news.starproj --title "Evening news" --format 1080p29.97
+playplay-staredit add-media news.starproj /media/open.mp4 --seconds 20   # prints m1
+playplay-staredit place news.starproj m1 V1 0
+playplay-staredit card news.starproj lower-third 3 5 "Jane Doe" "Reporter"
+playplay-staredit split news.starproj 1 8
+playplay-staredit marker news.starproj 12 "tighten here"
+playplay-staredit info news.starproj
+playplay-staredit ask news.starproj "Suggest a 30 second cut-down"
+```
+
+`move`, `delete [--ripple]` and `razor` work the same way. Each command saves
+the project.
+
+## Not yet built
+
+These are the next Star Edit steps, in order:
+
+1. **Media reader and real lengths**: decoding video, sound and pictures for
+   the preview and for true clip lengths (libavformat, added to the build and
+   the disk). Until then, media comes in at ten seconds and can be trimmed.
+2. **Render and export**: the timeline to a file through the encoders
+   PlayPlay OS already has (MPEG-2 through the patched x262, AC-3, the
+   transport stream muxer), plus H.264 presets, with a render queue.
+3. **Captions** with whisper.cpp, run on the box.
+4. **Voices** for script-to-voice (local, OpenAI-style and ElevenLabs).
+5. **Beat, scene and silence detection**, and script to timeline.
+6. **Picture generation** through ComfyUI workflows on a render machine.
+7. **The command registry**: every edit as a named command for scripts, the
+   web control and the model, so the model can make edits you approve.
+8. **Opening Windows Star Edit projects** (the same ZIP and `project.json`
+   idea, mapped key by key).

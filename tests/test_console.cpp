@@ -8,6 +8,7 @@
 #include "playplay/console/cast_hub.hpp"
 #include "playplay/console/console.hpp"
 #include "playplay/console/desktop.hpp"
+#include "playplay/edit/project.hpp"
 
 #include <cstdio>
 #include <cstdlib>
@@ -46,6 +47,39 @@ void press(Desktop& d, int code, bool ctrl = false) {
     k.code = code;
     k.ctrl = ctrl;
     d.key(k);
+}
+
+// Type text the way a US keyboard would.
+void type(Desktop& d, const std::string& text) {
+    struct Row {
+        int first;
+        const char* plain;
+        const char* shifted;
+    };
+    static const Row rows[] = {
+        {KEY_1, "1234567890-=", "!@#$%^&*()_+"},
+        {KEY_Q, "qwertyuiop[]", "QWERTYUIOP{}"},
+        {KEY_A, "asdfghjkl;'`", "ASDFGHJKL:\"~"},
+        {KEY_BACKSLASH, "\\zxcvbnm,./", "|ZXCVBNM<>?"},
+    };
+    for (char ch : text) {
+        KeyPress k;
+        for (const Row& r : rows) {
+            if (const char* at = std::strchr(r.plain, ch); at && ch) {
+                k.code = r.first + int(at - r.plain);
+                break;
+            }
+            if (const char* at = std::strchr(r.shifted, ch); at && ch) {
+                k.code = r.first + int(at - r.shifted);
+                k.shift = true;
+                break;
+            }
+        }
+        if (ch == ' ')
+            k.code = KEY_SPACE;
+        CHECK(k.code != 0);
+        d.key(k);
+    }
 }
 
 WindowInfo info(const Desktop& d, App a) {
@@ -422,6 +456,93 @@ int main() {
         none.web = false;
         Desktop demo(none);
         CHECK(!demo.save_schedule(&why)); // no file set: nothing to save to
+    }
+
+    // Star Edit: bring in a clip, put it on the timeline, split it, add a
+    // title, set a dissolve, drag a clip, undo, and save the project.
+    {
+        char dir[] = "/tmp/playplay-edit-XXXXXX";
+        CHECK(mkdtemp(dir) != nullptr);
+        const std::string clip = std::string(dir) + "/interview.mp4";
+        std::FILE* fp = std::fopen(clip.c_str(), "wb");
+        CHECK(fp != nullptr);
+        if (fp)
+            std::fclose(fp);
+        DesktopConfig dc;
+        dc.web = false;
+        dc.edit_project = std::string(dir) + "/news.starproj";
+        dc.ai_key_file = std::string(dir) + "/no-keys";
+        Desktop dk(dc);
+        std::vector<std::byte> px(std::size_t(1920) * 1080 * 4);
+        Frame canvas;
+        canvas.desc = {1920, 1080, core::PixelFormat::BGRA8};
+        canvas.data = px.data();
+        canvas.stride = 1920 * 4;
+        auto draw = [&]() { dk.draw(canvas, sw, sw.state()); };
+        dk.open(App::StarEdit);
+        draw();
+        CHECK(dk.focused() == App::StarEdit);
+        CHECK(click(dk, "star edit.field.6"));
+        type(dk, clip);
+        press(dk, KEY_ENTER);
+        const edit::Project& P = dk.star_editor().project();
+        CHECK_EQ(P.media.size(), 1u);
+        CHECK(P.media.size() == 1 && P.media[0].name == "interview.mp4");
+        draw();
+        CHECK(click(dk, "star edit.btn.place"));
+        CHECK_EQ(P.tracks[0].clips.size(), 1u);
+        CHECK_EQ(dk.star_playhead(), 10 * edit::kSecond);
+        dk.star_seek(4 * edit::kSecond);
+        press(dk, KEY_S); // split
+        CHECK_EQ(P.tracks[0].clips.size(), 2u);
+        press(dk, KEY_T); // a title on the graphics track
+        CHECK_EQ(P.tracks[2].clips.size(), 1u);
+        CHECK(P.tracks[2].clips.size() == 1 && P.tracks[2].clips[0].card.has_value());
+        draw();
+        const std::uint64_t second = P.tracks[0].clips.size() == 2 ? P.tracks[0].clips[1].id : 0;
+        CHECK(click(dk, "star edit.clip." + std::to_string(second)));
+        draw();
+        CHECK(click(dk, "star edit.btn.dissolve"));
+        CHECK(P.find(second) && P.find(second)->transition.kind == edit::TransitionKind::Dissolve);
+        draw();
+        // Drag the second half right along V1.
+        press(dk, KEY_N); // snapping off, so the drop lands where the pointer is
+        const edit::Us was = P.find(second) ? P.find(second)->start : 0;
+        if (const auto r = dk.find("star edit.clip." + std::to_string(second))) {
+            const auto cx = std::int32_t(r->x + r->w / 2), cy = std::int32_t(r->y + r->h / 2);
+            dk.pointer_move(cx, cy);
+            dk.pointer_button(true);
+            dk.pointer_move(cx + 120, cy);
+            draw();
+            dk.pointer_button(false);
+        } else {
+            CHECK(false);
+        }
+        CHECK(P.find(second) && P.find(second)->start > was);
+        press(dk, KEY_Z, true); // undo the move
+        CHECK(P.find(second) && P.find(second)->start == was);
+        press(dk, KEY_M);
+        CHECK_EQ(P.markers.size(), 1u);
+        press(dk, KEY_L);
+        draw();
+        press(dk, KEY_K);
+        press(dk, KEY_S, true); // save
+        CHECK(dk.star_status().rfind("Saved", 0) == 0);
+        std::string why;
+        const auto back = edit::load_project(dc.edit_project, &why);
+        CHECK(back.has_value());
+        if (back) {
+            CHECK_EQ(back->tracks[0].clips.size(), 2u);
+            CHECK_EQ(back->tracks[2].clips.size(), 1u);
+            CHECK_EQ(back->markers.size(), 1u);
+        }
+        {
+            Desktop reopened(dc);
+            CHECK_EQ(reopened.star_editor().project().tracks[0].clips.size(), 2u);
+        }
+        std::remove(dc.edit_project.c_str());
+        std::remove(clip.c_str());
+        rmdir(dir);
     }
 
     CHECK_DONE();

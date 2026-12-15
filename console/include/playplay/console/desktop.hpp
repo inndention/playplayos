@@ -11,6 +11,7 @@
 #pragma once
 
 #include "playplay/console/console.hpp"
+#include "playplay/edit/project.hpp"
 #include "playplay/sched/sched.hpp"
 
 #include <array>
@@ -33,8 +34,13 @@ enum class App : std::uint8_t {
     Grid,     ///< the 7 x 24 week grid
     HourLog,  ///< one planned hour, item by item
     Recipes,  ///< hour recipes and their parts
+    StarEdit, ///< the non-linear editor and its model harness
 };
-inline constexpr std::size_t kAppCount = 10;
+inline constexpr std::size_t kAppCount = 11;
+
+namespace detail {
+class StarEdit;
+}
 
 /// The app's name as the launcher and taskbar show it.
 const char* app_name(App a) noexcept;
@@ -50,6 +56,11 @@ struct DesktopConfig {
     std::string schedule_path;
     /// The day the grid opens on; unset = today on the station clock.
     std::optional<sched::Date> today;
+    /// The project Star Edit opens (a .starproj); empty = a new one that
+    /// saves under ~/StarEdit.
+    std::string edit_project;
+    /// The model keys file; empty = ~/.config/playplay/ai-keys.
+    std::string ai_key_file;
 };
 
 /// One key from the keyboard, with the modifiers held at the time.
@@ -113,6 +124,12 @@ class Desktop {
     /// Writes the schedule file. False (and why) if there is none or it fails.
     bool save_schedule(std::string* error = nullptr);
 
+    /// Star Edit's project, playhead (microseconds) and last message.
+    edit::Editor& star_editor();
+    std::int64_t star_playhead() const;
+    void star_seek(std::int64_t us);
+    const std::string& star_status() const;
+
   private:
     struct Win;
     struct Hot;
@@ -149,6 +166,13 @@ class Desktop {
     std::unique_ptr<Fonts> f_;
     std::unique_ptr<Web> web_;
     std::unique_ptr<Sched> sc_;
+    std::unique_ptr<detail::StarEdit> se_;
+    // Where the Star Edit timeline was drawn (screen pixels), for dragging.
+    std::int32_t edit_x0_ = 0;          ///< x of view_start
+    std::uint32_t edit_width_ = 0;
+    core::Rect edit_lanes_{};
+    std::uint32_t edit_lane_h_ = 1;
+    std::uint64_t drag_clip_ = 0;
     std::vector<Hot> hot_;     // last frame's clickable places
     std::vector<Command> out_;
     std::vector<std::byte> bg_; // cached wallpaper
@@ -160,7 +184,7 @@ class Desktop {
 
     std::int32_t px_ = 0, py_ = 0;
     bool down_ = false;
-    enum class Drag : std::uint8_t { None, Move, Resize } drag_ = Drag::None;
+    enum class Drag : std::uint8_t { None, Move, Resize, Clip, Scrub } drag_ = Drag::None;
     std::int32_t grab_x_ = 0, grab_y_ = 0;
     core::Rect grab_rect_{};
     std::int64_t last_click_ns_ = 0;
@@ -168,8 +192,8 @@ class Desktop {
 
     // Text boxes: which one has the keyboard (-1 = none) and their text.
     int focus_field_ = -1;
-    std::array<std::string, 5> fields_;
-    std::array<bool, 5> edited_{}; // typed into since last sent
+    std::array<std::string, 7> fields_;
+    std::array<bool, 7> edited_{}; // typed into since last sent
     std::int64_t frame_ = 0;
     std::vector<std::string> cast_ids_; // the Cast window's rows, last frame
 };

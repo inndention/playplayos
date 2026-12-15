@@ -6,6 +6,8 @@
 // taskbar, launcher, pointer. Clicks are matched against the places that were
 // clickable in the last frame drawn.
 #include "playplay/console/desktop.hpp"
+
+#include "star_edit.hpp"
 #include "playplay/gfx/pixels.hpp"
 #include "playplay/link/browser.hpp"
 
@@ -90,6 +92,7 @@ const char* app_blurb(App a) {
     case App::Grid: return "The week, hour by hour, in recipes";
     case App::HourLog: return "Every item in the picked hour";
     case App::Recipes: return "What an hour is made of";
+    case App::StarEdit: return "Cut video: timeline, titles and a model to ask";
     }
     return "";
 }
@@ -106,6 +109,7 @@ Colour app_colour(App a) {
     case App::Grid: return {60, 140, 230, 255};
     case App::HourLog: return {90, 160, 120, 255};
     case App::Recipes: return {200, 90, 150, 255};
+    case App::StarEdit: return {240, 200, 40, 255};
     }
     return kDim;
 }
@@ -122,6 +126,7 @@ const char* app_letter(App a) {
     case App::Grid: return "#";
     case App::HourLog: return "L";
     case App::Recipes: return "R";
+    case App::StarEdit: return "E";
     }
     return "?";
 }
@@ -135,6 +140,7 @@ const std::vector<Group>& groups() {
         {"AIR", {App::Switcher, App::Multiviewer, App::Graphics}},
         {"INPUTS", {App::BrowserInputs, App::WebPage}},
         {"SCHEDULE", {App::Grid, App::HourLog, App::Recipes}},
+        {"MAKE", {App::StarEdit}},
         {"OUTPUTS", {App::Cast}},
         {"SYSTEM", {App::Health}},
     };
@@ -191,7 +197,7 @@ std::string read_first_line(const char* path) {
 }
 
 // Text box numbers.
-enum Field : int { L3Name, L3Title, CrawlText, BrowserUrl, WebUrl };
+enum Field : int { L3Name, L3Title, CrawlText, BrowserUrl, WebUrl, EditAsk, EditPath };
 
 // What a clickable place does.
 enum class Act : std::uint8_t {
@@ -234,6 +240,13 @@ enum class Act : std::uint8_t {
     PartAdd,    // value = category index
     TurnsMore,
     TurnsLess,
+    EditBtn,    // value = what (see click_hot)
+    EditMedia,  // value = media row
+    EditClip,   // value = clip id
+    EditLane,   // value = track: pick it and move the playhead
+    EditRuler,  // move the playhead
+    EditMute,   // value = track
+    EditLock,   // value = track
 };
 
 } // namespace
@@ -250,6 +263,7 @@ const char* app_name(App a) noexcept {
     case App::Grid: return "Week grid";
     case App::HourLog: return "Hour log";
     case App::Recipes: return "Recipes";
+    case App::StarEdit: return "Star Edit";
     }
     return "";
 }
@@ -273,6 +287,8 @@ struct Desktop::Hot {
 struct Desktop::Fonts {
     std::uint32_t scale = 0;
     std::unique_ptr<gfx::TextRenderer> ui, small, bold, icon;
+    std::unique_ptr<gfx::TextRenderer> big; // Star Edit's preview titles
+    std::uint32_t big_px = 0;
 };
 
 struct Desktop::Web {
@@ -356,7 +372,8 @@ Colour shade(Colour c, int pct) {
 
 Desktop::Desktop(DesktopConfig cfg)
     : cfg_(std::move(cfg)), mv_(std::make_unique<Multiviewer>()), f_(std::make_unique<Fonts>()),
-      web_(std::make_unique<Web>()), sc_(std::make_unique<Sched>()) {
+      web_(std::make_unique<Web>()), sc_(std::make_unique<Sched>()),
+      se_(std::make_unique<detail::StarEdit>(cfg_.edit_project, cfg_.ai_key_file)) {
     sc_->path = cfg_.schedule_path;
     sc_->today = cfg_.today ? *cfg_.today : station_today();
     sc_->monday = monday_of(sc_->today);
@@ -404,6 +421,11 @@ Desktop::~Desktop() = default;
 const sched::Schedule& Desktop::schedule() const { return sc_->s; }
 
 sched::Date Desktop::grid_monday() const { return sc_->monday; }
+
+edit::Editor& Desktop::star_editor() { return se_->editor; }
+std::int64_t Desktop::star_playhead() const { return se_->playhead; }
+void Desktop::star_seek(std::int64_t us) { se_->seek(us); }
+const std::string& Desktop::star_status() const { return se_->status; }
 
 void Desktop::select_hour(int weekday, int hour) {
     sc_->dow = std::clamp(weekday, 0, 6);
@@ -540,6 +562,7 @@ void Desktop::place_default(Win& w) {
     case App::Grid: f = {0.03, 0.02, 0.56, 0.96}; break;
     case App::HourLog: f = {0.60, 0.02, 0.38, 0.62}; break;
     case App::Recipes: f = {0.60, 0.30, 0.38, 0.66}; break;
+    case App::StarEdit: f = {0.015, 0.02, 0.97, 0.96}; break;
     }
     w.x = std::int32_t(f.x * W);
     w.y = std::int32_t(f.y * H);
@@ -632,6 +655,12 @@ void Desktop::pointer_move(std::int32_t x, std::int32_t y) {
     py_ = H_ ? std::clamp<std::int32_t>(y, 0, std::int32_t(H_) - 1) : y;
     if (drag_ == Drag::None || wins_.empty())
         return;
+    if (drag_ == Drag::Scrub) {
+        se_->seek(se_->view_start + std::int64_t(px_ - edit_x0_) * se_->per_px);
+        return;
+    }
+    if (drag_ == Drag::Clip)
+        return; // drawn where the pointer is; moved on release
     Win& w = *wins_.back();
     if (drag_ == Drag::Move) {
         w.x = std::int32_t(grab_rect_.x) + px_ - grab_x_;
@@ -802,6 +831,58 @@ void Desktop::click_hot(const Hot& h) {
             sc_->changed();
         }
         break;
+    case Act::EditBtn: {
+        detail::StarEdit& E = *se_;
+        switch (h.value) {
+        case 0: E.save(); break;
+        case 1: E.undo(); break;
+        case 2: E.redo(); break;
+        case 3: E.split(); break;
+        case 4: E.razor(); break;
+        case 5: E.remove(false); break;
+        case 6: E.remove(true); break;
+        case 7: E.add_card(false, {}); break;
+        case 8: E.add_card(true, {}); break;
+        case 9: E.toggle_marker(); break;
+        case 10: E.snap = !E.snap; E.status = E.snap ? "Snapping on" : "Snapping off"; break;
+        case 11: E.fit(edit_width_); break;
+        case 12: E.play(E.rate == 0 ? 1 : 0); break;
+        case 20: E.set_transition(edit::TransitionKind::Cut); break;
+        case 21: E.set_transition(edit::TransitionKind::Dissolve); break;
+        case 22: E.set_transition(edit::TransitionKind::Dip); break;
+        case 23: E.set_transition(edit::TransitionKind::Wipe); break;
+        case 24: E.change_speed(false); break;
+        case 25: E.change_speed(true); break;
+        case 26: E.toggle_fade(true); break;
+        case 27: E.toggle_fade(false); break;
+        case 30: submit_field(EditAsk); break;
+        case 31: submit_field(EditPath); break;
+        case 32: E.add_picked_media(); break;
+        default: break;
+        }
+        break;
+    }
+    case Act::EditMedia: se_->picked_media = h.value; break;
+    case Act::EditClip: {
+        int t = 0;
+        if (se_->editor.project().find(h.value, &t)) {
+            se_->selected = h.value;
+            se_->track = t;
+        }
+        break;
+    }
+    case Act::EditLane:
+        se_->track = int(h.value);
+        se_->selected = 0;
+        se_->play(0);
+        se_->seek(se_->view_start + std::int64_t(px_ - edit_x0_) * se_->per_px);
+        break;
+    case Act::EditRuler:
+        se_->play(0);
+        se_->seek(se_->view_start + std::int64_t(px_ - edit_x0_) * se_->per_px);
+        break;
+    case Act::EditMute: se_->toggle_mute(int(h.value)); break;
+    case Act::EditLock: se_->toggle_lock(int(h.value)); break;
     case Act::WebToInput: {
         const std::string url = as_address(fields_[WebUrl]);
         if (!url.empty()) {
@@ -817,6 +898,15 @@ void Desktop::click_hot(const Hot& h) {
 void Desktop::pointer_button(bool down) {
     if (!down) {
         down_ = false;
+        if (drag_ == Drag::Clip && (std::abs(px_ - grab_x_) > 3 || std::abs(py_ - grab_y_) > 3)) {
+            int from = 0;
+            if (const edit::Clip* c = se_->editor.project().find(drag_clip_, &from)) {
+                const int lanes = int(se_->editor.project().tracks.size());
+                const int dy = (py_ - grab_y_) / std::max<std::int32_t>(1, std::int32_t(edit_lane_h_));
+                const int to = std::clamp(from + dy, 0, lanes - 1);
+                se_->move_clip(drag_clip_, to, c->start + std::int64_t(px_ - grab_x_) * se_->per_px);
+            }
+        }
         drag_ = Drag::None;
         return;
     }
@@ -872,6 +962,14 @@ void Desktop::pointer_button(bool down) {
         const Hot copy = *h;
         focus_field_ = -1;
         click_hot(copy);
+        if (copy.act == Act::EditClip) {
+            drag_ = Drag::Clip;
+            drag_clip_ = copy.value;
+            grab_x_ = x;
+            grab_y_ = y;
+        } else if (copy.act == Act::EditRuler) {
+            drag_ = Drag::Scrub;
+        }
         return;
     }
     focus_field_ = -1;
@@ -945,6 +1043,14 @@ void Desktop::submit_field(int field) {
         }
         break;
     }
+    case EditAsk:
+        se_->ask(fields_[EditAsk]);
+        edited_[EditAsk] = false;
+        break;
+    case EditPath:
+        se_->open_path(fields_[EditPath]);
+        edited_[EditPath] = false;
+        break;
     default:
         break;
     }
@@ -1003,6 +1109,12 @@ void Desktop::key(const KeyPress& k) {
             edited_[std::size_t(focus_field_)] = true;
             return;
         }
+    }
+    // Star Edit takes its own keys while it is the window in front.
+    if (const auto f = focused(); f && *f == App::StarEdit && !k.alt) {
+        const bool repeats = k.code == KEY_LEFT || k.code == KEY_RIGHT || k.code == KEY_COMMA || k.code == KEY_DOT;
+        if ((!k.repeat || repeats) && se_->key(k.code, k.shift, k.ctrl))
+            return;
     }
     if (k.repeat)
         return;
@@ -1100,6 +1212,10 @@ void Desktop::draw(Frame& screen, const Switcher& sw, const State& st) {
         }
     }
 
+    if (find_win(App::StarEdit))
+        se_->tick(now_ns());
+    else
+        se_->play(0);
     hot_.clear();
     draw_background(screen);
     for (auto& w : wins_)
@@ -1704,6 +1820,376 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
             button({x, y, bw2, bh}, cats[i], Act::PartAdd, std::uint32_t(i), "add." + cats[i]);
             x += bw2 + m / 3;
         }
+        break;
+    }
+
+    case App::StarEdit: {
+        detail::StarEdit& E = *se_;
+        const edit::Project& P = E.editor.project();
+        const edit::Format& F = P.format;
+        const std::uint32_t lh = text ? sf.line_height() : 12;
+        auto clip_text = [&](gfx::TextRenderer& t, std::string str, std::uint32_t room) {
+            if (!text)
+                return str;
+            while (!str.empty() && t.measure(str) > room) {
+                str.pop_back();
+                while (!str.empty() && (static_cast<unsigned char>(str.back()) & 0xC0) == 0x80)
+                    str.pop_back();
+                if (!str.empty() && (static_cast<unsigned char>(str.back()) & 0xC0) == 0xC0)
+                    str.pop_back();
+            }
+            return str;
+        };
+        auto wrap = [&](gfx::TextRenderer& t, const std::string& str, std::uint32_t room) {
+            std::vector<std::string> lines;
+            std::istringstream in(str);
+            std::string para;
+            while (std::getline(in, para)) {
+                std::istringstream words(para);
+                std::string word, line;
+                while (words >> word) {
+                    const std::string next = line.empty() ? word : line + " " + word;
+                    if (!line.empty() && text && t.measure(next) > room) {
+                        lines.push_back(line);
+                        line = word;
+                    } else {
+                        line = next;
+                    }
+                }
+                lines.push_back(line);
+            }
+            return lines;
+        };
+        auto clip_name = [&](const edit::Clip& c) {
+            if (c.card)
+                return c.card->text.empty() ? std::string(c.card->style) : c.card->text;
+            if (!c.label.empty())
+                return c.label;
+            const edit::Media* md = P.find_media(c.media);
+            return md ? md->name : c.media;
+        };
+
+        // Tool bar.
+        struct Tool {
+            std::string label;
+            std::uint32_t what;
+            const char* key;
+        };
+        const Tool tools[] = {
+            {E.rate == 0 ? "Play" : "Stop", 12, "play"}, {"Save", 0, "save"},        {"Undo", 1, "undo"},
+            {"Redo", 2, "redo"},                          {"Split", 3, "split"},      {"Cut all", 4, "razor"},
+            {"Delete", 5, "delete"},                      {"Ripple delete", 6, "ripple"}, {"Title", 7, "title"},
+            {"Lower third", 8, "lower"},                  {"Marker", 9, "marker"},
+            {E.snap ? "Snap on" : "Snap off", 10, "snap"}, {"Fit", 11, "fit"},
+        };
+        std::uint32_t x = m;
+        for (const Tool& t : tools) {
+            const std::uint32_t bw = (text ? uf.measure(t.label) : 60) + 2 * m;
+            if (x + bw > VW - m)
+                break;
+            button({x, m, bw, bh}, t.label, Act::EditBtn, t.what, std::string("btn.") + t.key,
+                   t.what == 10 && E.snap ? std::optional<Colour>(Colour{70, 60, 20, 255}) : std::nullopt);
+            x += bw + m / 2;
+        }
+        const std::uint32_t top = m + bh + m;
+        const std::uint32_t status_h = lh + m;
+        if (VH < top + status_h + 80)
+            break;
+        const std::uint32_t body = VH - top - status_h;
+        const std::uint32_t tl_h = body * 46 / 100;
+        const std::uint32_t tl_y = top + body - tl_h;
+        const std::uint32_t mid_h = tl_h + m < body ? body - tl_h - m : 0;
+        const std::uint32_t left_w = std::max(140u, VW * 21 / 100);
+        const std::uint32_t right_w = std::max(180u, VW * 26 / 100);
+
+        // Media list, with the path box under it.
+        {
+            put(bf, m, top, "Media", kText);
+            std::uint32_t y = top + (text ? bf.line_height() : 14) + m / 2;
+            const std::uint32_t row = lh + m / 2;
+            const std::uint32_t foot = 2 * bh + m;
+            for (std::size_t i = 0; i < P.media.size(); ++i) {
+                if (y + row + foot > top + mid_h)
+                    break;
+                const bool on = i == E.picked_media;
+                const core::Rect r{m, y, left_w - m, row};
+                gfx::fill_rect_bgra(v, r, on ? Colour{58, 50, 22, 255} : (i % 2 ? Colour{26, 28, 37, 255} : kClient));
+                const edit::Media& md = P.media[i];
+                const char* kind = md.kind == edit::MediaKind::Audio ? "sound" : md.kind == edit::MediaKind::Image ? "picture" : "video";
+                put(sf, m + m / 2, y + m / 4, clip_text(sf, md.name, left_w - m * 3 - (text ? sf.measure(kind) : 40)), on ? kText : kDim);
+                if (text)
+                    put(sf, left_w - sf.measure(kind) - m / 2, y + m / 4, kind, kFaint);
+                hot(r, Act::EditMedia, std::uint32_t(i), "media." + std::to_string(i));
+                y += row;
+            }
+            if (P.media.empty())
+                put(sf, m, y, "Type a path below and press Add", kFaint);
+            const std::uint32_t fy = top + mid_h - foot;
+            if (fy > top) {
+                field({m, fy, left_w - m, bh}, EditPath, "Path to a clip, picture or .starproj");
+                const std::uint32_t half = (left_w - m - m / 2) / 2;
+                button({m, fy + bh + m, half, bh}, "Add / open", Act::EditBtn, 31, "btn.open");
+                button({m + half + m / 2, fy + bh + m, half, bh}, "To timeline", Act::EditBtn, 32, "btn.place");
+            }
+        }
+
+        // Preview: what the viewer sees at the playhead.
+        const std::uint32_t pv_x0 = left_w + m;
+        const std::uint32_t pv_room_w = VW > left_w + right_w + 3 * m ? VW - left_w - right_w - 3 * m : 0;
+        const std::uint32_t tc_h = (text ? bf.line_height() : 14) + m / 2;
+        const std::uint32_t pv_room_h = mid_h > tc_h ? mid_h - tc_h : 0;
+        if (pv_room_w > 40 && pv_room_h > 30) {
+            std::uint32_t pw = pv_room_w, ph = std::uint32_t(std::uint64_t(pw) * F.height / std::uint32_t(std::max(1, F.width)));
+            if (ph > pv_room_h) {
+                ph = pv_room_h;
+                pw = std::uint32_t(std::uint64_t(ph) * F.width / std::uint32_t(std::max(1, F.height)));
+            }
+            const core::Rect pr{pv_x0 + (pv_room_w - pw) / 2, top, pw, ph};
+            gfx::fill_rect_bgra(v, pr, {0, 0, 0, 255});
+            const std::uint32_t big_px = std::max(12u, ph / 9);
+            if (!f_->big || f_->big_px != big_px) {
+                f_->big = std::make_unique<gfx::TextRenderer>(gfx::default_font_path(), big_px);
+                f_->big_px = big_px;
+            }
+            auto& gf = *f_->big;
+            for (std::size_t t = 0; t < P.tracks.size(); ++t) {
+                const edit::Track& tr = P.tracks[t];
+                if (tr.mute || edit::is_audio(tr.kind))
+                    continue;
+                const edit::Clip* c = P.clip_at(int(t), E.playhead);
+                if (!c)
+                    continue;
+                if (!c->card) {
+                    // Pictures come from the media reader; until then the
+                    // preview names what is on air at this point.
+                    gfx::fill_rect_bgra(v, {pr.x, pr.y, pr.w, pr.h}, {24, 30, 44, 255});
+                    put(uf, pr.x + m, pr.y + m, clip_text(uf, clip_name(*c), pr.w - 2 * m), kText);
+                    put(sf, pr.x + m, pr.y + m + lh + m / 2,
+                        "source " + edit::timecode(c->source_at(E.playhead), F), kDim);
+                    continue;
+                }
+                const edit::Card& cd = *c->card;
+                const Colour bg = rgb(cd.colour);
+                if (cd.style == "lower-third" || cd.style == "caption") {
+                    const std::uint32_t bh3 = ph / 5;
+                    const core::Rect bar{pr.x + pw / 20, pr.y + ph - bh3 - ph / 12, pw * 7 / 10, bh3};
+                    gfx::fill_rect_bgra(v, bar, cd.style == "caption" ? Colour{0, 0, 0, 255} : bg);
+                    gfx::fill_rect_bgra(v, {bar.x, bar.y, std::max(4u, pw / 160), bar.h}, kAccent);
+                    if (gf.ok()) {
+                        gf.draw(v, std::int32_t(bar.x + pw / 40), std::int32_t(bar.y + bar.h / 2), clip_text(gf, cd.text, bar.w - pw / 20), kText);
+                        if (!cd.sub.empty())
+                            put(uf, bar.x + pw / 40, bar.y + bar.h / 2 + m / 2, clip_text(uf, cd.sub, bar.w - pw / 20), kDim);
+                    }
+                } else {
+                    gfx::fill_rect_bgra(v, pr, bg);
+                    if (cd.style != "colour" && gf.ok()) {
+                        const std::string t1 = clip_text(gf, cd.text, pw - pw / 10);
+                        gf.draw(v, std::int32_t(pr.x + (pw - gf.measure(t1)) / 2), std::int32_t(pr.y + ph / 2), t1, kText);
+                        if (!cd.sub.empty() && text) {
+                            const std::string t2 = clip_text(uf, cd.sub, pw - pw / 10);
+                            put(uf, pr.x + (pw - uf.measure(t2)) / 2, pr.y + ph / 2 + m, t2, kDim);
+                        }
+                    }
+                }
+            }
+            frame_rect(v, pr, 1, kBorderOff);
+            std::string tc = edit::timecode(E.playhead, F) + "  /  " + edit::timecode(P.duration(), F);
+            if (E.rate != 0) {
+                char b[48];
+                std::snprintf(b, sizeof b, "  %s%gx", E.rate < 0 ? "<< " : ">> ", std::abs(E.rate));
+                tc += b;
+            }
+            put(bf, pr.x, top + ph + m / 4, tc, E.rate != 0 ? kGreen : kText);
+            if (E.editor.dirty() && text)
+                put(sf, pr.x + pr.w - sf.measure("not saved"), top + ph + m / 2, "not saved", kAccent);
+        }
+
+        // The picked clip, and the model.
+        {
+            const std::uint32_t rx = VW > right_w ? VW - right_w : 0;
+            const std::uint32_t rw = right_w - m;
+            std::uint32_t y = top;
+            put(bf, rx, y, "Clip", kText);
+            y += (text ? bf.line_height() : 14) + m / 2;
+            if (const edit::Clip* c = P.find(E.selected)) {
+                char speed[32];
+                std::snprintf(speed, sizeof speed, "%g%%", c->speed * 100);
+                const std::pair<std::string, std::string> rows[] = {
+                    {"Name", clip_name(*c)},
+                    {"Starts", edit::timecode(c->start, F)},
+                    {"Length", edit::timecode(c->length, F)},
+                    {"Speed", speed},
+                    {"Comes in", std::string(edit::to_string(c->transition.kind)) +
+                                     (c->fade_in ? ", fades in" : "") + (c->fade_out ? ", fades out" : "")},
+                };
+                for (const auto& [k, val] : rows) {
+                    put(sf, rx, y, k, kDim);
+                    put(sf, rx + rw / 3, y, clip_text(sf, val, rw - rw / 3), kText);
+                    y += lh + m / 4;
+                }
+                y += m / 2;
+                const char* tr[] = {"Cut", "Dissolve", "Dip", "Wipe"};
+                const std::uint32_t q = (rw - 3 * (m / 3)) / 4;
+                for (std::uint32_t i = 0; i < 4; ++i)
+                    button({rx + i * (q + m / 3), y, q, bh}, tr[i], Act::EditBtn, 20 + i, std::string("btn.") + lower(tr[i]),
+                           int(c->transition.kind) == int(i) ? std::optional<Colour>(Colour{70, 60, 20, 255}) : std::nullopt);
+                y += bh + m / 3;
+                const char* more[] = {"Slower", "Faster", "Fade in", "Fade out"};
+                const char* mkeys[] = {"slower", "faster", "fadein", "fadeout"};
+                for (std::uint32_t i = 0; i < 4; ++i)
+                    button({rx + i * (q + m / 3), y, q, bh}, more[i], Act::EditBtn, 24 + i, std::string("btn.") + mkeys[i]);
+                y += bh + m;
+            } else {
+                put(sf, rx, y, "Click a clip on the timeline", kFaint);
+                y += lh + m;
+            }
+            put(bf, rx, y, "Ask the model", kText);
+            y += (text ? bf.line_height() : 14) + m / 2;
+            const std::uint32_t ask_w = text ? uf.measure("Ask") + 2 * m : 60;
+            field({rx, y, rw > ask_w + m / 2 ? rw - ask_w - m / 2 : rw, bh}, EditAsk, "Ideas, a script, what to cut...");
+            button({rx + rw - ask_w, y, ask_w, bh}, E.asking() ? "..." : "Ask", Act::EditBtn, 30, "btn.ask");
+            y += bh + m / 2;
+            const std::string ans = E.asking() ? std::string("Waiting for an answer...") : E.answer();
+            for (const std::string& line : wrap(sf, ans, rw)) {
+                if (y + 2 * lh > top + mid_h)
+                    break;
+                put(sf, rx, y, line, kText);
+                y += lh;
+            }
+            if (mid_h > lh)
+                put(sf, rx, top + mid_h - lh, clip_text(sf, E.harness_state(), rw), kFaint);
+        }
+
+        // Timeline.
+        {
+            const std::uint32_t head_w = std::max(96u, VW / 11);
+            const std::uint32_t tw = VW > head_w + m ? VW - head_w - m : 1;
+            const std::uint32_t ruler_h = lh + m / 2;
+            const std::size_t lanes = P.tracks.size();
+            const std::uint32_t lane_h = lanes ? std::max(8u, (tl_h - ruler_h) / std::uint32_t(lanes)) : 1;
+            if (!E.fitted)
+                E.fit(tw);
+            const edit::Us span = edit::Us(tw) * E.per_px;
+            if (E.rate != 0 && (E.playhead > E.view_start + span * 9 / 10 || E.playhead < E.view_start))
+                E.view_start = std::max<edit::Us>(0, E.playhead - span / 10);
+            edit_x0_ = std::int32_t(at.x + head_w);
+            edit_width_ = tw;
+            edit_lanes_ = {at.x + head_w, at.y + tl_y + ruler_h, tw, lane_h * std::uint32_t(lanes)};
+            edit_lane_h_ = lane_h;
+            auto x_of = [&](edit::Us t) -> std::int64_t { return std::int64_t(head_w) + (t - E.view_start) / E.per_px; };
+
+            // Ruler: a mark every second or more, so labels never touch.
+            gfx::fill_rect_bgra(v, {head_w, tl_y, tw, ruler_h}, {30, 33, 44, 255});
+            static const edit::Us steps[] = {edit::kSecond, 2 * edit::kSecond, 5 * edit::kSecond, 10 * edit::kSecond,
+                                             30 * edit::kSecond, 60 * edit::kSecond, 300 * edit::kSecond, 600 * edit::kSecond};
+            edit::Us step = steps[7];
+            for (edit::Us s2 : steps)
+                if (s2 / E.per_px >= std::int64_t(text ? sf.measure("00:00:00") + 2 * m : 80)) {
+                    step = s2;
+                    break;
+                }
+            for (edit::Us t = (E.view_start / step) * step; t < E.view_start + span; t += step) {
+                const std::int64_t tx = x_of(t);
+                if (tx < std::int64_t(head_w))
+                    continue;
+                gfx::fill_rect_bgra(v, {std::uint32_t(tx), tl_y + ruler_h / 2, 1, ruler_h / 2}, kFaint);
+                const std::int64_t secs = t / edit::kSecond;
+                char b[24];
+                std::snprintf(b, sizeof b, "%02lld:%02lld:%02lld", (long long)(secs / 3600), (long long)(secs / 60 % 60),
+                              (long long)(secs % 60));
+                put(sf, std::uint32_t(tx) + 3, tl_y + 1, b, kDim);
+            }
+            if (P.in >= 0 || P.out >= 0) {
+                const std::int64_t a = std::max<std::int64_t>(x_of(P.in >= 0 ? P.in : 0), head_w);
+                const std::int64_t b = std::min<std::int64_t>(x_of(P.out >= 0 ? P.out : P.duration()), head_w + tw);
+                if (b > a)
+                    gfx::fill_rect_bgra(v, {std::uint32_t(a), tl_y + ruler_h - 3, std::uint32_t(b - a), 3}, kAccent);
+            }
+            for (const edit::Marker& mk : P.markers) {
+                const std::int64_t mx = x_of(mk.at);
+                if (mx >= std::int64_t(head_w) && mx + 6 < std::int64_t(head_w + tw))
+                    gfx::fill_rect_bgra(v, {std::uint32_t(mx), tl_y, 6, ruler_h / 2}, {80, 200, 120, 255});
+            }
+            hot({head_w, tl_y, tw, ruler_h}, Act::EditRuler, 0, "ruler");
+
+            for (std::size_t i = 0; i < lanes; ++i) {
+                const edit::Track& tr = P.tracks[i];
+                const std::uint32_t ly = tl_y + ruler_h + std::uint32_t(i) * lane_h;
+                const bool on = int(i) == E.track;
+                gfx::fill_rect_bgra(v, {0, ly, head_w, lane_h - 1}, on ? Colour{50, 46, 30, 255} : Colour{30, 33, 44, 255});
+                put(sf, m / 2, ly + 2, tr.name, tr.mute ? kFaint : kText);
+                const std::uint32_t sq = std::min(lane_h - 4, std::max(14u, lh));
+                if (lane_h > sq + 2) {
+                    const std::uint32_t bx = head_w - 2 * sq - m / 2;
+                    gfx::fill_rect_bgra(v, {bx, ly + 2, sq, sq}, tr.mute ? kRed : kBtn);
+                    put(sf, bx + 2, ly + 2, "M", kText);
+                    hot({bx, ly + 2, sq, sq}, Act::EditMute, std::uint32_t(i), "mute." + std::to_string(i));
+                    gfx::fill_rect_bgra(v, {bx + sq + 2, ly + 2, sq, sq}, tr.locked ? kAccent : kBtn);
+                    put(sf, bx + sq + 4, ly + 2, "L", kText);
+                    hot({bx + sq + 2, ly + 2, sq, sq}, Act::EditLock, std::uint32_t(i), "lock." + std::to_string(i));
+                }
+                gfx::fill_rect_bgra(v, {head_w, ly, tw, lane_h - 1}, i % 2 ? Colour{24, 26, 35, 255} : Colour{27, 30, 40, 255});
+                hot({head_w, ly, tw, lane_h - 1}, Act::EditLane, std::uint32_t(i), "lane." + std::to_string(i));
+                Colour kc{60, 110, 200, 255};
+                switch (tr.kind) {
+                case edit::TrackKind::Video: kc = {60, 110, 200, 255}; break;
+                case edit::TrackKind::Overlay: kc = {140, 80, 200, 255}; break;
+                case edit::TrackKind::Voice: kc = {50, 160, 90, 255}; break;
+                case edit::TrackKind::Music: kc = {30, 150, 150, 255}; break;
+                case edit::TrackKind::Effects: kc = {210, 120, 40, 255}; break;
+                }
+                if (tr.mute)
+                    kc = shade(kc, 45);
+                for (const edit::Clip& c : tr.clips) {
+                    edit::Us start = c.start;
+                    std::uint32_t row_y = ly;
+                    const bool dragging = drag_ == Drag::Clip && drag_clip_ == c.id;
+                    if (dragging) {
+                        start += std::int64_t(px_ - grab_x_) * E.per_px;
+                        const int dy = (py_ - grab_y_) / std::max<std::int32_t>(1, std::int32_t(lane_h));
+                        const int to = std::clamp(int(i) + dy, 0, int(lanes) - 1);
+                        row_y = tl_y + ruler_h + std::uint32_t(to) * lane_h;
+                    }
+                    std::int64_t cx0 = x_of(start), cx1 = x_of(start + c.length);
+                    cx0 = std::max<std::int64_t>(cx0, head_w);
+                    cx1 = std::min<std::int64_t>(cx1, head_w + tw);
+                    if (cx1 - cx0 < 1)
+                        continue;
+                    // One pixel apart, so two halves of a cut show as two clips.
+                    const core::Rect cr2{std::uint32_t(cx0), row_y + 1, std::uint32_t(std::max<std::int64_t>(1, cx1 - cx0 - 1)),
+                                         lane_h - 3};
+                    gfx::fill_rect_bgra(v, cr2, c.card ? kc : shade(kc, 80));
+                    gfx::fill_rect_bgra(v, {cr2.x, cr2.y, cr2.w, std::max(2u, lane_h / 8)}, kc);
+                    if (c.transition.kind != edit::TransitionKind::Cut)
+                        gfx::fill_rect_bgra(v, {cr2.x, cr2.y, std::min(cr2.w, std::max(4u, lane_h / 3)), cr2.h}, {240, 240, 240, 255});
+                    if (c.fade_in)
+                        gfx::fill_rect_bgra(v, {cr2.x, cr2.y + cr2.h - 3, std::min(cr2.w, 8u), 3}, kFaint);
+                    if (c.fade_out && cr2.w > 8)
+                        gfx::fill_rect_bgra(v, {cr2.x + cr2.w - 8, cr2.y + cr2.h - 3, 8, 3}, kFaint);
+                    std::string name = clip_name(c);
+                    if (c.speed != 1) {
+                        char b[24];
+                        std::snprintf(b, sizeof b, " (%g%%)", c.speed * 100);
+                        name += b;
+                    }
+                    if (cr2.w > 12)
+                        put(sf, cr2.x + 4, cr2.y + std::max(2u, lane_h / 8) + 1, clip_text(sf, name, cr2.w - 8), kText);
+                    if (c.id == E.selected || dragging)
+                        frame_rect(v, cr2, 2, kAccent);
+                    if (!dragging)
+                        hot(cr2, Act::EditClip, std::uint32_t(c.id), "clip." + std::to_string(c.id));
+                }
+            }
+            const std::int64_t phx = x_of(E.playhead);
+            if (phx >= std::int64_t(head_w) && phx < std::int64_t(head_w + tw))
+                gfx::fill_rect_bgra(v, {std::uint32_t(phx), tl_y, 2, ruler_h + lane_h * std::uint32_t(lanes)}, kRed);
+        }
+
+        // Status line.
+        put(sf, m, VH - status_h + m / 2, clip_text(sf, E.status + "     Keys: Space J K L play, S split, C cut all, Q W trim, "
+                                                           "M marker, I O in out, T title, Del delete, Ctrl+Z undo",
+                                               VW - 2 * m),
+            kDim);
         break;
     }
 

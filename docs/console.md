@@ -32,6 +32,7 @@ The tools:
 | Week grid | The hourly grid: paint recipes onto hours of the week (see [scheduling](scheduling.md)) |
 | Hour log | What the picked hour will play, with time left and warnings |
 | Recipes | Edit the hour recipes: turns and parts |
+| Star Edit | Cut video: media list, preview, timeline, titles, and a model to ask (see [Star Edit](star-edit.md)) |
 
 The console starts with the multiviewer, switcher and graphics open.
 
@@ -40,7 +41,8 @@ The console starts with the multiviewer, switcher and graphics open.
 When no text box has the keyboard: 1-6 preview a source, Space or Enter cuts,
 A dissolves, W wipes, L toggles the lower third and C toggles the crawl. In a
 text box, Enter sends it, Tab moves between the lower-third boxes, Ctrl+U
-clears it and Esc leaves it.
+clears it and Esc leaves it. While Star Edit is the window in front, its own
+editing keys apply instead (see [Star Edit](star-edit.md)).
 
 ## Pictures without a screen
 

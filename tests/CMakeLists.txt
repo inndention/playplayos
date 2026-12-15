@@ -29,6 +29,14 @@ add_executable(test_sched test_sched.cpp)
 target_link_libraries(test_sched PRIVATE playplay::sched playplay_warnings)
 add_test(NAME test_sched COMMAND test_sched)
 
+add_executable(test_edit test_edit.cpp)
+target_link_libraries(test_edit PRIVATE playplay::edit playplay_warnings)
+add_test(NAME test_edit COMMAND test_edit)
+
+add_executable(test_ai test_ai.cpp)
+target_link_libraries(test_ai PRIVATE playplay::edit Threads::Threads playplay_warnings)
+add_test(NAME test_ai COMMAND test_ai)
+
 add_executable(test_console test_console.cpp)
 target_link_libraries(test_console PRIVATE playplay::console playplay_warnings)
 add_test(NAME test_console COMMAND test_console)
