@@ -8,7 +8,7 @@ Description=PlayPlay operator console
 After=systemd-sysusers.service systemd-udevd.service playplay-selftest.service
 Wants=playplay-selftest.service
 Conflicts=getty@tty1.service
-After=getty@tty1.service plymouth-start.service
+After=plymouth-start.service
 
 [Service]
 Type=simple

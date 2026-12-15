@@ -6,5 +6,8 @@ set -eu
 systemctl enable playplay-selftest.service
 # The operator console takes the machine's screen instead of the text login.
 systemctl enable playplay-console.service
+# The console owns the first screen, so no text login starts there, even
+# for a moment while the boot screen hands over.
+systemctl mask getty@tty1.service
 # Nothing on this box needs a graphical login or printing.
 systemctl mask getty-static.service 2>/dev/null || true
