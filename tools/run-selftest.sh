@@ -27,6 +27,17 @@ else
     head -n 30 "$out/test_link.err"
     fail=1
 fi
+# Boot screen, on an installed image only: the theme is in place and chosen.
+if [ -d /etc/plymouth ]; then
+    theme=/usr/share/plymouth/themes/playplay
+    if [ -f "$theme/playplay.script" ] && [ -f "$theme/logo.png" ] &&
+        grep -qx 'Theme=playplay' /etc/plymouth/plymouthd.conf && [ -x /usr/bin/plymouth ]; then
+        echo "  pass  boot screen"
+    else
+        echo "  FAIL  boot screen: the PlayPlay theme is missing or not chosen"
+        fail=1
+    fi
+fi
 timeout "$limit" "$dir/bench_gfx" 100 >"$out/selftest-gfx.json" && cat "$out/selftest-gfx.json"
 timeout "$limit" "$dir/bench_graph" 200000 >"$out/selftest.json"
 cat "$out/selftest.json"

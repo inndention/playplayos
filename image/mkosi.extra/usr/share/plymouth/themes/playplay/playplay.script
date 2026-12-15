@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 The PlayPlay OS authors
+#
+# PlayPlay OS boot screen. The logo sits in the middle of a dark screen with a
+# thin orange progress bar under it. The pictures come from
+# tools/make_boot_theme.py. Colours match the console's desktop.
+
+Window.SetBackgroundTopColor(0.063, 0.078, 0.118);
+Window.SetBackgroundBottomColor(0.031, 0.035, 0.055);
+
+screen_w = Window.GetWidth();
+screen_h = Window.GetHeight();
+
+logo.image = Image("logo.png");
+# Shrink the logo on small screens so it never runs off the edge.
+if (logo.image.GetWidth() > screen_w * 0.8)
+  logo.image = logo.image.Scale(screen_w * 0.8,
+                                logo.image.GetHeight() * screen_w * 0.8 / logo.image.GetWidth());
+logo.sprite = Sprite(logo.image);
+logo.x = Window.GetX() + (screen_w - logo.image.GetWidth()) / 2;
+logo.y = Window.GetY() + screen_h / 2 - logo.image.GetHeight();
+logo.sprite.SetPosition(logo.x, logo.y, 1);
+
+bar.w = Math.Int(screen_w * 0.3);
+bar.h = 3;
+bar.x = Window.GetX() + (screen_w - bar.w) / 2;
+bar.y = logo.y + logo.image.GetHeight() + 40;
+
+track.image = Image("track.png").Scale(bar.w, bar.h);
+track.sprite = Sprite(track.image);
+track.sprite.SetPosition(bar.x, bar.y, 2);
+
+fill.original = Image("fill.png");
+fill.sprite = Sprite();
+fill.sprite.SetPosition(bar.x, bar.y, 3);
+
+fun progress_callback(duration, progress) {
+  w = Math.Int(bar.w * progress);
+  if (w < 1) w = 1;
+  fill.sprite.SetImage(fill.original.Scale(w, bar.h));
+}
+Plymouth.SetBootProgressFunction(progress_callback);
+
+# Show the bar full as Plymouth hands the screen to the console.
+fun quit_callback() {
+  fill.sprite.SetImage(fill.original.Scale(bar.w, bar.h));
+}
+Plymouth.SetQuitFunction(quit_callback);

@@ -8,7 +8,7 @@ Description=PlayPlay operator console
 After=systemd-sysusers.service systemd-udevd.service playplay-selftest.service
 Wants=playplay-selftest.service
 Conflicts=getty@tty1.service
-After=getty@tty1.service
+After=getty@tty1.service plymouth-start.service
 
 [Service]
 Type=simple
@@ -19,6 +19,8 @@ StateDirectory=playplay
 Environment=HOME=/var/lib/playplay
 Environment=PLAYPLAY_LISTEN=127.0.0.1:8080
 EnvironmentFile=-/etc/playplay/console.env
+# The boot screen hands over without going black in between; + runs it as root.
+ExecStartPre=-+/usr/bin/plymouth quit --retain-splash
 ExecStart=/usr/bin/playplay-console --listen ${PLAYPLAY_LISTEN}
 StandardOutput=journal+console
 StandardError=journal+console
