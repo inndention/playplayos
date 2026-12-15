@@ -48,3 +48,13 @@ endif()
 add_executable(test_cast test_cast.cpp)
 target_link_libraries(test_cast PRIVATE playplay::cast playplay_warnings)
 add_test(NAME test_cast COMMAND test_cast)
+
+add_executable(test_atsc test_atsc.cpp)
+target_link_libraries(test_atsc PRIVATE playplay::atsc playplay_warnings)
+add_test(NAME test_atsc COMMAND test_atsc)
+
+if(PLAYPLAY_HAVE_MPEG2 AND PLAYPLAY_HAVE_AC3)
+  add_executable(test_atsc_encode test_atsc_encode.cpp)
+  target_link_libraries(test_atsc_encode PRIVATE playplay::atsc playplay::encode playplay_warnings)
+  add_test(NAME test_atsc_encode COMMAND test_atsc_encode)
+endif()

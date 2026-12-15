@@ -14,10 +14,10 @@ password, a station detail or closed vendor code.
 | Video processing | Deblock at source size, scale + convert once, interlace, optional VapourSynth cleanup, shared between channels with the same settings | GPU scale and convert nodes; VapourSynth as an optional plugin | Phase 1 (GPU path); VapourSynth later |
 | Analyzer | Picture activity and scene cuts, feeding the statistical multiplexer | A small node after processing | Phase 2, with statmux |
 | H.264 encoders | x264 and hardware encoders, with hot swap rules | `encode/`; hardware through VA-API | Phase 2 |
-| Audio chain | Peak limiter, down-mix, AC-3 (also E-AC-3, MP2, AAC) in 1536-sample frames | Audio nodes | Phase 1 |
+| Audio chain | Peak limiter, down-mix, AC-3 (also E-AC-3, MP2, AAC) in 1536-sample frames | Audio nodes; AC-3 in `atsc/` (`Ac3Encoder`, on libavcodec) | AC-3 **done** in phase 0 (stereo and 5.1, dialnorm set from loudness). Limiter and down-mix in phase 1. |
 | Statistical multiplexer | Demand from bits x quantiser step and picture activity, water-fill, hysteresis, slew, break-before-make, squeeze on low mux slack | `encode/statmux` | Phase 2. The encoder side is ready: `set_rate()` and the exported quantiser step. |
-| Transport stream mux | CBR mux at 19.39 Mb/s, one PES per audio frame, paced audio, deadline interleaver so one stalled program never holds up the others | TS mux node | Phase 2 |
-| PSIP / EPG | Tables built from the PLAY PLAY schedule database | PSIP node fed by the scheduler | Phase 2 |
+| Transport stream mux | CBR mux at 19.39 Mb/s, one PES per audio frame, paced audio, deadline interleaver so one stalled program never holds up the others | `atsc/` (`AtscMux`); a graph node in phase 2 | **Done** in phase 0: exact-rate PCR, earliest-deadline interleaver, nothing late in tests. See [atsc.md](atsc.md). |
+| PSIP / EPG | Tables built from the PLAY PLAY schedule database | `atsc/` (`make_mgt`, `make_tvct`, `make_stt`, `make_eit`), fed by the scheduler | Tables **done** in phase 0 (twelve hours of guide); the scheduler feed comes with the hourly grid. |
 | Output | DekTec ASI/RF, UDP, file; never hangs, keeps data across a reattach | Output plugins; DekTec through DekTec's own Linux SDK, installed by the user | Phase 2 (DekTec on the real-box run) |
 | Overlays and their REST API | Graphics on each channel, driven over HTTP | Already covered by phase 0 graphics and browser inputs; the API comes with the control service | Phase 2 |
 | Preview | Small pictures for the operator screens | Frame link (`link/`) | Phase 1 |

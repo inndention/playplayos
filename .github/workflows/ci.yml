@@ -108,7 +108,7 @@ jobs:
       - name: Install build tools
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends build-essential nasm cmake ninja-build pkg-config python3 git ca-certificates libfreetype-dev libpng-dev fonts-dejavu-core procps libdrm-dev libssl-dev ffmpeg
+          apt-get install -y --no-install-recommends build-essential nasm cmake ninja-build pkg-config python3 git ca-certificates libfreetype-dev libpng-dev fonts-dejavu-core procps libdrm-dev libssl-dev libavcodec-dev ffmpeg
       - uses: actions/checkout@v4
         with:
           submodules: true
@@ -131,6 +131,24 @@ jobs:
           ffmpeg -v error -xerror -i cast.ts -f null -
           ffprobe -v error -show_entries stream=codec_name,profile,width,height -of compact cast.ts | tee cast.txt
           grep -q "codec_name=h264" cast.txt
+      - name: An outside decoder reads the ATSC stream cleanly
+        run: |
+          build/tests/test_atsc_encode atsc.ts
+          ffmpeg -v error -xerror -i atsc.ts -map 0 -f null -
+          ffprobe -v error -show_entries stream=codec_name,width,height,channels -of compact atsc.ts | tee atsc.txt
+          grep -q "codec_name=mpeg2video|width=704|height=480" atsc.txt
+          grep -q "codec_name=ac3|channels=2" atsc.txt
+      - name: Cache TSDuck (pinned in tools/build-tsduck.sh)
+        id: tsduck-cache
+        uses: actions/cache@v4
+        with:
+          path: tsduck
+          key: tsduck-${{ hashFiles('tools/build-tsduck.sh') }}-trixie
+      - name: Build TSDuck
+        if: steps.tsduck-cache.outputs.cache-hit != 'true'
+        run: tools/build-tsduck.sh "$PWD/tsduck"
+      - name: TSDuck checks the ATSC stream (rate, continuity, PCR, PSIP)
+        run: tools/check-atsc-ts.sh "$PWD/tsduck/bin" atsc.ts 30.1 PLAYSD
 
   licence-and-secrets:
     name: licence headers and secrets scan

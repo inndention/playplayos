@@ -12,10 +12,10 @@ echo "PlayPlay OS self-test on $(uname -n), kernel $(uname -r)"
 fail=0
 # Each test gets a time limit, so one stuck test can't hold up the rest.
 limit=300
-for t in test_time test_pool test_graph test_air_path test_gfx test_gfx_gate test_console test_cast; do
+for t in test_time test_pool test_graph test_air_path test_gfx test_gfx_gate test_console test_cast test_atsc; do
     if timeout "$limit" "$dir/$t" >/dev/null 2>"$out/$t.err"; then echo "  pass  $t"; else echo "  FAIL  $t"; head -n 30 "$out/$t.err"; fail=1; fi
 done
-for t in test_mpeg2 test_cast_encode; do
+for t in test_mpeg2 test_cast_encode test_atsc_encode; do
     [ -x "$dir/$t" ] || continue
     if timeout "$limit" "$dir/$t" >/dev/null 2>"$out/$t.err"; then echo "  pass  $t"; else echo "  FAIL  $t"; head -n 30 "$out/$t.err"; fail=1; fi
 done
@@ -26,6 +26,18 @@ else
     echo "  FAIL  test_link"
     head -n 30 "$out/test_link.err"
     fail=1
+fi
+# The ATSC stream checked by TSDuck, where both are installed.
+if [ -x "$dir/test_atsc_encode" ] && command -v tsanalyze >/dev/null 2>&1; then
+    if timeout "$limit" "$dir/test_atsc_encode" "$out/selftest-atsc.ts" >/dev/null 2>"$out/atsc-tsduck.err" &&
+        "$dir/check-atsc-ts" "$(dirname "$(command -v tsanalyze)")" "$out/selftest-atsc.ts" 30.1 PLAYSD >>"$out/atsc-tsduck.err" 2>&1; then
+        echo "  pass  ATSC stream checked by TSDuck"
+    else
+        echo "  FAIL  ATSC stream checked by TSDuck"
+        grep FAIL "$out/atsc-tsduck.err" | head -n 20
+        fail=1
+    fi
+    rm -f "$out/selftest-atsc.ts"
 fi
 # Boot screen, on an installed image only: the theme is in place and chosen.
 if [ -d /etc/plymouth ]; then
