@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 The PlayPlay OS authors
 #
-# Runs inside the mkosi build environment: builds PlayPlay from this
+# Runs inside the image build chroot (the .chroot suffix tells mkosi): builds PlayPlay from this
 # repository and installs it into the image.
 set -eu
 # mkosi sets BUILDDIR only when a build directory is configured.
