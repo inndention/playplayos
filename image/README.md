@@ -13,7 +13,7 @@ sudo mkosi -f --profile pilot-vm build    # VM pilot: console autologin, SSH
 |---|---|
 | Packages, kernel command line, build of the engine | `mkosi.conf`, `mkosi.build.chroot` |
 | Disk layout: ESP, system slot A, empty slot B | `mkosi.repart/` |
-| Data partition made on first boot | `mkosi.extra/usr/lib/repart.d/50-data.conf` |
+| Data partition on `/var`, built in at 2 GB and grown over the disk on first boot | `mkosi.repart/30-data.conf`, `mkosi.extra/etc/fstab`, `mkosi.extra/usr/lib/repart.d/50-data.conf` |
 | Self-test on boot, kernel tuning | `mkosi.extra/etc/` |
 | A/B update transfers (phase 3, not installed yet) | `sysupdate.d/` |
 

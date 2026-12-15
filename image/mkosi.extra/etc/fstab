@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The system slots are read-only. Everything that changes lives on the data
+# partition, found by its label so either system slot can mount it.
+PARTLABEL=playplay-data  /var  ext4  defaults,x-systemd.growfs  0  2

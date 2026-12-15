@@ -11,6 +11,7 @@
 #include "playplay/link/link.hpp"
 
 #include <csignal>
+#include <dirent.h>
 #include <cstdio>
 #include <cstdlib>
 #include <sys/mman.h>
@@ -215,6 +216,37 @@ void air_path_gate() {
     out.reset();
 }
 
+// The first process whose command line holds both words, or 0.
+int find_process(const char* a, const char* b) {
+    DIR* proc = opendir("/proc");
+    if (!proc)
+        return 0;
+    int found = 0;
+    while (dirent* e = readdir(proc)) {
+        const int pid = std::atoi(e->d_name);
+        if (pid <= 0 || pid == getpid())
+            continue;
+        char path[64];
+        std::snprintf(path, sizeof path, "/proc/%d/cmdline", pid);
+        std::FILE* f = std::fopen(path, "rb");
+        if (!f)
+            continue;
+        char buf[4096];
+        const std::size_t n = std::fread(buf, 1, sizeof buf - 1, f);
+        std::fclose(f);
+        for (std::size_t i = 0; i < n; ++i)
+            if (buf[i] == 0)
+                buf[i] = ' ';
+        buf[n] = 0;
+        if (std::strstr(buf, a) && std::strstr(buf, b)) {
+            found = pid;
+            break;
+        }
+    }
+    closedir(proc);
+    return found;
+}
+
 void browser_process(const char* host) {
     BrowserConfig cfg;
     cfg.backend = "test";
@@ -262,14 +294,8 @@ void browser_process(const char* host) {
     in.poll();
     CHECK(in.running());
     // Find the child and kill it hard.
-    std::FILE* ps = popen("pgrep -f 'playplay-browser-host.*example.invalid' | head -1", "r");
-    char pid_buf[32] = {};
-    if (ps) {
-        if (!std::fgets(pid_buf, sizeof pid_buf, ps))
-            pid_buf[0] = 0;
-        pclose(ps);
-    }
-    const int pid = std::atoi(pid_buf);
+    // Read /proc directly: the OS image has no pgrep.
+    const int pid = find_process("playplay-browser-host", "example.invalid");
     CHECK(pid > 0);
     if (pid > 0)
         kill(pid, SIGKILL);

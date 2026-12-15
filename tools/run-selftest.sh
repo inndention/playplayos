@@ -11,13 +11,17 @@ mkdir -p "$out" 2>/dev/null || out=/tmp
 echo "PlayPlay OS self-test on $(uname -n), kernel $(uname -r)"
 fail=0
 for t in test_time test_pool test_graph test_air_path test_gfx test_gfx_gate; do
-    if "$dir/$t" >/dev/null 2>"$out/$t.err"; then echo "  pass  $t"; else echo "  FAIL  $t"; fail=1; fi
+    if "$dir/$t" >/dev/null 2>"$out/$t.err"; then echo "  pass  $t"; else echo "  FAIL  $t"; tail -n 5 "$out/$t.err"; fail=1; fi
 done
+if [ -x "$dir/test_mpeg2" ]; then
+    if "$dir/test_mpeg2" >/dev/null 2>"$out/test_mpeg2.err"; then echo "  pass  test_mpeg2"; else echo "  FAIL  test_mpeg2"; tail -n 5 "$out/test_mpeg2.err"; fail=1; fi
+fi
 # Browser input link, using the browser host's built-in test page.
 if "$dir/test_link" "$dir/playplay-browser-host" >/dev/null 2>"$out/test_link.err"; then
     echo "  pass  test_link"
 else
     echo "  FAIL  test_link"
+    tail -n 5 "$out/test_link.err"
     fail=1
 fi
 "$dir/bench_gfx" 100 >"$out/selftest-gfx.json" && cat "$out/selftest-gfx.json"
