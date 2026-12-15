@@ -33,11 +33,12 @@ jobs:
         working-directory: image
         run: |
           raw=$(ls mkosi.output/*.raw | head -n1)
-          qemu-img convert -O vdi "$raw" mkosi.output/playplay-os.vdi
+          # mkosi ran as root, so its output folder belongs to root.
+          sudo qemu-img convert -O vdi "$raw" mkosi.output/playplay-os.vdi
+          sudo chown "$(id -u):$(id -g)" mkosi.output/playplay-os.vdi
       - uses: actions/upload-artifact@v4
         with:
           name: playplay-os-image
-          path: |
-            image/mkosi.output/*.raw
-            image/mkosi.output/*.vdi
+          # The VirtualBox disk only: the raw image is mostly empty space.
+          path: image/mkosi.output/playplay-os.vdi
           retention-days: 14
