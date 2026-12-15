@@ -100,6 +100,32 @@ jobs:
       - run: cmake --build build
       - run: ctest --test-dir build --output-on-failure
 
+  mpeg2-x262:
+    name: MPEG-2 encode on x262 (patched)
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    steps:
+      - name: Install build tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential nasm cmake ninja-build pkg-config python3 git ca-certificates libfreetype-dev libpng-dev fonts-dejavu-core procps ffmpeg
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Build x262 with our patches and run its self-checks
+        run: tools/build-x262.sh "$PWD/x262-prefix"
+      - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DPLAYPLAY_WERROR=ON -DPLAYPLAY_BUILD_BENCH=OFF -DPLAYPLAY_X262_PREFIX="$PWD/x262-prefix"
+      - run: cmake --build build
+      - run: ctest --test-dir build --output-on-failure
+      - name: An outside decoder reads the stream cleanly, captions and AFD included
+        run: |
+          build/tests/test_mpeg2 bars.m2v
+          ffmpeg -v error -xerror -i bars.m2v -f null -
+          ffprobe -v error -show_frames -read_intervals %+#5 -show_entries frame=top_field_first:side_data -of compact bars.m2v > frames.txt
+          grep -q "ATSC A53 Part 4 Closed Captions" frames.txt
+          grep -q "active_format=8" frames.txt
+          grep -q "top_field_first=1" frames.txt
+
   licence-and-secrets:
     name: licence headers and secrets scan
     runs-on: ubuntu-24.04

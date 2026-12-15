@@ -1,0 +1,169 @@
+MPEG-2: fix signalled sequence-header rate across reconfig
+
+bit_rate_value / vbv_buffer_size_value (and their extensions) were written
+from the live rc.i_vbv_max_bitrate / i_vbv_buffer_size, so every runtime
+reconfig (statistical multiplexing) changed the repeated sequence header,
+which ISO/IEC 13818-2 6.1.1.6 forbids. Decide them once at encoder open.
+
+New i_mpeg2_peak_bitrate (--mpeg2-peak-bitrate) signals the statmux ceiling
+instead of the opening rate; reconfig above the signalled rate warns.
+
+diff --git a/common/base.c b/common/base.c
+index 09dc9997..7da407ce 100644
+--- a/common/base.c
++++ b/common/base.c
+@@ -1339,6 +1339,8 @@ REALIGN_STACK int x264_param_parse( x264_param_t *p, const char *name, const cha
+         p->b_cqm_recenter = atobool(value);
+     OPT("imx-class")
+         p->i_imx_class = atoi(value);
++    OPT("mpeg2-peak-bitrate")
++        p->i_mpeg2_peak_bitrate = atoi(value);
+ #endif /* HAVE_MPEG2 */
+     OPT("bluray-compat")
+         p->b_bluray_compat = atobool(value);
+diff --git a/common/common.h b/common/common.h
+index abc7d540..c890d1b8 100644
+--- a/common/common.h
++++ b/common/common.h
+@@ -358,6 +358,8 @@ struct x264_t
+     int             i_mpeg2_slice_max_mbs;
+     int             i_mpeg2_cbg_bytes;
+     int             i_mpeg2_vbv_delay;
++    int64_t         i_mpeg2_seq_bit_rate;  /* signalled bit_rate, 400 bit/s units, fixed at open */
++    int             i_mpeg2_seq_vbv_size;  /* signalled vbv_buffer_size, 16384-bit units, fixed at open */
+     int             b_defer_pic_header;
+
+     bs_t            reencode_bs_bak;
+diff --git a/encoder/encoder.c b/encoder/encoder.c
+index 43a8a79d..5835ffde 100644
+--- a/encoder/encoder.c
++++ b/encoder/encoder.c
+@@ -1685,6 +1685,29 @@ static void chroma_dsp_init( x264_t *h )
+     }
+ }
+
++#if HAVE_MPEG2
++/* Sequence-header bit_rate / vbv_buffer_size are decided once. A statmux controller
++ * reconfigures vbv-maxrate every few hundred ms; ISO 13818-2 6.1.1.6 requires every
++ * repeated sequence header to be identical apart from the quant matrices, so the
++ * signalled values must not follow it. i_mpeg2_peak_bitrate lets the caller signal the
++ * ceiling it will ever allocate (the honest VBR upper bound). */
++static void mpeg2_init_signalled_rate( x264_t *h )
++{
++    int peak = X264_MAX( h->param.i_mpeg2_peak_bitrate, h->param.rc.i_vbv_max_bitrate );
++    if( peak > 0 )
++        h->i_mpeg2_seq_bit_rate = ((int64_t)peak * 1000 + 399) / 400;
++    else
++        h->i_mpeg2_seq_bit_rate = h->param.i_width > 720 ? 48500 : 24500; // ATSC A/53 19.4 Mb/s : DVD 9.8 Mb/s
++    if( h->param.rc.i_vbv_buffer_size > 0 )
++        h->i_mpeg2_seq_vbv_size = (int)(((int64_t)h->param.rc.i_vbv_buffer_size * 1000 + 16383) / 16384);
++    else
++        h->i_mpeg2_seq_vbv_size = h->param.i_width > 720 ? 488 : 112;   // A/53 7995 kbit : DVD 1835 kbit
++    if( h->param.i_mpeg2_peak_bitrate > 0 && h->param.i_mpeg2_peak_bitrate < h->param.rc.i_vbv_max_bitrate )
++        x264_log( h, X264_LOG_WARNING, "mpeg2 peak bitrate %d < vbv-maxrate %d; signalling vbv-maxrate\n",
++                  h->param.i_mpeg2_peak_bitrate, h->param.rc.i_vbv_max_bitrate );
++}
++#endif
++
+ static void set_aspect_ratio( x264_t *h, x264_param_t *param, int initial )
+ {
+ #if HAVE_MPEG2
+@@ -2086,6 +2109,11 @@ x264_t *x264_encoder_open( x264_param_t *param, void *api )
+     }
+ #endif
+
++#if HAVE_MPEG2
++    /* before the thread/lookahead/reconfig copies of h below */
++    if( MPEG2 )
++        mpeg2_init_signalled_rate( h );
++#endif
+     h->thread[0] = h;
+     for( int i = 1; i < h->param.i_threads + !!h->param.i_sync_lookahead; i++ )
+         CHECKED_MALLOC( h->thread[i], sizeof(x264_t) );
+@@ -2273,6 +2301,12 @@ static int encoder_try_reconfig( x264_t *h, x264_param_t *param, int *rc_reconfi
+         COPY( rc.i_vbv_max_bitrate );
+         COPY( rc.i_vbv_buffer_size );
+         COPY( rc.i_bitrate );
++#if HAVE_MPEG2
++        if( MPEG2 && (int64_t)param->rc.i_vbv_max_bitrate * 1000 > h->i_mpeg2_seq_bit_rate * 400 )
++            x264_log( h, X264_LOG_WARNING, "reconfig vbv-maxrate %d kb/s exceeds the signalled sequence-header "
++                      "bit_rate %"PRId64" kb/s; set i_mpeg2_peak_bitrate to the statmux ceiling\n",
++                      param->rc.i_vbv_max_bitrate, h->i_mpeg2_seq_bit_rate * 400 / 1000 );
++#endif
+     }
+     *rc_reconfig |= h->param.rc.f_rf_constant != param->rc.f_rf_constant;
+     *rc_reconfig |= h->param.rc.f_rf_constant_max != param->rc.f_rf_constant_max;
+diff --git a/encoder/set.c b/encoder/set.c
+index d91c8192..7df59b3e 100644
+--- a/encoder/set.c
++++ b/encoder/set.c
+@@ -962,7 +962,6 @@ static void x264_write_cqm_mpeg2( x264_t *h, bs_t *s, int chroma )
+
+ void x264_seq_header_write_mpeg2( x264_t *h, bs_t *s )
+ {
+-    int i;
+     bs_realign( s );
+
+     bs_write( s, 12, h->param.i_width & 0xfff );  // horizontal_size_value
+@@ -970,24 +969,13 @@ void x264_seq_header_write_mpeg2( x264_t *h, bs_t *s )
+     bs_write( s, 4, h->param.vui.i_aspect_ratio_information ); // aspect_ratio_information
+     bs_write( s, 4, h->sps->i_frame_rate_code ); // frame_rate_code
+
+-    /* If vbv parameters are not set, choose a common value. */
+-    if( h->param.rc.i_vbv_max_bitrate > 0 )
+-        i = ((h->param.rc.i_vbv_max_bitrate * 1000 + 399) / 400) & 0x3ffff;
+-    else if( h->param.i_width > 720 )
+-        i = 48500; // ATSC A/53, (19400 * 1000 + 399) / 400
+-    else
+-        i = 24500; // DVD, (9800 * 1000 + 399) / 400
+-    bs_write( s, 18, i ); // bit_rate_value
++    /* Fixed at encoder open (encoder.c mpeg2_init_signalled_rate) so a runtime
++     * reconfig never changes a repeated sequence header. */
++    bs_write( s, 18, (int)(h->i_mpeg2_seq_bit_rate & 0x3ffff) ); // bit_rate_value
+
+     bs_write1( s, 1 ); // marker_bit
+
+-    if( h->param.rc.i_vbv_buffer_size > 0 )
+-        i = ((h->param.rc.i_vbv_buffer_size * 1000 + 16383) / 16384) & 0x3ff;
+-    else if( h->param.i_width > 720 )
+-        i = 488; // ATSC A/53, (7995 * 1000 + 16383) / 16384
+-    else
+-        i = 112; // DVD, (1835 * 1000 + 16383) / 16384
+-    bs_write( s, 10, i ); // vbv_buffer_size_value
++    bs_write( s, 10, h->i_mpeg2_seq_vbv_size & 0x3ff ); // vbv_buffer_size_value
+
+     bs_write1( s, 0 ); // constrained_parameters_flag
+
+@@ -1017,9 +1005,9 @@ void x264_seq_extension_write_mpeg2( x264_t *h, bs_t *s )
+     bs_write( s, 2, sps->i_chroma_format_idc ); // chroma_format
+     bs_write( s, 2, (h->param.i_width >> 12) & 0x3 );  // horizontal_size_extension
+     bs_write( s, 2, (h->param.i_height >> 12) & 0x3 ); // vertical_size_extension
+-    bs_write( s, 12, (h->param.rc.i_vbv_max_bitrate * 1000 + 399) / 400 >> 18 & 0xfff );   // bit_rate_extension
++    bs_write( s, 12, (int)(h->i_mpeg2_seq_bit_rate >> 18) & 0xfff );   // bit_rate_extension
+     bs_write1( s, 1 );   // marker_bit
+-    bs_write( s, 8, (h->param.rc.i_vbv_buffer_size * 1000 + 16383) / 16384 >> 10 & 0xff ); // vbv_buffer_size_extension
++    bs_write( s, 8, (h->i_mpeg2_seq_vbv_size >> 10) & 0xff ); // vbv_buffer_size_extension
+     bs_write1( s, 0 ); // low_delay
+     bs_write( s, 2, 0 ); // frame_rate_extension_n
+     bs_write( s, 5, 0 ); // frame_rate_extension_d
+diff --git a/x264.c b/x264.c
+index 57071463..079ab58e 100644
+--- a/x264.c
++++ b/x264.c
+@@ -1062,6 +1062,8 @@ static void help( x264_param_t *defaults, int longhelp )
+     H2( "      --no-altintra           Use MPEG-1 VLCs (Table B.14) for intra blocks\n" );
+     H2( "      --no-cqm-recenter       Disable per-picture quant matrix centering\n" );
+     H2( "      --dual-prime            Dual-prime prediction for interlaced P-frames [auto]\n" );
++    H2( "      --mpeg2-peak-bitrate <integer> bit_rate (kbit/s) signalled in every sequence\n"
++        "                              header, fixed for the whole encode [vbv-maxrate]\n" );
+     H0( "\n" );
+ #endif
+ }
+@@ -1155,6 +1157,7 @@ static struct option long_options[] =
+     { "no-cqm-recenter",      no_argument,       NULL, 0 },
+     { "dual-prime",           no_argument,       NULL, 0 },
+     { "no-dual-prime",        no_argument,       NULL, 0 },
++    { "mpeg2-peak-bitrate",   required_argument, NULL, 0 },
+ #endif
+     { "constrained-intra",    no_argument,       NULL, 0 },
+     { "cabac",                no_argument,       NULL, 0 },

@@ -265,7 +265,8 @@ void browser_process(const char* host) {
     std::FILE* ps = popen("pgrep -f 'playplay-browser-host.*example.invalid' | head -1", "r");
     char pid_buf[32] = {};
     if (ps) {
-        std::fgets(pid_buf, sizeof pid_buf, ps);
+        if (!std::fgets(pid_buf, sizeof pid_buf, ps))
+            pid_buf[0] = 0;
         pclose(ps);
     }
     const int pid = std::atoi(pid_buf);

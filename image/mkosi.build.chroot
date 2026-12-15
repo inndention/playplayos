@@ -7,9 +7,13 @@
 set -eu
 # mkosi sets BUILDDIR only when a build directory is configured.
 build="${BUILDDIR:-/var/tmp}/playplay"
+# x262 (MPEG-2) is built static into a private prefix and linked into
+# PlayPlay; it is never installed into the image on its own.
+x262="${BUILDDIR:-/var/tmp}/x262-prefix"
+"$SRCDIR/playplay/tools/build-x262.sh" "$x262" "${BUILDDIR:-/var/tmp}/x262-build"
 cmake -S "$SRCDIR/playplay" -B "$build" -G Ninja \
     -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX=/usr -DPLAYPLAY_WERROR=ON \
-    -DPLAYPLAY_BROWSER_WPE=ON
+    -DPLAYPLAY_BROWSER_WPE=ON -DPLAYPLAY_X262_PREFIX="$x262"
 cmake --build "$build"
 ctest --test-dir "$build" --output-on-failure
 DESTDIR="$DESTDIR" cmake --install "$build"
