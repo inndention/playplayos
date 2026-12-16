@@ -155,6 +155,8 @@ void file_plan() {
     CHECK(a.ok() && a.feed.empty());
     CHECK(after(a.argv, "-i") == "/m/in.mxf");
     CHECK(after(a.argv, "-c:v") == "mpeg2video" && after(a.argv, "-c:a") == "ac3");
+    // Top field first goes on the frames: FFmpeg 9 refuses -top.
+    CHECK(after(a.argv, "-vf") == "setfield=tff" && !has(a.argv, "-top"));
     CHECK_EQ(a.duration, 10 * S);
 
     const R::Plan b =

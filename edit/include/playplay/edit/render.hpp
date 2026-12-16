@@ -26,6 +26,7 @@ struct Preset {
     std::vector<std::string> audio; ///< and for the sound (empty: no sound)
     std::vector<std::string> mux;   ///< container options
     int height = 0;                 ///< scale to this height (0: the project's)
+    std::string vfilter;            ///< added to the end of the picture's filters, e.g. setfield=tff
 };
 
 const std::vector<Preset>& presets();

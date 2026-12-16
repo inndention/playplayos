@@ -52,17 +52,17 @@ const std::vector<Preset>& presets() {
     static const std::vector<Preset> p = {
         {"h264", "H.264 MP4, for the web and phones", ".mp4",
          v({"-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p"}),
-         v({"-c:a", "aac", "-b:a", "192k"}), v({"-movflags", "+faststart"}), 0},
+         v({"-c:a", "aac", "-b:a", "192k"}), v({"-movflags", "+faststart"}), 0, {}},
         {"h264-proxy", "H.264 540p proxy, small and quick", ".mp4",
          v({"-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-pix_fmt", "yuv420p"}),
-         v({"-c:a", "aac", "-b:a", "128k"}), v({"-movflags", "+faststart"}), 540},
+         v({"-c:a", "aac", "-b:a", "128k"}), v({"-movflags", "+faststart"}), 540, {}},
         {"mpeg2-air", "MPEG-2 transport stream for air (interlaced, AC-3)", ".ts",
          v({"-c:v", "mpeg2video", "-b:v", "15M", "-maxrate", "18M", "-bufsize", "7340032", "-g", "15", "-bf", "2",
-            "-flags", "+ilme+ildct", "-top", "1", "-pix_fmt", "yuv420p"}),
-         v({"-c:a", "ac3", "-b:a", "384k"}), v({"-f", "mpegts"}), 0},
+            "-flags", "+ilme+ildct", "-pix_fmt", "yuv420p"}),
+         v({"-c:a", "ac3", "-b:a", "384k"}), v({"-f", "mpegts"}), 0, "setfield=tff"}, // top field first, on the frames: FFmpeg 9 has no -top
         {"prores", "ProRes 422 HQ, for finishing elsewhere", ".mov",
-         v({"-c:v", "prores_ks", "-profile:v", "3", "-pix_fmt", "yuv422p10le"}), v({"-c:a", "pcm_s24le"}), {}, 0},
-        {"wav", "WAV, the sound only", ".wav", {}, v({"-c:a", "pcm_s24le"}), {}, 0},
+         v({"-c:v", "prores_ks", "-profile:v", "3", "-pix_fmt", "yuv422p10le"}), v({"-c:a", "pcm_s24le"}), {}, 0, {}},
+        {"wav", "WAV, the sound only", ".wav", {}, v({"-c:a", "pcm_s24le"}), {}, 0, {}},
     };
     return p;
 }
@@ -312,6 +312,8 @@ Plan plan_timeline(const Project& p, const Preset& preset, const std::string& ou
         std::string ch = "[" + cur + "]trim" + cut + ",setpts=PTS-STARTPTS";
         if (preset.height > 0)
             ch += "," + scale_filter("-2", std::to_string(preset.height), tools.scaler);
+        if (!preset.vfilter.empty())
+            ch += "," + preset.vfilter;
         ch += "[vout]";
         graph.push_back(ch);
     }
@@ -368,8 +370,13 @@ Plan plan_file(const std::string& in, Us length, const Preset& preset, const std
         if (want_a)
             plan.argv.insert(plan.argv.end(), {"-map", "0:a:0?"});
     }
-    if (want_v && preset.height > 0)
-        plan.argv.insert(plan.argv.end(), {"-vf", scale_filter("-2", std::to_string(preset.height), tools.scaler)});
+    if (want_v) {
+        std::string vf = preset.height > 0 ? scale_filter("-2", std::to_string(preset.height), tools.scaler) : "";
+        if (!preset.vfilter.empty())
+            vf += (vf.empty() ? "" : ",") + preset.vfilter;
+        if (!vf.empty())
+            plan.argv.insert(plan.argv.end(), {"-vf", vf});
+    }
     plan.argv.insert(plan.argv.end(), preset.video.begin(), preset.video.end());
     plan.argv.insert(plan.argv.end(), preset.audio.begin(), preset.audio.end());
     plan.argv.insert(plan.argv.end(), preset.mux.begin(), preset.mux.end());
