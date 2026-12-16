@@ -8,13 +8,18 @@
 //   playplay-nhtv frame SCENE.json --stems DIR --frame N --out FILE.png
 //   playplay-nhtv demo-stems DIR [--seconds S]
 //   playplay-nhtv sample-scene            (prints the sample scene's JSON)
+//   playplay-nhtv incidents ARCHIVE [--date YYYY-MM-DD] [--tag TAG] [--fps N]
+//   playplay-nhtv retag ARCHIVE --date YYYY-MM-DD [--fps N]
+//   playplay-nhtv telemetry               (the box's temperatures and load)
 //
 // SCENE.json can be "sample" for the built-in sample scene.
 #include "playplay/core/frame.hpp"
 #include "playplay/gfx/image.hpp"
+#include "playplay/show/ledger.hpp"
 #include "playplay/show/render.hpp"
 #include "playplay/show/scene.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -32,7 +37,10 @@ int usage() {
                "                [--start N] [--frames N] [--hash]\n"
                "  playplay-nhtv frame SCENE.json --stems DIR --frame N --out FILE.png\n"
                "  playplay-nhtv demo-stems DIR [--seconds S]\n"
-               "  playplay-nhtv sample-scene\n",
+               "  playplay-nhtv sample-scene\n"
+               "  playplay-nhtv incidents ARCHIVE [--date YYYY-MM-DD] [--tag TAG] [--fps N]\n"
+               "  playplay-nhtv retag ARCHIVE --date YYYY-MM-DD [--fps N]\n"
+               "  playplay-nhtv telemetry\n",
                stderr);
     return 2;
 }
@@ -138,6 +146,39 @@ int main(int argc, char** argv) {
         }
         std::printf("frames %llu  hash %s  %.2f s  %.1f fps\n", static_cast<unsigned long long>(r.frames),
                     hex(r.hash).c_str(), r.seconds, r.seconds > 0 ? double(r.frames) / r.seconds : 0.0);
+        return 0;
+    }
+    if (cmd == "telemetry") {
+        const Telemetry t = read_telemetry("/sys", "/proc", "/usr/bin/nvidia-smi");
+        std::printf("cpu %s  gpu %s  load %.2f on %d cpus  forecast %s\n",
+                    t.cpu_c < 0 ? "-" : (std::to_string(int(t.cpu_c)) + " C").c_str(),
+                    t.gpu_c < 0 ? "-" : (std::to_string(int(t.gpu_c)) + " C").c_str(), t.load1, t.cpus,
+                    forecast_for(std::max(t.cpu_c, t.gpu_c)).c_str());
+        return 0;
+    }
+    if ((cmd == "incidents" || cmd == "retag") && argc >= 3) {
+        Ledger led;
+        Ledger::Options lo;
+        lo.archive = argv[2];
+        lo.fps = int(num(arg(argc, argv, "--fps"), 60));
+        std::string err;
+        if (!led.open(lo, &err)) {
+            std::fprintf(stderr, "playplay-nhtv: %s\n", err.c_str());
+            return 1;
+        }
+        const char* d = arg(argc, argv, "--date");
+        const std::string date = d ? d : led.date();
+        if (cmd == "retag") {
+            if (!d)
+                return usage();
+            std::printf("%d events read\n", led.retag(date));
+            return 0;
+        }
+        const char* tag = arg(argc, argv, "--tag");
+        json::Value a = json::Value::array();
+        for (const Incident& i : led.incidents(date, tag ? tag : ""))
+            a.push(incident_to_json(i, led.fps()));
+        std::printf("%s\n", json::dump(a, 2).c_str());
         return 0;
     }
     return usage();

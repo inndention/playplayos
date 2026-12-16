@@ -1226,6 +1226,16 @@ int main() {
         dc.web = false;
         dc.show_archive = sdir + "/archive";
         dc.pw_cat = sdir + "/pw-cat";
+        // A made-up box running hot, for the ledger's sensor poller.
+        for (const auto& [f, text] : std::vector<std::pair<std::string, std::string>>{
+                 {"/sensors/sys/class/thermal/thermal_zone0/type", "x86_pkg_temp\n"},
+                 {"/sensors/sys/class/thermal/thermal_zone0/temp", "88000\n"},
+                 {"/sensors/proc/loadavg", "0.50 0.40 0.30 1/50 7\n"},
+                 {"/sensors/proc/stat", "cpu 1\ncpu0 1\ncpu1 1\n"}}) {
+            std::filesystem::create_directories(std::filesystem::path(sdir + f).parent_path());
+            std::ofstream(sdir + f) << text;
+        }
+        dc.show_sensors = sdir + "/sensors";
         Desktop dk(dc);
         auto call = [&](const std::string& name, const json::Value& args) {
             return dk.actions().call(name, args, "operator");
@@ -1377,6 +1387,102 @@ int main() {
             CHECK(post(R"({"action":"bus.gain","args":{"channel":"gary","db":40}})").find("\"ok\":false") !=
                   std::string::npos);
             CHECK(post(R"({"action":"show.override","args":{"on":false}})").find("\"ok\":true") != std::string::npos);
+
+            // Acceptance test 3 (docs/nhtv.md): a double-booked break and a
+            // camera 3 dropout, sent the way the page sends them, come back
+            // tagged with their frames from GET /incidents/today.
+            const std::string bk1 = post(
+                R"({"action":"ledger.ad.book","args":{"break_number":3,"sponsor_name":"Acme Mattress","sales_rep":"Artie","start_frame":4000}})");
+            CHECK(bk1.find("\"ok\":true") != std::string::npos);
+            CHECK(bk1.find("\"collides_with\":[]") != std::string::npos);
+            const std::string bk2 = post(
+                R"({"action":"ledger.ad.book","args":{"break_number":3,"sponsor_name":"Zip Loans","sales_rep":"Lena","start_frame":4600,"seconds":15}})");
+            CHECK(bk2.find("\"ok\":true") != std::string::npos);
+            CHECK(bk2.find("\"collides_with\":[1]") != std::string::npos);
+            CHECK(bk2.find("\"booked_by\":\"operator\"") != std::string::npos);
+            CHECK(post(R"({"action":"ledger.event","args":{"type":"CAM_DROPOUT","data":{"cam":"CAM_3_WIDE"},"frame":1000}})")
+                      .find("\"ok\":true") != std::string::npos);
+            CHECK(post(R"({"action":"ledger.event","args":{"type":"CAM_RESTORE","data":{"cam":"CAM_3_WIDE"},"frame":1900}})")
+                      .find("\"ok\":true") != std::string::npos);
+            CHECK(post(R"({"action":"ledger.event","args":{"type":"cam restore"}})").find("\"ok\":false") !=
+                  std::string::npos);
+            const std::string today = sweb.handle(req("GET", "/incidents/today"));
+            CHECK_EQ(status(today), 200);
+            {
+                const auto body = json::parse(today.substr(today.find("\r\n\r\n") + 4));
+                CHECK(body.has_value());
+                if (body) {
+                    const auto& list = (*body)["incidents"].items();
+                    CHECK_EQ(list.size(), 2u);
+                    bool cam = false, slot = false;
+                    for (const auto& inc : list) {
+                        if (inc["tag"].str() == "CAM_3_ABANDONED")
+                            cam = inc["start_frame"].as_int() == 1000 && inc["end_frame"].as_int() == 1900 &&
+                                  inc["status"].str() == "PENDING";
+                        if (inc["tag"].str() == "SLOT_COLLISION")
+                            slot = inc["start_frame"].as_int() == 4600 && inc["end_frame"].as_int() == 4600 + 900 &&
+                                   inc["involved_cast"].items().size() == 2;
+                    }
+                    CHECK(cam);
+                    CHECK(slot);
+                    CHECK_EQ((*body)["fps"].as_int(), 60);
+                }
+            }
+            const std::string only = sweb.handle(req("GET", "/incidents/today?tag=CAM_3_ABANDONED"));
+            CHECK(only.find("CAM_3_ABANDONED") != std::string::npos && only.find("SLOT_COLLISION") == std::string::npos);
+            CHECK(sweb.handle(req("GET", "/incidents/2020-01-01")).find("\"incidents\": []") != std::string::npos);
+            CHECK_EQ(status(sweb.handle(req("GET", "/incidents/someday"))), 400);
+            CHECK_EQ(status(sweb.handle(req("POST", "/incidents/today"))), 405);
+            const ActionResult ls = dk.actions().call("ledger.status", json::Value::object(), "mcp");
+            CHECK(ls.ok && ls.value["today"]["incidents"].as_int() == 2 && ls.value["today"]["slot_collisions"].as_int() == 1);
+            // Agents can log events while the operator has the show, but the
+            // ad slots are the operator's.
+            json::Value ov_on = json::Value::object();
+            ov_on["on"] = true;
+            CHECK(call("show.override", ov_on).ok);
+            json::Value ad = json::Value::object();
+            ad["break_number"] = 4;
+            ad["sponsor_name"] = "Gutter Pros";
+            ad["sales_rep"] = "Nia";
+            CHECK(!dk.actions().call("ledger.ad.book", ad, "agent:nia").ok);
+            json::Value ev = json::Value::object();
+            ev["type"] = "TAKE";
+            CHECK(dk.actions().call("ledger.event", ev, "agent:director").ok);
+            json::Value ov_off = json::Value::object();
+            ov_off["on"] = false;
+            CHECK(call("show.override", ov_off).ok);
+            CHECK(dk.actions().call("ledger.ad.book", ad, "agent:nia").ok);
+            // Shifts: one intern in two places.
+            json::Value sh = json::Value::object();
+            sh["worker_id"] = "intern_17";
+            sh["location"] = "STUDIO_BOOTH";
+            CHECK(call("ledger.shift.in", sh).ok);
+            sh["location"] = "DOWN_THE_DIAL_RADIO";
+            const ActionResult s2 = call("ledger.shift.in", sh);
+            CHECK(s2.ok && s2.value["also_on_shift"].size() == 1);
+            // The poller read the made-up sensors: the weather card runs hot.
+            std::string forecast;
+            for (int k = 0; k < 200 && forecast != "THROTTLING"; ++k) {
+                forecast = call("ledger.status", json::Value::object()).value["weather"]["forecast"].str();
+                if (forecast != "THROTTLING")
+                    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            }
+            CHECK(forecast == "THROTTLING");
+            json::Value tw = json::Value::object();
+            tw["type"] = "THROW_TO_WEATHER";
+            CHECK(call("ledger.event", tw).ok);
+            const ActionResult ls2 = call("ledger.status", json::Value::object());
+            std::ifstream evf(ls2.value["events_file"].str());
+            std::string lastline, l;
+            int dup = 0;
+            while (std::getline(evf, l)) {
+                if (l.find("DUPLICATE_PRESENCE") != std::string::npos)
+                    ++dup;
+                if (!l.empty())
+                    lastline = l;
+            }
+            CHECK_EQ(dup, 1);
+            CHECK(lastline.find("WEATHER_TELEMETRY") != std::string::npos && lastline.find("\"cpu_c\":88") != std::string::npos);
         }
         std::filesystem::remove_all(sdir);
     }

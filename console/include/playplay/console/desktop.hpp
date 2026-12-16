@@ -35,6 +35,8 @@
 
 namespace playplay::show {
 class ShowAudio;
+class Ledger;
+class TelemetryPoller;
 }
 
 namespace playplay::spot {
@@ -133,6 +135,9 @@ struct DesktopConfig {
     /// The show's stem archive; empty = /srv/nhtv/archive when there is one,
     /// else <state_dir>/nhtv/archive.
     std::string show_archive;
+    /// Where the station ledger reads temperatures and load: empty = /sys and
+    /// /proc; "off" = it doesn't; otherwise a folder holding sys/ and proc/.
+    std::string show_sensors;
     /// The pw-cat that sends the show's buses to PipeWire; empty = the one on
     /// PATH; "off" = none.
     std::string pw_cat;
@@ -621,6 +626,16 @@ class Desktop {
     std::string show_live(bool on, bool pipewire); ///< "" when done, else why not
     std::string show_archive() const;
     json::Value show_json() const;
+    // The station ledger, karend (docs/nhtv.md, phase 3). The poller is
+    // declared after the ledger so it stops first.
+    std::unique_ptr<show::Ledger> ledger_;
+    std::unique_ptr<show::TelemetryPoller> ledger_poll_;
+    std::string ledger_error_;
+    std::int64_t ledger_tick_ms_ = 0, ledger_incidents_seen_ = -1;
+    void ledger_setup();
+    void register_ledger_actions();
+    void ledger_tick(std::int64_t now_ms);
+    json::Value ledger_json();
     std::int64_t next_load_ms_ = 0, next_disk_ms_ = 0;
     int cpu_high_s_ = 0;
     bool cpu_alerted_ = false;

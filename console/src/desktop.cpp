@@ -17,6 +17,7 @@
 #include "render_queue.hpp"
 #include "star_edit.hpp"
 #include "show_out.hpp"
+#include "playplay/show/ledger.hpp"
 #include "playplay/show/show_audio.hpp"
 #include "playplay/console/brand.hpp"
 #include "playplay/console/models.hpp"
@@ -586,6 +587,8 @@ Desktop::Desktop(DesktopConfig cfg)
     register_share_actions();
     show_setup();
     register_show_actions();
+    ledger_setup();
+    register_ledger_actions();
     links_setup();
     mv_setup();
     cache_setup();
@@ -628,6 +631,7 @@ void Desktop::tick(const State& st) {
     mv_tick(now_ms);
     share_tick(now_ms);
     show_tick();
+    ledger_tick(now_ms);
     // The assistant may want the time; keep its notes current (a minute at a time).
     if (now_ms / 60000 != clock_min_) {
         clock_min_ = now_ms / 60000;

@@ -160,13 +160,68 @@ with FFmpeg, makes the video with sound and every frame. `test_show_render`
 checks the drawing, lip sync to the frame, the same frame in any order,
 mouths open in the picture when their voice speaks, the shaders and CG cues.
 
-## Phase 3: station ledger
+## Phase 3: station ledger (done)
 
-- `karend` events in `events.jsonl`, keyed by `frame_index`
-- ad traffic with `SLOT_COLLISION` checks
-- a shift ledger with `DUPLICATE_PRESENCE` checks
-- a telemetry poller
-- an incidents table, served at `GET /incidents/today`
+The station's ledger (`karend` in the spec) is part of the console. It keeps
+two things under the show archive:
+
+- `<archive>/<date>/events.jsonl`: one JSON line per event, written whole
+  with one append, so other programs can add lines too. Each line starts with
+  `frame_index`, then `utc`, `type`, `who` and `data`. The frame index counts
+  60 fps frames from local midnight, the same clock as the ISO stems.
+- `<archive>/karen_ledger.db` (SQLite): the spec's `incidents`, `ad_traffic`
+  and `shift_ledger` tables. `ad_traffic` also keeps each slot's position,
+  first frame, length and who booked it.
+
+Event types are capital letters, digits and `_`. The ledger reads new lines
+from the day's file each second (its own and anyone else's) and the
+**incident tagger** turns them into incidents with a frame range:
+
+| Tag | From | Frames |
+| --- | --- | --- |
+| `SLOT_COLLISION` | two ads in one break that overlap (or share a position when unscheduled) | the overlap |
+| `CAM_3_ABANDONED` | `CAM_DROPOUT` of a camera named `CAM_3...` | to its `CAM_RESTORE`, or the show's end |
+| `CALLER_HANGUP` | `CALLER_HANGUP` | 10 s before to 2 s after |
+| `TALKBACK_DISTRESS` | `TALKBACK` with `distress` or at -3 dB or louder | 5 s each side; bursts within 10 s join |
+| `SECOND_TAKE_REQUEST` | a second `TAKE` of one `line_id` | the first take to 5 s after the second |
+| `BUDGET_OVERRUN` | `BUDGET_SPEND` passing the show's 42 cents | 5 s each side |
+
+An incident starts as `PENDING`; its status (like `CLIPPED` or `AIRED`) and
+spin-off survive a retag. Ads are booked with no lock on purpose (Artie,
+Lena and Nia all write to the same breaks), and every overlap is logged as a
+`SLOT_COLLISION` event. Clocking a worker in while they are already on shift
+somewhere else logs `DUPLICATE_PRESENCE`.
+
+**Telemetry:** every 5 s the ledger reads the CPU and GPU temperatures
+(thermal zones, hwmon, `nvidia-smi` when it is there) and the load. Hot or
+busy logs `HARDWARE_WARNING` (at most once a minute). A `THROW_TO_WEATHER`
+event logs `WEATHER_TELEMETRY` and puts the temperatures and the forecast
+(`MILD`, `WARM`, `HOT`, `THROTTLING`) on the weather CG card.
+
+**Commands** (all through the command layer):
+
+- `ledger.status`, `ledger.ads`, `ledger.shifts`, `ledger.incidents` read.
+- `ledger.event` logs an event; `ledger.ad.book`, `ledger.shift.in`,
+  `ledger.shift.out`, `ledger.incident.set` and `ledger.retag` change.
+- While the operator override is on, `ledger.ad.*` is the operator's like
+  `bus.*` and `show.*`; agents can still log events.
+- `GET http://localhost:8080/incidents/today` (or `/incidents/2026-12-16`,
+  with `?tag=CAM_3_ABANDONED`) returns the day's incidents with their frames
+  and seconds. It answers only on the box itself; `POST /api/show` takes
+  `ledger.*` too.
+
+```sh
+playplay-nhtv incidents /srv/nhtv/archive --tag SLOT_COLLISION
+playplay-nhtv retag /srv/nhtv/archive --date 2026-12-16
+playplay-nhtv telemetry
+```
+
+**Acceptance** (`test_console`): a double-booked break and a camera 3
+dropout sent through `POST /api/show` come back from `GET /incidents/today`
+as `SLOT_COLLISION` and `CAM_3_ABANDONED` with their frame ranges.
+`test_ledger` checks the event file, the collisions, duplicate presence, every
+tag's frames, the poller with made-up sensors, other programs' lines, a
+reopened ledger and the midnight rollover.
 
 ## Phase 4: call-in bridge
 

@@ -147,6 +147,9 @@ class Actions {
     /// Whether `who` is a person: the operator at the console, or the command
     /// line and API with the token. Agents, automations, links and MCP aren't.
     static bool trusted(const std::string& who) noexcept;
+    /// Who made the call running now (owner thread, inside an action); empty
+    /// outside one.
+    const std::string& caller() const noexcept { return caller_; }
 
   private:
     struct Entry {
@@ -164,6 +167,7 @@ class Actions {
     std::thread::id owner_;
     int depth_ = 0; ///< calls inside calls (a listener calling an action)
     Gate gate_;
+    std::string caller_;
 };
 
 /// The model's side of a conversation with the assistant protocol: a reply

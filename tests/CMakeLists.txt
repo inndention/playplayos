@@ -195,6 +195,10 @@ add_test(NAME test_buses COMMAND test_buses)
 add_executable(test_show_render test_show_render.cpp)
 target_link_libraries(test_show_render PRIVATE playplay::show playplay_warnings)
 add_test(NAME test_show_render COMMAND test_show_render)
+
+add_executable(test_ledger test_ledger.cpp)
+target_link_libraries(test_ledger PRIVATE playplay::show playplay_warnings)
+add_test(NAME test_ledger COMMAND test_ledger)
 if(NOT PLAYPLAY_SANITIZE)
   # The whole 30 s at 1080p60 (docs/nhtv.md, phase 2); too slow with the sanitizers.
   add_test(NAME nhtv_render_30s COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/nhtv_render_30s.sh

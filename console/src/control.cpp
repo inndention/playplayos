@@ -332,7 +332,8 @@ std::string WebControl::handle(const std::string& full) {
     if (method == "GET" && path == "/control")
         return response(200, "text/html; charset=utf-8", kShowControlPage);
     if (path == "/api/show") {
-        // The show's operator page: bus.* and show.* actions, as the operator.
+        // The show's operator page: bus.*, show.* and ledger.* actions, as the
+        // operator.
         if (method != "POST")
             return response(405, "text/plain", "use POST\n", "Allow: POST\r\n");
         if (!from_our_page())
@@ -341,8 +342,9 @@ std::string WebControl::handle(const std::string& full) {
             return response(503, "application/json", "{\"ok\":false,\"error\":\"the console's actions are off\"}");
         const auto v = json::parse(body);
         const std::string action = v ? (*v)["action"].str() : std::string();
-        if (action.rfind("bus.", 0) != 0 && action.rfind("show.", 0) != 0)
-            return response(400, "application/json", "{\"ok\":false,\"error\":\"only bus.* and show.* here\"}");
+        if (action.rfind("bus.", 0) != 0 && action.rfind("show.", 0) != 0 && action.rfind("ledger.", 0) != 0)
+            return response(400, "application/json",
+                            "{\"ok\":false,\"error\":\"only bus.*, show.* and ledger.* here\"}");
         const json::Value& a = (*v)["args"];
         const ActionResult r = actions_->call_wait(action, a.is_object() ? a : json::Value::object(), "operator");
         json::Value out = json::Value::object();
@@ -352,6 +354,28 @@ std::string WebControl::handle(const std::string& full) {
         else
             out["error"] = r.error;
         return response(200, "application/json", json::dump(out));
+    }
+    // The station ledger's incidents (docs/nhtv.md, phase 3): /incidents/today
+    // or /incidents/YYYY-MM-DD, with ?tag= to pick one kind.
+    if (path.rfind("/incidents/", 0) == 0) {
+        if (method != "GET")
+            return response(405, "text/plain", "use GET\n", "Allow: GET\r\n");
+        if (!actions_)
+            return response(503, "application/json", "{\"ok\":false,\"error\":\"the console's actions are off\"}");
+        const std::string day = path.substr(11);
+        json::Value a = json::Value::object();
+        if (day != "today")
+            a["date"] = day;
+        if (auto t = args.find("tag"); t != args.end() && !t->second.empty())
+            a["tag"] = t->second;
+        const ActionResult r = actions_->call_wait("ledger.incidents", a, "operator");
+        if (!r.ok) {
+            json::Value e = json::Value::object();
+            e["ok"] = false;
+            e["error"] = r.error;
+            return response(400, "application/json", json::dump(e));
+        }
+        return response(200, "application/json", json::dump(r.value, 2));
     }
     if (path == "/api/cmd") {
         if (method != "POST")
@@ -532,7 +556,9 @@ void WebControl::serve(int c) {
             // so it answers only on this box, whatever address we listen on.
             const std::size_t sp = req.find(' ');
             const std::string target = sp == std::string::npos ? std::string() : req.substr(sp + 1, 12);
-            if ((target.rfind("/control", 0) == 0 || target.rfind("/api/show", 0) == 0) && !peer_is_local(c))
+            if ((target.rfind("/control", 0) == 0 || target.rfind("/api/show", 0) == 0 ||
+                 target.rfind("/incidents", 0) == 0) &&
+                !peer_is_local(c))
                 out = response(403, "text/plain", "the show's control page answers only on this box\n");
             else
                 out = handle(req);

@@ -4,6 +4,7 @@
 
 #include <chrono>
 #include <cmath>
+#include <utility>
 
 namespace playplay::console {
 
@@ -218,6 +219,7 @@ ActionResult Actions::call(const std::string& name, const json::Value& args, con
         r = ActionResult::fail("actions are calling each other too deeply");
     } else {
         ++depth_;
+        std::string outer = std::exchange(caller_, who);
         try {
             r = fn(args.is_null() ? json::Value::object() : args);
         } catch (const std::exception& e) {
@@ -225,6 +227,7 @@ ActionResult Actions::call(const std::string& name, const json::Value& args, con
         } catch (...) {
             r = ActionResult::fail(name + " failed");
         }
+        caller_ = std::move(outer);
         --depth_;
     }
     // The command line's polling (internal reads) would bury everything else.
