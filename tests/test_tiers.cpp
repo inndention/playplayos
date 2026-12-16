@@ -12,6 +12,7 @@
 #include <sys/syscall.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -154,7 +155,15 @@ void topology() {
 }
 
 void threads() {
-    const auto topo = read_topology();
+    // Only the CPUs this process may use: on a box where playplay-tune has
+    // set CPUs aside, system services (this test among them) run on the rest.
+    std::vector<Cpu> topo;
+    {
+        const auto mine = my_cpus();
+        for (const Cpu& c : read_topology())
+            if (std::find(mine.begin(), mine.end(), c.id) != mine.end())
+                topo.push_back(c);
+    }
     if (topo.size() < 2) {
         std::printf("skip: one CPU here, thread pinning not checked\n");
         return;
