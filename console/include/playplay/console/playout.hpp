@@ -64,6 +64,15 @@ struct PlayoutView {
     std::uint64_t frames = 0;
 };
 
+/// Another box's channel, as playout.mirror reads it, in this box's clock.
+struct MirrorState {
+    sched::RunState state = sched::RunState::Stopped;
+    std::optional<sched::RunItem> on_air;
+    sched::Ms position = 0; ///< how far into on_air at `at`
+    std::int64_t at = 0;    ///< this box's epoch ms when `position` held
+    std::vector<sched::RunItem> next;
+};
+
 class Playout {
   public:
     explicit Playout(PlayoutConfig cfg);
@@ -92,6 +101,14 @@ class Playout {
     void halt();
     /// Adds an asset by hand: after the item on air (`next`) or at the end.
     bool add(const sched::Asset& a, bool next);
+    /// Lines this channel up with another box's: the same item on air at
+    /// the same point (re-joined when more than `slack_ms` apart), held or
+    /// stopped when it is, and the same list to come. Following the schedule
+    /// is turned off. True when the item on air had to be (re)started.
+    bool mirror(const MirrorState& m, sched::Ms slack_ms = 400);
+    /// Puts copied items in the list to come: in place of it (`replace`) or
+    /// at the end. Returns how many went in (items with no length don't).
+    std::size_t copy_in(std::vector<sched::RunItem> items, bool replace);
     bool remove(std::size_t i);
     bool move(std::size_t from, std::size_t to);
 

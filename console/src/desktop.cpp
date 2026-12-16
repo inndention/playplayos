@@ -581,6 +581,7 @@ Desktop::Desktop(DesktopConfig cfg)
     register_aircheck_actions();
     register_plasma_actions();
     register_playout_actions();
+    register_share_actions();
     links_setup();
     mv_setup();
     cache_setup();
@@ -621,6 +622,7 @@ void Desktop::tick(const State& st) {
     render_tick();
     links_tick(now_ms);
     mv_tick(now_ms);
+    share_tick(now_ms);
     // The assistant may want the time; keep its notes current (a minute at a time).
     if (now_ms / 60000 != clock_min_) {
         clock_min_ = now_ms / 60000;
@@ -1483,6 +1485,7 @@ void Desktop::click_hot(const Hot& h) {
     case Act::OnAirLib: {
         const auto lib = onair_library();
         if (po_ && h.value / 2 < lib.size()) {
+            share_stop("an item was added by hand");
             if (po_->add(*lib[h.value / 2], h.value % 2 == 1))
                 alert("info", "Added " + (lib[h.value / 2]->title.empty() ? lib[h.value / 2]->id : lib[h.value / 2]->title) +
                                   (h.value % 2 ? " to play next" : " to the end of the rundown"), "on air");
@@ -4739,9 +4742,15 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
             tbtn("DROP NEXT", 3, "drop next");
             tbtn("STOP", 5, "stop", shade(kRed, 55));
             tbtn("FOLLOW", 6, "follow", pv.follow ? std::optional<Colour>(shade(lit, 80)) : std::nullopt);
+            x = bx;
             yy += bh + gap;
-            put(sf, bx, yy, clip_text(sf, (pv.follow ? "Following the schedule. " : "Not following the schedule. ") +
-                                              std::string("Player: ") + pv.player, VW - bx - m),
+            tbtn("MIRROR", 20, "mirror", share_box_.empty() ? std::nullopt : std::optional<Colour>(shade(lit, 80)));
+            const std::uint32_t tx = x;
+            const std::string line = share_box_.empty()
+                                         ? (pv.follow ? "Following the schedule. " : "Not following the schedule. ") +
+                                               std::string("Player: ") + pv.player
+                                         : "Mirroring " + share_box_ + ": " + share_note_;
+            put(sf, tx, yy + (bh > lh ? (bh - lh) / 2 : 0), clip_text(sf, line, VW > tx + m ? VW - tx - m : 0),
                 pv.player == "playing" || pv.player == "off" || pv.player == "held" ? kDim : kAccent);
         }
         // ---- the rundown (left) and the library (right).

@@ -126,9 +126,41 @@ void writes_as_run_csv() {
     CHECK(asrun_csv(a) == "2026-06-16T12:00:00.250Z,12.345,m1,\"Hello, \"\"world\"\"\",music,played,schedule");
 }
 
+void joins_another_channel() {
+    Rundown r;
+    r.load_schedule({item("a", 10'000)});
+    r.take(0);
+    // Join "m" as if it started at 2 s; "a" leaves air as replaced.
+    const auto s0 = r.serial();
+    CHECK(r.join(item("m", 20'000), 2'000, 5'000));
+    CHECK(r.serial() != s0);
+    CHECK(r.current() && r.current()->id == "m");
+    CHECK(r.state() == RunState::Playing);
+    CHECK_EQ(r.position(5'000), 3'000);
+    const auto log = r.take_asrun();
+    CHECK_EQ(log.size(), 1u);
+    CHECK(log[0].id == "a" && log[0].how == "replaced" && log[0].played == 5'000);
+    // An item that would already have ended is not joined.
+    CHECK(!r.join(item("x", 1'000), 0, 5'000));
+    CHECK(r.current()->id == "m");
+    CHECK(!r.join(item("z", 0), 5'000, 5'000));
+    // The list to come is replaced whole; items with no length are left out.
+    r.set_upcoming({item("b", 4'000), item("nolen", 0), item("c", 6'000)});
+    CHECK_EQ(r.upcoming().size(), 2u);
+    CHECK(r.upcoming()[1].id == "c");
+    CHECK(r.tick(22'000));
+    CHECK(r.current()->id == "b" && r.started() == 22'000);
+    // Joining while held plays again from the joined point.
+    CHECK(r.hold(23'000));
+    CHECK(r.join(item("b", 4'000), 22'500, 24'000));
+    CHECK(r.state() == RunState::Playing);
+    CHECK_EQ(r.position(24'000), 1'500);
+}
+
 } // namespace
 
 int main() {
+    joins_another_channel();
     follows_on_the_millisecond();
     take_skip_hold_resume();
     hand_added_items_stay();

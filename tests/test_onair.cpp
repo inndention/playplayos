@@ -158,9 +158,92 @@ void plays_a_file() {
     std::filesystem::remove_all(dir);
 }
 
+sched::RunItem run_item(const char* id, sched::Ms len) {
+    sched::RunItem r;
+    r.id = id;
+    r.title = id;
+    r.length = len;
+    return r;
+}
+
+// Mirroring another box's channel and copying its list in.
+void mirrors_another_channel() {
+    std::int64_t clock = 1'000'000;
+    PlayoutConfig cfg;
+    cfg.clock = [&] { return clock; };
+    Playout po(cfg);
+    po.set_follow(true);
+    MirrorState m;
+    m.state = sched::RunState::Playing;
+    m.on_air = run_item("a", 60'000);
+    m.position = 10'000;
+    m.at = clock - 200; // read 0.2 s ago
+    m.next = {run_item("b", 30'000), run_item("c", 30'000)};
+    CHECK(po.mirror(m));
+    PlayoutView v = po.view();
+    CHECK(!v.follow);
+    CHECK(v.state == sched::RunState::Playing);
+    CHECK(v.current && v.current->id == "a");
+    CHECK_EQ(v.position, 10'200);
+    CHECK_EQ(v.next.size(), 2u);
+    // A second later, in step: nothing restarts.
+    clock += 1000;
+    m.position = 11'150;
+    m.at = clock;
+    CHECK(!po.mirror(m));
+    CHECK_EQ(po.view().position, 11'200);
+    // Drifted more than the slack: joined again at the other box's point.
+    m.position = 12'000;
+    CHECK(po.mirror(m));
+    CHECK_EQ(po.view().position, 12'000);
+    // The other box holds; so does this one, at its point.
+    m.state = sched::RunState::Held;
+    m.position = 12'100;
+    clock += 500;
+    po.mirror(m);
+    CHECK(po.view().state == sched::RunState::Held);
+    CHECK(std::llabs(po.view().position - 12'100) <= 400);
+    clock += 3000; // held: the picture stays put
+    po.mirror(m);
+    CHECK(std::llabs(po.view().position - 12'100) <= 400);
+    m.state = sched::RunState::Playing;
+    m.at = clock;
+    po.mirror(m);
+    CHECK(po.view().state == sched::RunState::Playing);
+    // It moves on to the next item.
+    m.on_air = run_item("b", 30'000);
+    m.position = 0;
+    m.next = {run_item("c", 30'000)};
+    CHECK(po.mirror(m));
+    v = po.view();
+    CHECK(v.current->id == "b");
+    CHECK_EQ(v.next.size(), 1u);
+    // An item that ends before it could be joined is left alone.
+    m.on_air = run_item("short", 100);
+    m.position = 90;
+    m.at = clock - 50;
+    CHECK(!po.mirror(m));
+    CHECK(po.view().current->id == "b");
+    // The other box stops: so does this one.
+    m.state = sched::RunState::Stopped;
+    m.on_air.reset();
+    m.next.clear();
+    CHECK(!po.mirror(m));
+    CHECK(po.view().state == sched::RunState::Stopped);
+    CHECK(!po.view().current);
+    // Copying a list in: at the end, then in place of it.
+    CHECK_EQ(po.copy_in({run_item("x", 1000), run_item("y", 0), run_item("z", 2000)}, false), 2u);
+    CHECK_EQ(po.copy_in({run_item("w", 1000)}, false), 1u);
+    CHECK_EQ(po.view().next.size(), 3u);
+    CHECK_EQ(po.copy_in({run_item("q", 1000)}, true), 1u);
+    CHECK_EQ(po.view().next.size(), 1u);
+    CHECK(po.view().next[0].id == "q");
+}
+
 } // namespace
 
 int main() {
+    mirrors_another_channel();
     follows_the_schedule();
     plays_a_file();
     CHECK_DONE();

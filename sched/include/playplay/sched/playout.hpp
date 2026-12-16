@@ -39,7 +39,7 @@ struct AsRun {
     std::int64_t start = 0; ///< epoch ms
     Ms played = 0;
     std::string id, title, category;
-    std::string how; ///< "played", "taken", "skipped", "stopped"
+    std::string how; ///< "played", "taken", "skipped", "stopped", "replaced"
     bool manual = false;
 };
 
@@ -55,6 +55,8 @@ class Rundown {
     bool remove(std::size_t i);
     bool move(std::size_t from, std::size_t to);
     void clear_upcoming() { next_.clear(); }
+    /// Replaces the whole list to come (items with no length are left out).
+    void set_upcoming(std::vector<RunItem> items);
 
     // ---- transport
     /// Starts the next item now. When nothing is on air this starts the
@@ -67,6 +69,11 @@ class Rundown {
     bool hold(std::int64_t now);
     bool resume(std::int64_t now);
     void stop(std::int64_t now);
+    /// Puts `it` on air as if it had started at `started` (epoch ms), ending
+    /// the item on air as "replaced". Keeps a channel in step with another
+    /// box's. False (and nothing changes) when the item would already have
+    /// ended by `now`.
+    bool join(RunItem it, std::int64_t started, std::int64_t now);
     /// Advances when the item on air has ended. True when the item on air
     /// changed. Holds never advance.
     bool tick(std::int64_t now);

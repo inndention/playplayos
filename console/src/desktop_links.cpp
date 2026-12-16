@@ -80,6 +80,8 @@ void Desktop::links_tick(std::int64_t now_ms) {
         }
         if (mv_still_done(d.id, d.result))
             continue; // a multiviewer tile's still, not anyone's call
+        if (share_done(d.id, d.result, d.sent_ms, d.answered_ms))
+            continue; // the mirrored or copied channel, not anyone's call
         json::Value e = json::Value::object();
         e["job"] = std::int64_t(d.id);
         e["box"] = d.box;

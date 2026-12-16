@@ -86,6 +86,8 @@ struct ConsoleSettings {
     bool share = false;
     /// On Air follows the schedule by itself (a schedule file has to be set).
     bool playout_follow = true;
+    /// The linked box whose channel this one mirrors (playout.mirror); empty: none.
+    std::string playout_mirror;
     /// How renders resize pictures (one of edit::render::scalers()).
     std::string render_scaler = "bicubic";
     /// The frame rate renders go out at (empty: as the timeline or file is)

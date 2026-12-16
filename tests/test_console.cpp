@@ -10,6 +10,8 @@
 #include "playplay/console/cast_hub.hpp"
 #include "playplay/console/console.hpp"
 #include "playplay/console/desktop.hpp"
+#include "playplay/console/io.hpp"
+#include "playplay/console/links.hpp"
 #include "playplay/edit/project.hpp"
 #include "playplay/mesh/mesh.hpp"
 #include "playplay/spot/spot.hpp"
@@ -1104,6 +1106,98 @@ int main() {
         std::ifstream kin2(sdir + "/ai-keys");
         std::string ktext2((std::istreambuf_iterator<char>(kin2)), std::istreambuf_iterator<char>());
         CHECK(ktext2.find("ANTHROPIC_API_KEY") == std::string::npos);
+        std::filesystem::remove_all(sdir);
+    }
+
+    // Sharing a channel with a linked box: mirror and copy, and the operator taking it back.
+    {
+        char tmpl[] = "/tmp/pp-share-XXXXXX";
+        CHECK(mkdtemp(tmpl) != nullptr);
+        const std::string sdir = tmpl;
+        {
+            LinkBook book(sdir + "/links.secret");
+            LinkTarget t;
+            t.name = "Studio B";
+            t.address = "127.0.0.1:1"; // nobody answers there
+            t.secret = std::string(64, 'a');
+            CHECK(book.put_target(t));
+        }
+        core::FrameDesc video{128, 72, core::PixelFormat::UYVY};
+        video.rate = core::rates::ntsc_29_97;
+        CameraSource src("playout", video);
+        DesktopConfig dc;
+        dc.web = false;
+        dc.state_dir = sdir;
+        Desktop dk(dc);
+        auto call = [&](const std::string& name, const json::Value& args) {
+            return dk.actions().call(name, args, "operator");
+        };
+        json::Value mb = json::Value::object();
+        mb["box"] = "Studio B";
+        CHECK(!call("playout.mirror", mb).ok); // no channel yet
+        dk.attach_playout(&src, video);
+        mb["box"] = "Nowhere";
+        CHECK(!call("playout.mirror", mb).ok);
+        mb["box"] = "Studio B";
+        const ActionResult m1 = call("playout.mirror", mb);
+        CHECK(m1.ok);
+        CHECK(m1.value["mirroring"].str() == "Studio B");
+        CHECK(ConsoleSettings::load(sdir + "/console.conf").playout_mirror == "Studio B");
+        CHECK(!ConsoleSettings::load(sdir + "/console.conf").playout_follow);
+        // It can't read Studio B: it says so and carries on.
+        for (int n = 0; n < 100; ++n) {
+            dk.tick(sw.state());
+            if (call("playout.status", json::Value::object()).value["sharing"]["state"].str().rfind("can't", 0) == 0)
+                break;
+            ::usleep(10000);
+        }
+        const ActionResult st1 = call("playout.status", json::Value::object());
+        CHECK(st1.value["sharing"]["mirroring"].str() == "Studio B");
+        CHECK(st1.value["sharing"]["state"].str().rfind("can't read Studio B", 0) == 0);
+        // The operator taking the channel stops the mirror.
+        call("playout.take", json::Value::object());
+        CHECK(call("playout.status", json::Value::object()).value["sharing"]["mirroring"].str().empty());
+        CHECK(ConsoleSettings::load(sdir + "/console.conf").playout_mirror.empty());
+        // The On Air window's MIRROR button: Studio B, then off.
+        std::vector<std::byte> px(std::size_t(1280) * 720 * 4);
+        Frame canvas;
+        canvas.desc = {1280, 720, core::PixelFormat::BGRA8};
+        canvas.data = px.data();
+        canvas.stride = 1280 * 4;
+        dk.open(App::OnAir);
+        dk.draw(canvas, sw, sw.state());
+        CHECK(click(dk, "on air.mirror"));
+        CHECK(call("playout.status", json::Value::object()).value["sharing"]["mirroring"].str() == "Studio B");
+        dk.draw(canvas, sw, sw.state());
+        CHECK(click(dk, "on air.mirror"));
+        CHECK(call("playout.status", json::Value::object()).value["sharing"]["mirroring"].str().empty());
+        // Copy: queued in the background; it fails here, and says so.
+        json::Value cb = json::Value::object();
+        cb["box"] = "Nowhere";
+        CHECK(!call("playout.copy", cb).ok);
+        cb["box"] = "Studio B";
+        const ActionResult c1 = call("playout.copy", cb);
+        CHECK(c1.ok && c1.value["job"].as_int(0) > 0);
+        for (int n = 0; n < 100; ++n) {
+            dk.tick(sw.state());
+            if (call("playout.status", json::Value::object()).value["sharing"]["last_copy"].str().rfind("couldn't", 0) == 0)
+                break;
+            ::usleep(10000);
+        }
+        CHECK(call("playout.status", json::Value::object()).value["sharing"]["last_copy"].str().rfind(
+                  "couldn't copy Studio B", 0) == 0);
+        // A mirror is picked up again after a restart.
+        CHECK(call("playout.mirror", mb).ok);
+        {
+            CameraSource src2("playout", video);
+            Desktop dk2(dc);
+            dk2.attach_playout(&src2, video);
+            CHECK(dk2.actions().call("playout.status", json::Value::object(), "operator")
+                      .value["sharing"]["mirroring"].str() == "Studio B");
+        }
+        mb["box"] = "";
+        CHECK(call("playout.mirror", mb).ok);
+        CHECK(ConsoleSettings::load(sdir + "/console.conf").playout_mirror.empty());
         std::filesystem::remove_all(sdir);
     }
 

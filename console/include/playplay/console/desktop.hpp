@@ -20,6 +20,7 @@
 #include "playplay/console/tray.hpp"
 #include "playplay/edit/project.hpp"
 #include "playplay/sched/cache.hpp"
+#include "playplay/sched/playout.hpp"
 #include "playplay/sched/sched.hpp"
 
 #include <array>
@@ -575,6 +576,22 @@ class Desktop {
     std::vector<std::string> mv_sources(std::size_t inputs) const;
     std::vector<std::string> mv_linked_boxes_in_use() const;
     std::vector<std::uint32_t> mv_routed_slots() const;
+    // Sharing a channel with linked boxes (desktop_share.cpp).
+    std::string share_box_;  // the linked box this channel mirrors; empty: none
+    std::string share_note_; // how the mirror is doing, in words
+    std::uint64_t share_job_ = 0;
+    std::int64_t share_next_ms_ = 0, share_last_ok_ms_ = 0;
+    std::map<std::uint64_t, std::pair<std::string, bool>> share_copy_jobs_; // copy calls: job -> box, replace
+    std::string share_copy_note_;
+    void share_setup();
+    void register_share_actions();
+    void share_tick(std::int64_t now_ms);
+    bool share_done(std::uint64_t job, const ActionResult& r, std::int64_t sent_ms, std::int64_t answered_ms);
+    std::string share_start(const std::string& box); ///< "" when it started, else why not
+    void share_stop(const std::string& why);
+    void share_click();
+    json::Value share_json() const;
+    sched::RunItem share_item(const json::Value& row, int* missing) const;
     std::int64_t next_load_ms_ = 0, next_disk_ms_ = 0;
     int cpu_high_s_ = 0;
     bool cpu_alerted_ = false;

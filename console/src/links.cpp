@@ -1027,7 +1027,14 @@ LinkJobs::LinkJobs(LinkClient& client) : d_(std::make_unique<Impl>(client)) {
                 }
             } else {
                 out.box = j.box;
+                const auto wall = [] {
+                    return std::int64_t(std::chrono::duration_cast<std::chrono::milliseconds>(
+                                            std::chrono::system_clock::now().time_since_epoch())
+                                            .count());
+                };
+                out.sent_ms = wall();
                 out.result = d_->client.call(j.box, j.action, j.args, j.read_only);
+                out.answered_ms = wall();
             }
             l.lock();
             d_->running = 0;

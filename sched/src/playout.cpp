@@ -27,6 +27,27 @@ bool Rundown::append(RunItem it) {
     return true;
 }
 
+void Rundown::set_upcoming(std::vector<RunItem> items) {
+    next_.clear();
+    for (auto& it : items)
+        if (it.length > 0)
+            next_.push_back(std::move(it));
+}
+
+bool Rundown::join(RunItem it, std::int64_t started, std::int64_t now) {
+    if (it.length <= 0 || started + it.length <= now)
+        return false;
+    end_current(now, "replaced");
+    cur_ = std::move(it);
+    on_ = true;
+    start_ = started;
+    held_ms_ = 0;
+    held_at_ = 0;
+    state_ = RunState::Playing;
+    ++serial_;
+    return true;
+}
+
 bool Rundown::insert_next(RunItem it) {
     if (it.length <= 0)
         return false;

@@ -8,6 +8,7 @@
 #include "playplay/gfx/pixels.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cerrno>
 #include <chrono>
 #include <csignal>
@@ -448,6 +449,43 @@ bool Playout::add(const sched::Asset& a, bool next) {
     it.manual = true;
     std::lock_guard lk(m_);
     return next ? run_.insert_next(std::move(it)) : run_.append(std::move(it));
+}
+
+bool Playout::mirror(const MirrorState& m, sched::Ms slack_ms) {
+    std::lock_guard lk(m_);
+    follow_ = false;
+    const std::int64_t t = now();
+    run_.set_upcoming(m.next);
+    if (m.state == sched::RunState::Stopped || !m.on_air) {
+        if (run_.current())
+            run_.stop(t);
+        return false;
+    }
+    const bool held = m.state == sched::RunState::Held;
+    const sched::Ms want = held ? m.position : m.position + (t - m.at);
+    const sched::RunItem* cur = run_.current();
+    bool restarted = false;
+    if (!cur || cur->id != m.on_air->id || std::llabs(run_.position(t) - want) > slack_ms) {
+        if (!run_.join(*m.on_air, t - want, t))
+            return false; // it ends before we could join it
+        restarted = true;
+    }
+    if (held && run_.state() == sched::RunState::Playing)
+        run_.hold(t);
+    else if (!held && run_.state() == sched::RunState::Held)
+        run_.resume(t);
+    return restarted;
+}
+
+std::size_t Playout::copy_in(std::vector<sched::RunItem> items, bool replace) {
+    std::lock_guard lk(m_);
+    if (replace)
+        run_.clear_upcoming();
+    std::size_t n = 0;
+    for (auto& it : items)
+        if (run_.append(std::move(it)))
+            ++n;
+    return n;
 }
 
 bool Playout::remove(std::size_t i) {

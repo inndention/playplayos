@@ -118,6 +118,7 @@ void Desktop::attach_playout(CameraSource* source, const core::FrameDesc& video)
     po_version_ = sc_->version;
     // The demo schedule never airs by itself: following needs a real one.
     po_->set_follow(set_.playout_follow && !cfg_.schedule_path.empty());
+    share_setup(); // a mirror set before a restart carries on
 }
 
 void Desktop::onair_tick() {
@@ -154,6 +155,13 @@ void Desktop::onair_click(std::uint32_t what) {
     const PlayoutView pv = po_->view();
     const bool picked = po_pick_ >= 0 && std::size_t(po_pick_) < pv.next.size();
     const std::size_t pick = picked ? std::size_t(po_pick_) : 0;
+    if (what == 20) {
+        share_click();
+        return;
+    }
+    // Taking the channel by hand stops a mirror: the operator wins.
+    if (what <= 9 || what == 13)
+        share_stop("the channel was taken by hand");
     switch (what) {
     case 1:
         if (!po_->take())
@@ -208,17 +216,20 @@ void Desktop::register_playout_actions() {
     Actions& A = *act_;
     A.add({"playout.status",
            "The channel: what is on air, how far in, what comes next and when, whether it follows the schedule, "
-           "and the latest as-run lines.",
+           "the latest as-run lines, and whether it mirrors a linked box (sharing).",
            Risk::Read, {}},
           [this](const json::Value&) {
               if (!po_)
                   return R::fail("the playout channel isn't running on this console");
-              return R::done(view_json(po_->view()));
+              json::Value o = view_json(po_->view());
+              o["sharing"] = share_json();
+              return R::done(std::move(o));
           });
     auto simple = [&](const char* name, const char* help, bool (Playout::*fn)(), const char* none) {
         A.add({name, help, Risk::OnAir, {}}, [this, fn, none](const json::Value&) {
             if (!po_)
                 return R::fail("the playout channel isn't running on this console");
+            share_stop("the channel was taken by hand");
             if (!((*po_).*fn)())
                 return R::fail(none);
             return R::done(view_json(po_->view()));
@@ -238,6 +249,7 @@ void Desktop::register_playout_actions() {
           [this](const json::Value&) {
               if (!po_)
                   return R::fail("the playout channel isn't running on this console");
+              share_stop("the channel was stopped");
               po_->halt();
               return R::done(view_json(po_->view()));
           });
@@ -249,6 +261,7 @@ void Desktop::register_playout_actions() {
               const bool on = a["on"].as_bool();
               if (on && cfg_.schedule_path.empty())
                   return R::fail("following needs a schedule file; this console runs the demo schedule");
+              share_stop("the channel was taken by hand");
               po_->set_follow(on);
               set_.playout_follow = on;
               save_settings();
@@ -263,6 +276,7 @@ void Desktop::register_playout_actions() {
               const sched::Asset* as = sc_->s.library.find(a["id"].str());
               if (!as)
                   return R::fail("no item with that id in the library");
+              share_stop("an item was added by hand");
               if (!po_->add(*as, a.find("next") && a["next"].as_bool()))
                   return R::fail("that item has no length, so it can't go in the rundown");
               return R::done(view_json(po_->view()));

@@ -205,6 +205,9 @@ class LinkJobs {
         std::string box;  ///< for a pairing: the other box's name once linked
         std::string action;
         ActionResult result;
+        /// Wall-clock epoch ms when the call was sent and its answer came,
+        /// so a caller can line clocks up with the other box.
+        std::int64_t sent_ms = 0, answered_ms = 0;
     };
     /// Jobs finished since the last call.
     std::vector<Done> take_done();

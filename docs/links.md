@@ -82,3 +82,5 @@ Keep the clocks of linked boxes in step (the image uses network time), since
 calls more than a minute off are refused.
 
 A linked box's program can also be a tile on a [multiviewer layout](multiview.md).
+
+A channel can also mirror a linked box's channel, or copy its list to come: see [On Air](onair.md#sharing-a-channel-with-a-linked-box).
