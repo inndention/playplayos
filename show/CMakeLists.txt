@@ -6,11 +6,11 @@
 # (phase 2); the station ledger, karend (phase 3), kept in SQLite. Plain C++;
 # renders go to FFmpeg when it's installed.
 find_package(SQLite3 REQUIRED)
-add_library(playplay_show src/wav.cpp src/buses.cpp src/show_audio.cpp src/raster.cpp src/lipsync.cpp src/scene.cpp src/render.cpp src/ledger.cpp src/callin.cpp)
+add_library(playplay_show src/wav.cpp src/buses.cpp src/show_audio.cpp src/raster.cpp src/lipsync.cpp src/scene.cpp src/render.cpp src/ledger.cpp src/callin.cpp src/episode.cpp)
 add_library(playplay::show ALIAS playplay_show)
 target_include_directories(playplay_show PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
 target_link_libraries(playplay_show PUBLIC playplay::cg playplay::gfx playplay::edit Threads::Threads PRIVATE SQLite::SQLite3 playplay_warnings)
 
 add_executable(playplay-nhtv tools/playplay-nhtv.cpp)
-target_link_libraries(playplay-nhtv PRIVATE playplay::show playplay_warnings)
+target_link_libraries(playplay-nhtv PRIVATE playplay::show playplay::spot playplay_warnings)

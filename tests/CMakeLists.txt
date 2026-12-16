@@ -209,3 +209,8 @@ endif()
 add_executable(test_callin test_callin.cpp)
 target_link_libraries(test_callin PRIVATE playplay::show playplay_warnings)
 add_test(NAME test_callin COMMAND test_callin)
+
+add_executable(test_episode test_episode.cpp)
+target_link_libraries(test_episode PRIVATE playplay::show playplay_warnings)
+add_test(NAME test_episode COMMAND test_episode)
+set_tests_properties(test_episode PROPERTIES ENVIRONMENT "PLAYPLAY_SOURCE_DIR=${PROJECT_SOURCE_DIR}")

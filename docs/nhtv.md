@@ -292,6 +292,49 @@ the caller hears the host before and silence after. The test also checks the
 resampler, the framing, the voice detector, the fades, the mix-minus, the
 transcript and both kinds of hang-up.
 
+## Episodes: a script to a finished show (done)
+
+An episode is a JSON script (`show/pack/after-dark/ep01.json` is the first)
+that `playplay-nhtv produce` turns into a show: every line voiced, laid out on
+a frame-locked timeline, the hosts' mouths and moods cued, camera shots cut,
+graphics placed, the ISO stems and the program mix written, and, with
+`--render`, the MP4.
+
+    playplay-nhtv produce EPISODE.json --out DIR [--engine auto|kokoro|espeak]
+                          [--kokoro DIR] [--render] [--frames N]
+
+The top level holds `episode_id`, `title`, `base_scene` (the set, rigs and
+look; relative to the script), `monitor_stem`, `head`, `tail` and `gap` (in
+seconds), `auto_cut`, `cameras` (shots by name: `x`, `y`, `zoom`) and `cast`.
+A cast member has `name`, `rig` (the scene's rig they drive; none = heard, not
+seen), `camera`, `kokoro` (the speaker number), `espeak` (the fallback voice),
+`speed`, `pan`, `gain_db`, `phone` (sounds like an 8 kHz line) and `bus`
+(`program`, or `talkback`, which stays off the program mix). A
+`monitor_stem` that isn't a cast member carries every phone voice, so the
+set's monitor shows the callers.
+
+The beats run in order:
+
+| Beat | Does |
+| --- | --- |
+| `{"say": id, "text": ...}` | A line, after the gap (`after` sets another). `cam` picks its shot; `react` sets other rigs' states; `cut_in` starts it that many seconds into the line before and cuts that line off, with a BARGE_IN event and the host's `annoys` state (listening_annoyed by default) |
+| `{"pause": s}` | Silence |
+| `{"cam": NAME, "ease": s}` | A shot (eased over `ease` seconds); stops automatic cuts until `{"cam": "auto"}` |
+| `{"cg": preset, "fields": {...}, "seconds": s}` | A graphic at the next line's start (`now` puts it up at once; `seconds` 0 keeps it to the end) |
+| `{"event": TYPE, "who": ..., "data": {...}}` | An event in events.jsonl, for the ledger and the agents |
+
+The output directory gets `stems/<id>_iso.wav` (24-bit 48 kHz mono, as long
+as the show), `bus_tx_main.wav`, `scene.json` (renders again with
+`playplay-nhtv render`), `lines.json` and `events.jsonl` (LINE, CAMERA_CUT,
+CG, BARGE_IN and the script's own). Nothing there is overwritten.
+
+The voices come from Kokoro through sherpa-onnx when its files are in
+`--kokoro` (Settings downloads them to /var/lib/playplay/models/kokoro on a
+box), else espeak-ng. The `episode` workflow in .github does the lot in the
+cloud: it builds the speech engine, fetches the Kokoro release against a
+pinned hash, produces the episode and keeps the files as an artifact. It is
+run by hand, and nothing it makes is aired or published.
+
 ## Then: the agents
 
 Agents come only after phases 1 to 4 pass. They are sandboxed and use the

@@ -139,6 +139,18 @@ std::optional<Scene> scene_from_json(const json::Value& v, const std::string& ba
                          [](const RigCue& a, const RigCue& b) { return a.frame < b.frame; });
         s.rigs.push_back(std::move(g));
     }
+    for (const auto& c : v["cameras"].items()) {
+        CameraCue k;
+        k.frame = std::uint64_t(std::max<std::int64_t>(0, c["frame"].as_int(0)));
+        k.name = c["name"].str(c["cam"].str("CAM"));
+        k.zoom = num(c["zoom"], 1.0, 1.0, 8.0);
+        k.x = num(c["x"], 0.5, 0, 1);
+        k.y = num(c["y"], 0.5, 0, 1);
+        k.ease_frames = std::uint32_t(std::clamp<std::int64_t>(c["ease_frames"].as_int(0), 0, 100000));
+        s.cameras.push_back(std::move(k));
+    }
+    std::stable_sort(s.cameras.begin(), s.cameras.end(),
+                     [](const CameraCue& a, const CameraCue& b) { return a.frame < b.frame; });
     const json::Value& sh = v["shader"];
     if (sh.is_object()) {
         s.shader.kind = sh["kind"].str("none");
@@ -271,6 +283,21 @@ json::Value scene_to_json(const Scene& s) {
         rigs.push(std::move(g));
     }
     v["rigs"] = std::move(rigs);
+    if (!s.cameras.empty()) {
+        json::Value cams = json::Value::array();
+        for (const CameraCue& k : s.cameras) {
+            json::Value c = json::Value::object();
+            c["frame"] = std::int64_t(k.frame);
+            c["name"] = k.name;
+            c["x"] = k.x;
+            c["y"] = k.y;
+            c["zoom"] = k.zoom;
+            if (k.ease_frames)
+                c["ease_frames"] = std::int64_t(k.ease_frames);
+            cams.push(std::move(c));
+        }
+        v["cameras"] = std::move(cams);
+    }
     json::Value& sh = v["shader"];
     sh = json::Value::object();
     sh["kind"] = s.shader.kind;
@@ -349,6 +376,27 @@ std::optional<RigState> rig_state_from_name(std::string_view s) {
         if (s == rig_state_name(r))
             return r;
     return std::nullopt;
+}
+
+CameraCue Scene::camera_at(std::uint64_t frame) const {
+    CameraCue now, before;
+    bool seen = false;
+    for (const CameraCue& c : cameras) {
+        if (c.frame > frame)
+            break;
+        before = seen ? now : c;
+        now = c;
+        seen = true;
+    }
+    if (!seen || now.ease_frames == 0 || frame >= now.frame + now.ease_frames)
+        return now;
+    double t = double(frame - now.frame) / double(now.ease_frames);
+    t = t * t * (3 - 2 * t); // smoothstep
+    CameraCue k = now;
+    k.x = before.x + (now.x - before.x) * t;
+    k.y = before.y + (now.y - before.y) * t;
+    k.zoom = before.zoom + (now.zoom - before.zoom) * t;
+    return k;
 }
 
 RigState Rig::state_at(std::uint64_t frame) const noexcept {
@@ -629,8 +677,50 @@ void Compositor::render(std::uint64_t frame, Image& out) {
                               scene_.set.desk);
         draw::fill_round_rect(out, -20, dy, scene_.width + 40, 6 * u, 3 * u, {255, 255, 255, 40}); // its top edge
     }
+    apply_camera(out, frame);
     draw_shader(out, frame);
     draw_cg(out, frame);
+}
+
+void Compositor::apply_camera(Image& img, std::uint64_t frame) {
+    const CameraCue k = scene_.camera_at(frame);
+    if (k.zoom <= 1.0001)
+        return; // the wide shot is the stage as it is
+    stage_.width = img.width;
+    stage_.height = img.height;
+    stage_.px.swap(img.px);
+    img.px.resize(stage_.px.size());
+    const int W = img.width, H = img.height;
+    const double vw = W / k.zoom, vh = H / k.zoom;
+    // Keep the shot on the stage.
+    const double x0 = std::clamp(k.x * W - vw / 2, 0.0, W - vw), y0 = std::clamp(k.y * H - vh / 2, 0.0, H - vh);
+    const double step = 1.0 / k.zoom;
+    std::vector<int> xi(static_cast<std::size_t>(W)), xw(static_cast<std::size_t>(W));
+    for (int x = 0; x < W; ++x) {
+        const double sx = std::clamp(x0 + (x + 0.5) * step - 0.5, 0.0, double(W - 1));
+        xi[std::size_t(x)] = std::min(int(sx), W - 2);
+        xw[std::size_t(x)] = int((sx - xi[std::size_t(x)]) * 256.0);
+    }
+    const std::uint8_t* src = stage_.px.data();
+    std::uint8_t* dst = img.px.data();
+    const std::size_t stride = std::size_t(W) * 4;
+    for (int y = 0; y < H; ++y) {
+        const double sy = std::clamp(y0 + (y + 0.5) * step - 0.5, 0.0, double(H - 1));
+        const int yi = std::min(int(sy), H - 2);
+        const int yw = int((sy - yi) * 256.0);
+        const std::uint8_t* r0 = src + std::size_t(yi) * stride;
+        const std::uint8_t* r1 = r0 + stride;
+        std::uint8_t* o = dst + std::size_t(y) * stride;
+        for (int x = 0; x < W; ++x) {
+            const std::size_t a = std::size_t(xi[std::size_t(x)]) * 4;
+            const int w = xw[std::size_t(x)];
+            for (int c = 0; c < 4; ++c) {
+                const int top = r0[a + std::size_t(c)] * (256 - w) + r0[a + 4 + std::size_t(c)] * w;
+                const int bot = r1[a + std::size_t(c)] * (256 - w) + r1[a + 4 + std::size_t(c)] * w;
+                o[std::size_t(x) * 4 + std::size_t(c)] = std::uint8_t((top * (256 - yw) + bot * yw + 32768) >> 16);
+            }
+        }
+    }
 }
 
 std::uint64_t image_hash(const Image& img, std::uint64_t seed) noexcept {

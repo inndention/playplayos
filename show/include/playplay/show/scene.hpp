@@ -81,6 +81,17 @@ struct CgCue {
     std::uint64_t in_frame = 0, out_frame = 0; ///< out 0 = until the end
 };
 
+/// A camera: the part of the stage it frames. x and y are the centre of the
+/// shot (0 to 1 across the stage); zoom 1 is the whole stage, 2 is half its
+/// width. From `frame` on, until the next cue; `ease_frames` above 0 moves
+/// there smoothly from the shot before (a push-in) instead of cutting.
+struct CameraCue {
+    std::uint64_t frame = 0;
+    std::string name = "CAM_1_WIDE";
+    double x = 0.5, y = 0.5, zoom = 1.0;
+    std::uint32_t ease_frames = 0;
+};
+
 struct Scene {
     std::string name = "Untitled show";
     int width = 1920, height = 1080;
@@ -89,8 +100,11 @@ struct Scene {
     SetLayer set;
     MonitorLayer monitor;
     std::vector<Rig> rigs;
+    std::vector<CameraCue> cameras; ///< in frame order; none = the wide shot throughout
     ShaderLayer shader;
     std::vector<CgCue> cg;
+    /// The shot at a frame (eases worked out), as a cue.
+    CameraCue camera_at(std::uint64_t frame) const;
 };
 
 /// Reads a scene from JSON (docs/nhtv.md has the fields). CG cues name a
@@ -131,8 +145,10 @@ class Compositor {
     void draw_rig(gfx::Image& img, std::size_t rig, std::uint64_t frame) const;
     void draw_shader(gfx::Image& img, std::uint64_t frame);
     void draw_cg(gfx::Image& img, std::uint64_t frame);
+    void apply_camera(gfx::Image& img, std::uint64_t frame);
 
     Scene scene_;
+    gfx::Image stage_; ///< the whole stage, before a camera frames it
     std::vector<LipTrack> lips_;
     LipTrack meter_;
     gfx::Image set_cache_, monitor_image_, cg_layer_;

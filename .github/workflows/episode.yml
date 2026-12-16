@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 The PlayPlay OS authors
+#
+# Produces a No Humans TV episode from the show pack (docs/nhtv.md,
+# "Episodes"): builds playplay-nhtv and the offline speech engine, fetches the
+# Kokoro voices from their release (checked against a pinned hash), voices
+# every line, lays the episode out and renders it to an MP4 with its stems.
+# Run by hand only; nothing is aired or published, the files are an artifact.
+name: episode
+
+on:
+  workflow_dispatch:
+    inputs:
+      episode:
+        description: Episode script, relative to the repository
+        default: show/pack/after-dark/ep01.json
+        required: true
+      frames:
+        description: Render only this many frames (0 = the whole episode)
+        default: "0"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  produce:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 180
+    env:
+      KOKORO_URL: https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-en-v0_19.tar.bz2
+      KOKORO_SHA256: 912804855a04745fa77a30be545b3f9a5d15c4d66db00b88cbcd4921df605ac7
+    steps:
+      - name: Install build tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential cmake ninja-build pkg-config python3 git ca-certificates curl bzip2 libfreetype-dev libpng-dev fonts-dejavu-core procps libdrm-dev libssl-dev libsqlite3-dev ffmpeg
+      - uses: actions/checkout@v4
+      - name: Build playplay-nhtv
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPLAYPLAY_BUILD_BENCH=OFF
+          cmake --build build --target playplay-nhtv test_episode
+          PLAYPLAY_SOURCE_DIR="$PWD" ./build/tests/test_episode
+      - name: Cache sherpa-onnx (pinned in tools/build-sherpa.sh)
+        id: sherpa-cache
+        uses: actions/cache@v4
+        with:
+          path: sherpa
+          key: sherpa-${{ hashFiles('tools/build-sherpa.sh') }}-trixie
+      - name: Build sherpa-onnx
+        if: steps.sherpa-cache.outputs.cache-hit != 'true'
+        run: tools/build-sherpa.sh "$PWD/sherpa"
+      - name: Fetch the Kokoro voices
+        run: |
+          mkdir -p voices
+          curl -fsSL --retry 3 -o voices/kokoro.tar.bz2 "$KOKORO_URL"
+          echo "$KOKORO_SHA256  voices/kokoro.tar.bz2" | sha256sum -c -
+          tar -xjf voices/kokoro.tar.bz2 -C voices
+          ls voices/kokoro-en-v0_19
+      - name: Voice, lay out and render
+        env:
+          EPISODE: ${{ inputs.episode }}
+          FRAMES: ${{ inputs.frames }}
+        run: |
+          export PATH="$PWD/sherpa/bin:$PATH" LD_LIBRARY_PATH="$PWD/sherpa/lib"
+          case "$FRAMES" in ''|*[!0-9]*) echo "frames must be a number" >&2; exit 1 ;; esac
+          frames=""
+          if [ "$FRAMES" != "0" ]; then frames="--frames $FRAMES"; fi
+          ./build/show/playplay-nhtv produce "$EPISODE" --out out \
+            --engine kokoro --kokoro "$PWD/voices/kokoro-en-v0_19" --render $frames
+          ls -la out out/stems
+          ffprobe -v error -show_entries format=duration:stream=codec_name,width,height -of compact out/*.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: episode
+          path: out
+          retention-days: 30

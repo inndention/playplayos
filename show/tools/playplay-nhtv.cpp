@@ -11,6 +11,11 @@
 //   playplay-nhtv incidents ARCHIVE [--date YYYY-MM-DD] [--tag TAG] [--fps N]
 //   playplay-nhtv retag ARCHIVE --date YYYY-MM-DD [--fps N]
 //   playplay-nhtv telemetry               (the box's temperatures and load)
+//   playplay-nhtv produce EPISODE.json --out DIR [--engine auto|kokoro|espeak]
+//                 [--kokoro DIR] [--render] [--frames N]
+//                 (voices the episode's lines, lays them out on its set and
+//                 writes the stems, the program mix and the scene; --render
+//                 makes DIR/<episode_id>.mp4 too)
 //   playplay-nhtv phone HOST:PORT [--wav FILE] [--seconds S] [--out FILE]
 //                 (a stand-in phone line for the call-in bridge: speaks the
 //                 WAV down the line in real time and records what comes back)
@@ -18,6 +23,8 @@
 // SCENE.json can be "sample" for the built-in sample scene.
 #include "playplay/core/frame.hpp"
 #include "playplay/show/callin.hpp"
+#include "playplay/show/episode.hpp"
+#include "playplay/spot/spot.hpp"
 #include "playplay/show/wav.hpp"
 #include "playplay/gfx/image.hpp"
 #include "playplay/show/ledger.hpp"
@@ -55,6 +62,8 @@ int usage() {
                "  playplay-nhtv incidents ARCHIVE [--date YYYY-MM-DD] [--tag TAG] [--fps N]\n"
                "  playplay-nhtv retag ARCHIVE --date YYYY-MM-DD [--fps N]\n"
                "  playplay-nhtv telemetry\n"
+               "  playplay-nhtv produce EPISODE.json --out DIR [--engine auto|kokoro|espeak] [--kokoro DIR]\n"
+               "                [--render] [--frames N]\n"
                "  playplay-nhtv phone HOST:PORT [--wav FILE] [--seconds S] [--out FILE]\n",
                stderr);
     return 2;
@@ -246,6 +255,100 @@ int phone(int argc, char** argv) {
     return 0;
 }
 
+int produce_cmd(int argc, char** argv) {
+    const char* out = arg(argc, argv, "--out");
+    if (!out)
+        return usage();
+    std::string err;
+    auto ep = load_episode(argv[2], &err);
+    if (!ep) {
+        std::fprintf(stderr, "playplay-nhtv: %s\n", err.c_str());
+        return 1;
+    }
+    std::optional<Scene> base = ep->base_scene.empty() ? std::optional<Scene>(sample_scene())
+                                                        : load_scene(ep->base_scene, &err);
+    if (!base) {
+        std::fprintf(stderr, "playplay-nhtv: %s\n", err.c_str());
+        return 1;
+    }
+    const char* kokoro = arg(argc, argv, "--kokoro");
+    const std::string kdir = kokoro ? kokoro : std::string(spot::kKokoroDir);
+    std::string engine = arg(argc, argv, "--engine") ? arg(argc, argv, "--engine") : "auto";
+    if (engine == "auto")
+        engine = spot::kokoro_argv(kdir, spot::Voice{}, "x", "x.wav").empty() ? "espeak" : "kokoro";
+    if (engine != "kokoro" && engine != "espeak")
+        return usage();
+    std::fprintf(stderr, "voices: %s\n", engine == "kokoro" ? ("Kokoro in " + kdir).c_str() : "espeak-ng");
+    std::map<std::string, int> spoken_by;
+    std::size_t n = 0;
+    SpeakFn speak = [&](const CastMember& who, const std::string& text, std::string* e) -> std::optional<WavClip> {
+        spot::Voice v;
+        v.engine = engine;
+        v.speed = who.speed;
+        v.name = engine == "espeak" ? who.espeak : std::to_string(who.kokoro);
+        v.model = engine == "kokoro" ? kdir : "";
+        spot::Spoken s = spot::speak(spot::speakable(text), v);
+        if (!s.ok) {
+            *e = s.error.empty() ? "the voice didn't speak" : s.error;
+            return std::nullopt;
+        }
+        ++spoken_by[s.engine];
+        std::fprintf(stderr, "\r%zu lines voiced", ++n);
+        WavClip c;
+        c.rate = s.audio.rate;
+        c.channels = s.audio.channels;
+        c.samples.reserve(s.audio.samples.size());
+        for (std::int16_t x : s.audio.samples)
+            c.samples.push_back(float(x) / 32768.0f);
+        return c;
+    };
+    auto prod = produce(*ep, *base, speak, &err);
+    std::fputc('\n', stderr);
+    if (!prod) {
+        std::fprintf(stderr, "playplay-nhtv: %s\n", err.c_str());
+        return 1;
+    }
+    if (!write_production(*prod, out, &err)) {
+        std::fprintf(stderr, "playplay-nhtv: %s\n", err.c_str());
+        return 1;
+    }
+    std::string engines;
+    for (const auto& [k, c] : spoken_by)
+        engines += (engines.empty() ? "" : ", ") + k + " " + std::to_string(c);
+    std::printf("%s: %zu lines (%s), %.1f s, %llu frames, in %s\n", ep->id.c_str(), prod->lines.size(),
+                engines.c_str(), prod->seconds, static_cast<unsigned long long>(prod->scene.frames), out);
+    if (!flag(argc, argv, "--render"))
+        return 0;
+    Stems stems;
+    for (const auto& [id, pcm] : prod->stems) {
+        auto c = std::make_shared<WavClip>();
+        c->rate = 48000;
+        c->channels = 1;
+        c->samples = pcm;
+        stems[id] = std::move(c);
+    }
+    RenderOptions o;
+    o.out = (std::filesystem::path(out) / (ep->id + ".mp4")).string();
+    o.audio = (std::filesystem::path(out) / "bus_tx_main.wav").string();
+    o.count = num(arg(argc, argv, "--frames"), 0);
+    o.progress = [](std::uint64_t done, std::uint64_t total) {
+        if (done % 600 == 0 || done == total)
+            std::fprintf(stderr, "\rrendered %llu of %llu frames", static_cast<unsigned long long>(done),
+                         static_cast<unsigned long long>(total));
+        return true;
+    };
+    const RenderResult r = render(prod->scene, stems, o);
+    std::fputc('\n', stderr);
+    if (!r.ok) {
+        std::fprintf(stderr, "playplay-nhtv: %s (after %llu frames)\n", r.error.c_str(),
+                     static_cast<unsigned long long>(r.frames));
+        return 1;
+    }
+    std::printf("%s  frames %llu  hash %s  %.1f s (%.1f fps)\n", o.out.c_str(), static_cast<unsigned long long>(r.frames),
+                hex(r.hash).c_str(), r.seconds, r.seconds > 0 ? double(r.frames) / r.seconds : 0.0);
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -342,6 +445,8 @@ int main(int argc, char** argv) {
         std::printf("%s\n", json::dump(a, 2).c_str());
         return 0;
     }
+    if (cmd == "produce" && argc >= 3)
+        return produce_cmd(argc, argv);
     if (cmd == "phone" && argc >= 3)
         return phone(argc, argv);
     return usage();

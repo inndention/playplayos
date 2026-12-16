@@ -14,7 +14,7 @@ fail=0
 if command -v playplay-tune >/dev/null 2>&1; then echo "  info  CPU plan $(playplay-tune plan)"; fi
 # Each test gets a time limit, so one stuck test can't hold up the rest.
 limit=300
-for t in test_time test_pool test_graph test_tiers test_airlink test_cache test_air_path test_gfx test_gfx_gate test_console test_heal test_aircheck test_handover test_onair test_command test_tray test_models test_view test_io test_audio test_out_shape test_net test_cast test_atsc test_statmux test_sched test_playout test_edit test_ai test_spot test_mesh test_mesh_connect test_cg test_buses test_show_render test_ledger test_callin; do
+for t in test_time test_pool test_graph test_tiers test_airlink test_cache test_air_path test_gfx test_gfx_gate test_console test_heal test_aircheck test_handover test_onair test_command test_tray test_models test_view test_io test_audio test_out_shape test_net test_cast test_atsc test_statmux test_sched test_playout test_edit test_ai test_spot test_mesh test_mesh_connect test_cg test_buses test_show_render test_ledger test_callin test_episode; do
     if timeout "$limit" "$dir/$t" >/dev/null 2>"$out/$t.err"; then echo "  pass  $t"; else echo "  FAIL  $t"; head -n 30 "$out/$t.err"; fail=1; fi
 done
 for t in test_mpeg2 test_cast_encode test_atsc_encode test_statmux_encode; do
