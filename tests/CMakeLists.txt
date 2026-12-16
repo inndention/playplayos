@@ -63,6 +63,15 @@ add_executable(test_net test_net.cpp)
 target_link_libraries(test_net PRIVATE playplay::console playplay_warnings)
 add_test(NAME test_net COMMAND test_net)
 
+# NDI against a made-up runtime, loaded with dlopen like a real one.
+add_library(fakendi SHARED fake_ndi.cpp)
+target_link_libraries(fakendi PRIVATE Threads::Threads)
+add_executable(test_ndi test_ndi.cpp)
+target_link_libraries(test_ndi PRIVATE playplay::console playplay_warnings ${CMAKE_DL_LIBS})
+target_compile_definitions(test_ndi PRIVATE FAKE_NDI_LIB="$<TARGET_FILE:fakendi>")
+add_dependencies(test_ndi fakendi)
+add_test(NAME test_ndi COMMAND test_ndi)
+
 # The plugin ABI must stay plain C and load with dlopen.
 add_executable(test_plugin_load test_plugin_load.c)
 target_link_libraries(test_plugin_load PRIVATE playplay_plugin_abi ${CMAKE_DL_LIBS})

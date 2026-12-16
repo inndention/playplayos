@@ -3539,7 +3539,10 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
             x += kw + m;
             field({x, y, nw, bh}, IoOutName, "Name");
             x += nw + m;
-            field({x, y, tw2, bh}, IoOutTarget, kind == "file" ? "File name" : "Host:port");
+            field({x, y, tw2, bh}, IoOutTarget,
+                  kind == "file"  ? "File name"
+                  : kind == "ndi" ? "NDI name (empty: PlayPlay and the output's name)"
+                                  : "Host:port");
             x += tw2 + m;
             field({x, y, rw2, bh}, IoOutRate, "kb/s (6000)");
             x += rw2 + m;

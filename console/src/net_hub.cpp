@@ -6,6 +6,7 @@
 // commands on its own thread.
 #include "playplay/cast/discover.hpp"
 #include "playplay/console/net.hpp"
+#include "playplay/console/ndi.hpp"
 #include "playplay/console/settings.hpp"
 
 #include <arpa/inet.h>
@@ -587,6 +588,8 @@ bool uvc_has_ptz(const std::string& node) {
 bool stream_url_ok(std::string_view url) {
     if (url.empty() || url.size() > 1024 || url.front() == '-')
         return false;
+    if (is_ndi_node(std::string(url))) // NDI names have spaces in them
+        return ndi_name_ok(ndi_name_of(std::string(url)));
     for (char c : url)
         if (static_cast<unsigned char>(c) <= 0x20 || c == '|' || c == 0x7F)
             return false;
@@ -791,6 +794,11 @@ struct NetHub::Impl {
                 got.push_back(rtsp_source(s));
         }
         ::close(fd);
+        // The NDI runtime's own finder also sees senders that only answer
+        // through a discovery server or in other groups.
+        if (o.ndi_find && ndi_available())
+            for (auto& s : ndi_find(std::min(o.listen_ms, 1500)))
+                got.push_back(std::move(s));
 
         std::lock_guard<std::mutex> l(m);
         ++scans;
@@ -1103,9 +1111,9 @@ bool NetHub::add_cam(NetCam c, const std::string& password, std::string* error) 
     if (!c.url.empty()) {
         if (!stream_url_ok(c.url))
             return set_err(error, "the stream address must start with rtsp://, srt://, rtmp://, http(s)://, udp://, "
-                                  "rtp:// or be a file path"),
+                                  "rtp://, ndi:// or be a file path"),
                    false;
-        const auto s = c.url.find("://");
+        const auto s = is_ndi_node(c.url) ? std::string::npos : c.url.find("://");
         const auto slash = s == std::string::npos ? std::string::npos : c.url.find('/', s + 3);
         const auto at = s == std::string::npos ? std::string::npos : c.url.find('@', s + 3);
         if (at != std::string::npos && (slash == std::string::npos || at < slash))
@@ -1121,7 +1129,7 @@ bool NetHub::add_cam(NetCam c, const std::string& password, std::string* error) 
         return set_err(error, "ONVIF PTZ needs the camera's ONVIF address"), false;
     if (c.ptz.rfind("visca", 0) == 0 && c.ptz_host.empty()) {
         // The stream's host is usually the camera.
-        const std::string& from = !c.url.empty() ? c.url : c.onvif;
+        const std::string& from = !c.url.empty() && !is_ndi_node(c.url) ? c.url : c.onvif;
         if (const auto s = from.find("://"); s != std::string::npos) {
             std::string h = from.substr(s + 3);
             h = h.substr(0, h.find_first_of("/:?"));

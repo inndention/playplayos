@@ -215,8 +215,8 @@ struct Binding {
 
 struct OutputConfig {
     std::string name;
-    std::string kind = "udp"; ///< udp, file (srt, rtmp and ndi are listed but not built yet)
-    std::string target;       ///< udp: host:port (multicast fine); file: a file name in Recordings
+    std::string kind = "udp"; ///< udp, file, ndi (srt and rtmp are listed but not built yet)
+    std::string target;       ///< udp: host:port (multicast fine); file: a file name in Recordings; ndi: its name
     int kbps = 6000;
     bool on = false;
 };

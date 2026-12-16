@@ -47,8 +47,9 @@ picks it.
 - Streams are read through `ffmpeg` (in the image), started without a shell,
   scaled with letterboxing to the programme size. The last line ffmpeg
   printed shows in the camera's state, with any password taken out.
-- NDI senders show in the results now; they become usable inputs with the
-  NDI support, which loads the NDI runtime installed on the box.
+- NDI senders show in the results whether or not the NDI runtime is
+  installed. With it installed, **Use** fills in `ndi://` and the source's
+  name, and the source becomes a camera input (see NDI below).
 
 Passwords are typed only in the window's password field. They're kept in
 `net.secret` (owner-only, mode 0600) in the console's state folder, never in
@@ -112,9 +113,35 @@ An output sends the programme out. Built now:
 - **udp**: MPEG-TS over UDP to `host:port` (unicast or multicast).
 - **file**: a recording in the Recordings folder of the media library.
 
-SRT, RTMP and NDI outputs are listed but refused until they are built. NDI
-comes with the NDI support, which loads the NDI runtime installed on the box
-and ships nothing of it.
+- **ndi**: the programme as an NDI source, uncompressed UYVY at the
+  programme size and rate. The target is the NDI name (empty: "PlayPlay" and
+  the output's name); the runtime puts the machine's name in front. Needs the
+  NDI runtime (see below).
+
+SRT and RTMP outputs are listed but refused until they are built.
+
+## NDI
+
+PlayPlay OS ships no part of NDI. When the NDI runtime for Linux is
+installed on the box (from NDI Tools or the NDI SDK), the console loads it at
+start and:
+
+- NDI sources become camera inputs: add one on the Network tab with the
+  address `ndi://` followed by its full name, e.g.
+  `ndi://STUDIO-PC (Program)`. A PTZ camera that speaks VISCA can have its
+  VISCA address typed in too.
+- the programme can go out as an NDI source (an **ndi** output).
+- searches also ask the runtime's own finder, which sees senders in other
+  groups or behind a discovery server.
+
+The runtime is looked for in this order: the file named in
+`$PLAYPLAY_NDI_LIB`; `libndi.so.6` and `libndi.so.5` in
+`$NDI_RUNTIME_DIR_V6` and `$NDI_RUNTIME_DIR_V5`; then `libndi.so.6`,
+`libndi.so.5` and `libndi.so` wherever the system's loader looks. `io.network`
+reports whether it was found, its version, or why not.
+
+Without the runtime, NDI senders still show in searches (they announce
+themselves over mDNS), and the window says the runtime is needed to use them.
 
 ## Saved settings
 
@@ -137,7 +164,7 @@ console's state folder and loaded at start. Network cameras are kept in
 | `io.output_add` | OnAir | `name`, `kind`, `target`, `kbps`, `on` |
 | `io.output_set` | OnAir | `name`, `on` |
 | `io.output_remove` | Remove | `name` |
-| `io.network` | Read | none (found sources and the camera list; passwords never) |
+| `io.network` | Read | none (found sources, the camera list and NDI status; passwords never) |
 | `io.discover` | Change | none |
 | `io.netcam_add` | Change | `name`, `url`, `onvif`, `user`, `ptz`, `ptz_host`, `ptz_port` |
 | `io.netcam_remove` | Remove | `id` |

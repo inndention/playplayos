@@ -9,6 +9,7 @@
 #include "desktop_parts.hpp"
 
 #include "playplay/console/net.hpp"
+#include "playplay/console/ndi.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -393,13 +394,16 @@ void Desktop::io_click(std::uint32_t what) {
             if (i < v.found.size()) {
                 const NetSource& x = v.found[i];
                 fields_[NetName] = x.name.empty() ? x.address : x.name;
-                fields_[NetUrl] = x.url;
+                fields_[NetUrl] = x.kind == NetKind::Ndi ? ndi_node(x.service.empty() ? x.name : x.service) : x.url;
                 fields_[NetOnvif] = x.kind == NetKind::Onvif ? x.service : std::string();
                 io_ptz_kind_ = 0;
                 if (x.kind == NetKind::Onvif && x.ptz)
                     io_ptz_kind_ = 1;
-                if (x.kind == NetKind::Ndi)
-                    io_status_ = x.name + " is an NDI source; NDI sources become usable once NDI support is in";
+                if (x.kind == NetKind::Ndi && !ndi_available())
+                    io_status_ = x.name + " is an NDI source. To use it, install the NDI runtime on this box; "
+                                          "PlayPlay OS doesn't ship it.";
+                else if (x.kind == NetKind::Ndi)
+                    io_status_ = "Filled in " + fields_[NetName] + ". Press Add.";
                 else if (x.kind == NetKind::Onvif)
                     io_status_ = "Filled in " + fields_[NetName] + ". Add its user name and password if it has one, then Add.";
                 else
@@ -643,6 +647,15 @@ void Desktop::register_io_actions() {
                   return R::fail(kNoNet);
               json::Value o = json::Value::object();
               o["searching"] = net_->searching();
+              {
+                  const NdiStatus ns = ndi_status();
+                  json::Value& n = o["ndi"] = json::Value::object();
+                  n["ok"] = ns.ok;
+                  if (ns.ok)
+                      n["version"] = ns.version;
+                  else
+                      n["why"] = ns.why;
+              }
               json::Value& f = o["found"] = json::Value::array();
               for (const auto& x : net_->found())
                   f.push(source_json(x));

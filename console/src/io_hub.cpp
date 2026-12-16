@@ -5,6 +5,7 @@
 // the control surfaces, runs the outputs and keeps io.conf.
 #include "playplay/console/io.hpp"
 #include "playplay/console/net.hpp"
+#include "playplay/console/ndi.hpp"
 #include "playplay/edit/json.hpp"
 
 #ifdef PLAYPLAY_CAST_HAVE_ENCODER
@@ -118,6 +119,8 @@ bool reads_as_surface(const InputDevice& d) {
 } // namespace
 
 bool output_kind_built(const std::string& kind) {
+    if (kind == "ndi")
+        return ndi_available();
 #ifdef PLAYPLAY_CAST_HAVE_ENCODER
     return kind == "udp" || kind == "file";
 #else
@@ -169,14 +172,27 @@ struct IoHub::Impl {
     std::condition_variable cv;
     bool started = false;
 
+    // The newest programme picture, for an NDI output's sending thread.
+    struct NdiMail {
+        std::mutex m;
+        std::condition_variable cv;
+        std::vector<std::uint8_t> buf;
+        std::uint32_t w = 0, h = 0, stride = 0;
+        core::Rate rate{};
+        bool fresh = false;
+    };
     struct Out {
         OutputConfig cfg;
         std::string state = "off";
         std::atomic<std::uint64_t> bytes{0};
         std::thread th;
         std::atomic<bool> stop{false};
+        std::shared_ptr<NdiMail> mail;
     };
     std::vector<std::unique_ptr<Out>> outs;
+    std::mutex ndi_m; // the engine only ever try-locks it
+    std::vector<std::shared_ptr<NdiMail>> ndi_mails;
+    std::atomic<int> ndi_live{0};
     std::mutex feed_m; // makes and retires the feed (never the engine)
     std::unique_ptr<cast::LiveStream> stream;
 #ifdef PLAYPLAY_CAST_HAVE_ENCODER
@@ -406,7 +422,9 @@ struct IoHub::Impl {
                 if (o.grabber)
                     g = o.grabber(*p.start, o.video);
                 else if (p.start->driver == "network")
-                    g = stream_grabber(o.stream_url ? o.stream_url(*p.start) : p.start->node, o.video);
+                    g = is_ndi_node(p.start->node) ? ndi_grabber(ndi_name_of(p.start->node), o.video)
+                                                   : stream_grabber(o.stream_url ? o.stream_url(*p.start) : p.start->node,
+                                                                    o.video);
                 else
                     g = v4l2_grabber(*p.start, o.video);
                 if (!g)
@@ -739,12 +757,67 @@ struct IoHub::Impl {
             std::fclose(file);
     }
 
+    void run_ndi_output(Out* x) {
+        auto set_state = [&](std::string st) {
+            std::lock_guard<std::mutex> l(m);
+            x->state = std::move(st);
+        };
+        std::string err;
+        auto sender = ndi_sender(x->cfg.target, &err);
+        if (!sender) {
+            set_state("failed: " + err);
+            return;
+        }
+        auto mail = std::make_shared<NdiMail>();
+        x->mail = mail;
+        {
+            std::lock_guard<std::mutex> l(ndi_m);
+            ndi_mails.push_back(mail);
+            ndi_live.store(int(ndi_mails.size()));
+        }
+        set_state("sending as NDI " + x->cfg.target);
+        std::vector<std::uint8_t> pic;
+        std::uint32_t w = 0, h = 0, stride = 0;
+        core::Rate rate{};
+        while (!x->stop.load()) {
+            {
+                std::unique_lock<std::mutex> l(mail->m);
+                mail->cv.wait_for(l, std::chrono::milliseconds(250), [&] { return mail->fresh || x->stop.load(); });
+                if (!mail->fresh)
+                    continue;
+                pic.swap(mail->buf);
+                w = mail->w;
+                h = mail->h;
+                stride = mail->stride;
+                rate = mail->rate;
+                mail->fresh = false;
+            }
+            if (!sender->send(pic.data(), w, h, stride, rate)) {
+                set_state("failed: the NDI runtime refused a picture");
+                break;
+            }
+            x->bytes.fetch_add(pic.size());
+        }
+        {
+            std::lock_guard<std::mutex> l(ndi_m);
+            ndi_mails.erase(std::remove(ndi_mails.begin(), ndi_mails.end(), mail), ndi_mails.end());
+            ndi_live.store(int(ndi_mails.size()));
+        }
+        x->mail.reset();
+    }
+
     bool start_output(Out* x, std::string* error) {
         if (!output_kind_built(x->cfg.kind)) {
             if (error)
-                *error = x->cfg.kind == "ndi" ? "NDI output comes with the NDI support"
+                *error = x->cfg.kind == "ndi" ? ndi_status().why
                                              : x->cfg.kind + " output isn't built yet (UDP and file are)";
             return false;
+        }
+        if (x->cfg.kind == "ndi") {
+            x->stop = false;
+            x->bytes = 0;
+            x->th = std::thread([this, x] { run_ndi_output(x); });
+            return true;
         }
         if (x->cfg.kind == "file" && o.recordings.empty()) {
             if (error)
@@ -772,7 +845,7 @@ struct IoHub::Impl {
         {
             std::lock_guard<std::mutex> l(m);
             for (auto& y : outs)
-                any = any || y->th.joinable();
+                any = any || (y->th.joinable() && y->cfg.kind != "ndi");
         }
         if (!any)
             retire_feed();
@@ -840,8 +913,34 @@ void IoHub::stop() {
 }
 
 void IoHub::offer(const FrameRef& program) noexcept {
-#ifdef PLAYPLAY_CAST_HAVE_ENCODER
     Impl& i = *impl_;
+    if (i.ndi_live.load() > 0 && program && program->data && program->desc.format == core::PixelFormat::UYVY) {
+        std::unique_lock<std::mutex> l(i.ndi_m, std::try_to_lock);
+        if (l.owns_lock()) {
+            const Frame& f = *program;
+            const std::uint32_t row = f.desc.width * 2;
+            for (auto& mail : i.ndi_mails) {
+                std::unique_lock<std::mutex> ml(mail->m, std::try_to_lock);
+                if (!ml.owns_lock())
+                    continue; // it's sending; it gets the next picture
+                try {
+                    mail->buf.resize(std::size_t(row) * f.desc.height);
+                } catch (...) {
+                    continue;
+                }
+                const auto* src = reinterpret_cast<const std::uint8_t*>(f.data);
+                for (std::uint32_t y = 0; y < f.desc.height; ++y)
+                    std::memcpy(mail->buf.data() + std::size_t(y) * row, src + std::size_t(y) * f.stride, row);
+                mail->w = f.desc.width;
+                mail->h = f.desc.height;
+                mail->stride = row;
+                mail->rate = f.desc.rate;
+                mail->fresh = true;
+                mail->cv.notify_one();
+            }
+        }
+    }
+#ifdef PLAYPLAY_CAST_HAVE_ENCODER
     i.in_offer.fetch_add(1);
     if (cast::ProgramFeed* f = i.feed_ptr.load(); f && program)
         f->offer(program);
@@ -1085,10 +1184,16 @@ bool IoHub::add_output(OutputConfig c, std::string* error) {
             return bad("a name has letters, digits, spaces, - and _ only");
     if (std::find(output_kinds().begin(), output_kinds().end(), c.kind) == output_kinds().end())
         return bad("the kind is one of udp, file, srt, rtmp or ndi");
-    if (c.kind != "udp" && c.kind != "file")
-        return bad(c.kind == "ndi" ? "NDI output comes with the NDI support"
-                                   : c.kind + " output isn't built yet (UDP and file are)");
-    if (c.kbps < 500 || c.kbps > 40000)
+    if (c.kind != "udp" && c.kind != "file" && c.kind != "ndi")
+        return bad(c.kind + " output isn't built yet (UDP, file and NDI are)");
+    if (c.kind == "ndi") {
+        if (!ndi_available())
+            return bad("NDI output needs the NDI runtime: " + ndi_status().why);
+        if (c.target.empty())
+            c.target = "PlayPlay " + c.name;
+        if (!ndi_name_ok(c.target))
+            return bad("an NDI name is 1 to 120 printable characters, no |");
+    } else if (c.kbps < 500 || c.kbps > 40000)
         return bad("the bitrate is 500 to 40000 kb/s");
     std::string host, port;
     if (c.kind == "udp" && !parse_hostport(c.target, host, port))

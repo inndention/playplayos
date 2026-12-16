@@ -182,6 +182,7 @@ class NetHub {
         int listen_ms = 2000;
         int every_s = 60;    ///< search again this often (0: only when asked)
         bool network = true; ///< false: no searching and no PTZ traffic (snapshots)
+        bool ndi_find = true; ///< also ask the NDI runtime, when it's installed
     };
     explicit NetHub(Options o);
     ~NetHub();

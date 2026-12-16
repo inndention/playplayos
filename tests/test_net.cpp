@@ -13,6 +13,7 @@
 #include "playplay/console/console.hpp"
 #include "playplay/console/desktop.hpp"
 #include "playplay/console/io.hpp"
+#include "playplay/console/ndi.hpp"
 #include "playplay/console/net.hpp"
 #include "playplay/core/frame_pool.hpp"
 
@@ -383,6 +384,15 @@ int main() {
     fs::remove_all(root);
     fs::create_directories(root / "state");
     const bool lo = check::loopback_ok();
+
+    // --- without an NDI runtime (test_ndi loads a made-up one)
+    if (!ndi_available()) {
+        CHECK(ndi_status().why.find("isn't installed") != std::string::npos);
+        CHECK(!output_kind_built("ndi"));
+        CHECK(ndi_find(50).empty());
+        std::string why;
+        CHECK(!ndi_grabber("X (Y)", {320, 180, core::PixelFormat::UYVY})->open(&why) && !why.empty());
+    }
 
     // --- helpers
     CHECK_STR(hex(sha1_raw("abc")), "a9993e364706816aba3e25717850c26c9cd0d89d");
