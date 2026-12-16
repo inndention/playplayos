@@ -123,6 +123,8 @@ bool reads_as_surface(const InputDevice& d) {
 bool output_kind_built(const std::string& kind) {
     if (kind == "ndi")
         return ndi_available();
+    if (kind == "display")
+        return true; // it needs a spare screen, checked when it starts
 #ifdef PLAYPLAY_CAST_HAVE_ENCODER
     return kind == "udp" || kind == "file";
 #else
@@ -174,8 +176,9 @@ struct IoHub::Impl {
     std::condition_variable cv;
     bool started = false;
 
-    // The newest programme picture, for an NDI output's sending thread.
-    struct NdiMail {
+    // The newest picture of an output's source, for an NDI or display
+    // output's own thread.
+    struct PicMail {
         std::mutex m;
         std::condition_variable cv;
         std::vector<std::uint8_t> buf;
@@ -190,12 +193,13 @@ struct IoHub::Impl {
         std::atomic<std::uint64_t> bytes{0};
         std::thread th;
         std::atomic<bool> stop{false};
-        std::shared_ptr<NdiMail> mail;
+        std::shared_ptr<PicMail> mail;
     };
     std::vector<std::unique_ptr<Out>> outs;
-    std::mutex ndi_m; // the engine only ever try-locks it
-    std::vector<std::shared_ptr<NdiMail>> ndi_mails;
-    std::atomic<int> ndi_live{0};
+    DisplayHeads* displays = nullptr;
+    std::mutex pic_m; // the engine only ever try-locks it
+    std::vector<std::shared_ptr<PicMail>> pic_mails;
+    std::atomic<int> pic_live{0};
     // One encoder per routed source ("program", "preview", "input:N"): every
     // stream and recording of that source reads the same feed.
     struct Feed {
@@ -913,7 +917,7 @@ struct IoHub::Impl {
     bool feed_in_use(const std::string& key) {
         std::lock_guard<std::mutex> l(m);
         for (auto& y : outs)
-            if (y->th.joinable() && y->cfg.kind != "ndi" && y->cfg.source == key)
+            if (y->th.joinable() && uses_feed(y->cfg.kind) && y->cfg.source == key)
                 return true;
         return key == "program" && air_th.joinable();
     }
@@ -938,13 +942,13 @@ struct IoHub::Impl {
             set_state("failed: " + err);
             return;
         }
-        auto mail = std::make_shared<NdiMail>();
+        auto mail = std::make_shared<PicMail>();
         mail->src.store(output_source_code(x->cfg.source));
         x->mail = mail;
         {
-            std::lock_guard<std::mutex> l(ndi_m);
-            ndi_mails.push_back(mail);
-            ndi_live.store(int(ndi_mails.size()));
+            std::lock_guard<std::mutex> l(pic_m);
+            pic_mails.push_back(mail);
+            pic_live.store(int(pic_mails.size()));
         }
         set_state("sending as NDI " + x->cfg.target);
         std::vector<std::uint8_t> pic;
@@ -970,11 +974,81 @@ struct IoHub::Impl {
             x->bytes.fetch_add(pic.size());
         }
         {
-            std::lock_guard<std::mutex> l(ndi_m);
-            ndi_mails.erase(std::remove(ndi_mails.begin(), ndi_mails.end(), mail), ndi_mails.end());
-            ndi_live.store(int(ndi_mails.size()));
+            std::lock_guard<std::mutex> l(pic_m);
+            pic_mails.erase(std::remove(pic_mails.begin(), pic_mails.end(), mail), pic_mails.end());
+            pic_live.store(int(pic_mails.size()));
         }
         x->mail.reset();
+    }
+
+    /// Outputs that read an encoder's feed (the others take pictures by mail).
+    static bool uses_feed(const std::string& kind) { return kind != "ndi" && kind != "display"; }
+
+    void run_display_output(Out* x) {
+        auto set_state = [&](std::string st) {
+            std::lock_guard<std::mutex> l(m);
+            x->state = std::move(st);
+        };
+        DisplayHeads* heads = displays;
+        std::string screen = x->cfg.target, err;
+        if (!heads) {
+            set_state("failed: this console has no spare screens");
+            return;
+        }
+        if (screen.empty()) {
+            const auto spare = heads->spare();
+            if (spare.empty()) {
+                set_state("failed: no spare screen is plugged in");
+                return;
+            }
+            screen = spare.front();
+        }
+        if (!heads->open_head(screen, &err)) {
+            set_state("failed: " + err);
+            return;
+        }
+        auto mail = std::make_shared<PicMail>();
+        mail->src.store(output_source_code(x->cfg.source));
+        x->mail = mail;
+        {
+            std::lock_guard<std::mutex> l(pic_m);
+            pic_mails.push_back(mail);
+            pic_live.store(int(pic_mails.size()));
+        }
+        set_state("showing on " + screen);
+        std::vector<std::uint8_t> pic;
+        Frame f;
+        bool showing = true;
+        while (!x->stop.load()) {
+            {
+                std::unique_lock<std::mutex> l(mail->m);
+                mail->cv.wait_for(l, std::chrono::milliseconds(250), [&] { return mail->fresh || x->stop.load(); });
+                if (!mail->fresh)
+                    continue;
+                pic.swap(mail->buf);
+                f.desc.width = mail->w;
+                f.desc.height = mail->h;
+                f.desc.format = core::PixelFormat::UYVY;
+                f.desc.rate = mail->rate;
+                f.stride = mail->stride;
+                mail->fresh = false;
+            }
+            f.data = reinterpret_cast<std::byte*>(pic.data());
+            const bool ok = heads->show_head(screen, f);
+            if (ok != showing) {
+                showing = ok;
+                set_state(ok ? "showing on " + screen : "waiting for " + screen + " (another program has the screens)");
+            }
+            if (ok)
+                x->bytes.fetch_add(pic.size());
+        }
+        {
+            std::lock_guard<std::mutex> l(pic_m);
+            pic_mails.erase(std::remove(pic_mails.begin(), pic_mails.end(), mail), pic_mails.end());
+            pic_live.store(int(pic_mails.size()));
+        }
+        x->mail.reset();
+        heads->close_head(screen);
     }
 
     bool start_output(Out* x, std::string* error) {
@@ -988,6 +1062,27 @@ struct IoHub::Impl {
             x->stop = false;
             x->bytes = 0;
             x->th = std::thread([this, x] { playplay::core::set_thread_tier(playplay::core::Tier::Air); run_ndi_output(x); });
+            return true;
+        }
+        if (x->cfg.kind == "display") {
+            if (!displays) {
+                if (error)
+                    *error = "this console has no spare screens (display outputs need one)";
+                return false;
+            }
+            {
+                std::lock_guard<std::mutex> l(m);
+                for (auto& y : outs)
+                    if (y.get() != x && y->th.joinable() && y->cfg.kind == "display" && y->cfg.target == x->cfg.target) {
+                        if (error)
+                            *error = y->cfg.name + " is already showing on " +
+                                     (x->cfg.target.empty() ? std::string("the spare screen") : x->cfg.target);
+                        return false;
+                    }
+            }
+            x->stop = false;
+            x->bytes = 0;
+            x->th = std::thread([this, x] { playplay::core::set_thread_tier(playplay::core::Tier::Air); run_display_output(x); });
             return true;
         }
         if (x->cfg.kind == "file" && o.recordings.empty()) {
@@ -1012,7 +1107,7 @@ struct IoHub::Impl {
             std::lock_guard<std::mutex> l(m);
             x->state = "off";
         }
-        if (x->cfg.kind != "ndi" && !feed_in_use(x->cfg.source))
+        if (uses_feed(x->cfg.kind) && !feed_in_use(x->cfg.source))
             retire_feed(x->cfg.source);
     }
 };
@@ -1034,6 +1129,8 @@ void IoHub::attach(std::vector<CameraSource*> srcs) {
     for (std::size_t i = 0; i < impl_->slots.size() && i < srcs.size(); ++i)
         impl_->slots[i]->src = srcs[i];
 }
+
+void IoHub::attach_displays(DisplayHeads* heads) noexcept { impl_->displays = heads; }
 
 void IoHub::start() {
     Impl& i = *impl_;
@@ -1098,10 +1195,10 @@ void IoHub::offer(const ProgramSources& src) noexcept {
     auto usable = [&](const FrameRef* f) {
         return f && *f && (*f)->data && (*f)->desc.format == core::PixelFormat::UYVY;
     };
-    if (i.ndi_live.load() > 0) {
-        std::unique_lock<std::mutex> l(i.ndi_m, std::try_to_lock);
+    if (i.pic_live.load() > 0) {
+        std::unique_lock<std::mutex> l(i.pic_m, std::try_to_lock);
         if (l.owns_lock()) {
-            for (auto& mail : i.ndi_mails) {
+            for (auto& mail : i.pic_mails) {
                 const FrameRef* fr = src.frame(mail->src.load());
                 if (!usable(fr))
                     continue;
@@ -1383,10 +1480,28 @@ bool IoHub::add_output(OutputConfig c, std::string* error) {
         if (!std::isalnum(static_cast<unsigned char>(ch)) && ch != ' ' && ch != '-' && ch != '_')
             return bad("a name has letters, digits, spaces, - and _ only");
     if (std::find(output_kinds().begin(), output_kinds().end(), c.kind) == output_kinds().end())
-        return bad("the kind is one of udp, file, srt, rtmp or ndi");
-    if (c.kind != "udp" && c.kind != "file" && c.kind != "ndi")
-        return bad(c.kind + " output isn't built yet (UDP, file and NDI are)");
-    if (c.kind == "ndi") {
+        return bad("the kind is one of udp, file, srt, rtmp, ndi or display");
+    if (c.kind != "udp" && c.kind != "file" && c.kind != "ndi" && c.kind != "display")
+        return bad(c.kind + " output isn't built yet (UDP, file, NDI and display are)");
+    if (c.kind == "display") {
+        if (!i.displays)
+            return bad("this console has no spare screens (display outputs need one)");
+        if (c.target.size() > 32)
+            return bad("a screen's name is up to 32 letters, like HDMI-A-2");
+        for (char ch : c.target)
+            if (!std::isalnum(static_cast<unsigned char>(ch)) && ch != '-')
+                return bad("a screen's name has letters, digits and - only, like HDMI-A-2");
+        if (!c.target.empty()) {
+            const auto spare = i.displays->spare();
+            if (std::find(spare.begin(), spare.end(), c.target) == spare.end()) {
+                std::string have;
+                for (const auto& n : spare)
+                    have += (have.empty() ? "" : ", ") + n;
+                return bad("there is no spare screen called " + c.target +
+                           (have.empty() ? std::string(" (none is plugged in)") : " (there is " + have + ")"));
+            }
+        }
+    } else if (c.kind == "ndi") {
         if (!ndi_available())
             return bad("NDI output needs the NDI runtime: " + ndi_status().why);
         if (c.target.empty())
@@ -1427,6 +1542,10 @@ bool IoHub::add_output(OutputConfig c, std::string* error) {
         i.save();
     }
     return on ? set_output(i.outs.back()->cfg.name, true, error) : true;
+}
+
+std::vector<std::string> IoHub::spare_screens() const {
+    return impl_->displays ? impl_->displays->spare() : std::vector<std::string>{};
 }
 
 bool IoHub::set_output(const std::string& name, bool on, std::string* error) {

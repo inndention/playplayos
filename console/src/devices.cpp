@@ -2,6 +2,8 @@
 // Copyright (C) 2026 The PlayPlay OS authors
 #include "devices.hpp"
 
+#include "playplay/console/console.hpp"
+
 #include <fcntl.h>
 #include <linux/input.h>
 #include <sys/ioctl.h>
@@ -18,9 +20,186 @@
 
 namespace playplay::console {
 
+struct DrmDisplay::Head {
+    std::string name;
+    std::uint32_t conn = 0, crtc = 0, fb = 0, handle = 0, pitch = 0;
+    std::uint64_t size = 0;
+    std::uint8_t* map = nullptr;
+    drmModeModeInfo mode{};
+    drmModeCrtc* saved = nullptr;
+    core::Frame view;
+};
+
+void DrmDisplay::free_head(Head& h) noexcept {
+    if (h.saved && h.saved->mode_valid && h.saved->buffer_id)
+        drmModeSetCrtc(fd_, h.saved->crtc_id, h.saved->buffer_id, h.saved->x, h.saved->y, &h.conn, 1, &h.saved->mode);
+    else if (h.crtc && !released_.load())
+        drmModeSetCrtc(fd_, h.crtc, 0, 0, 0, nullptr, 0, nullptr); // dark
+    if (h.saved)
+        drmModeFreeCrtc(h.saved);
+    if (h.map)
+        munmap(h.map, h.size);
+    if (h.fb)
+        drmModeRmFB(fd_, h.fb);
+    if (h.handle)
+        drmModeDestroyDumbBuffer(fd_, h.handle);
+    h.saved = nullptr;
+    h.map = nullptr;
+    h.fb = h.handle = h.crtc = 0;
+    h.view.data = nullptr;
+}
+
+DrmDisplay::DrmDisplay() = default;
+
+std::vector<std::string> DrmDisplay::spare() {
+    std::vector<std::string> out;
+    if (fd_ < 0)
+        return out;
+    drmModeRes* res = drmModeGetResources(fd_);
+    if (!res)
+        return out;
+    for (int i = 0; i < res->count_connectors; ++i) {
+        if (res->connectors[i] == conn_)
+            continue;
+        // The kernel's last look (it polls for plugging): no slow EDID read here.
+        drmModeConnector* c = drmModeGetConnectorCurrent(fd_, res->connectors[i]);
+        if (!c)
+            continue;
+        if (c->connection == DRM_MODE_CONNECTED && c->count_modes > 0)
+            out.push_back(drm_connector_name(c->connector_type, c->connector_type_id));
+        drmModeFreeConnector(c);
+    }
+    drmModeFreeResources(res);
+    return out;
+}
+
+bool DrmDisplay::open_head(const std::string& name, std::string* error) {
+    auto fail = [&](std::string why) {
+        if (error)
+            *error = std::move(why);
+        return false;
+    };
+    if (fd_ < 0)
+        return fail("there is no screen card open");
+    std::lock_guard<std::mutex> l(heads_m_);
+    for (const auto& h : heads_)
+        if (h->name == name)
+            return fail(name + " is showing another output already");
+    drmModeRes* res = drmModeGetResources(fd_);
+    if (!res)
+        return fail("cannot read the screen card");
+    drmModeConnector* conn = nullptr;
+    for (int i = 0; i < res->count_connectors && !conn; ++i) {
+        if (res->connectors[i] == conn_)
+            continue;
+        drmModeConnector* c = drmModeGetConnector(fd_, res->connectors[i]);
+        if (c && drm_connector_name(c->connector_type, c->connector_type_id) == name &&
+            c->connection == DRM_MODE_CONNECTED && c->count_modes > 0)
+            conn = c;
+        else if (c)
+            drmModeFreeConnector(c);
+    }
+    if (!conn) {
+        drmModeFreeResources(res);
+        return fail("there is no spare screen called " + name + " plugged in");
+    }
+    // Controllers taken: the console's own and every other head's.
+    std::uint32_t used = 0;
+    for (int c = 0; c < res->count_crtcs && c < 32; ++c) {
+        if (res->crtcs[c] == crtc_)
+            used |= 1u << c;
+        for (const auto& h : heads_)
+            if (res->crtcs[c] == h->crtc)
+                used |= 1u << c;
+    }
+    std::vector<std::uint32_t> possible;
+    for (int e = 0; e < conn->count_encoders; ++e)
+        if (drmModeEncoder* enc = drmModeGetEncoder(fd_, conn->encoders[e])) {
+            possible.push_back(enc->possible_crtcs);
+            drmModeFreeEncoder(enc);
+        }
+    const int pick = pick_crtc(possible, used);
+    auto h = std::make_unique<Head>();
+    h->name = name;
+    h->conn = conn->connector_id;
+    h->crtc = pick < 0 ? 0 : res->crtcs[pick];
+    // The screen's own preferred mode: a display output shows at its native size.
+    int m = 0;
+    for (int i = 0; i < conn->count_modes; ++i)
+        if (conn->modes[i].type & DRM_MODE_TYPE_PREFERRED) {
+            m = i;
+            break;
+        }
+    h->mode = conn->modes[m];
+    drmModeFreeConnector(conn);
+    drmModeFreeResources(res);
+    if (pick < 0)
+        return fail("every display controller on this card is in use, so " + name + " can't show a picture");
+    const std::uint32_t W = h->mode.hdisplay, H = h->mode.vdisplay;
+    if (drmModeCreateDumbBuffer(fd_, W, H, 32, 0, &h->handle, &h->pitch, &h->size) != 0) {
+        free_head(*h);
+        return fail(name + ": cannot make a screen buffer: " + std::strerror(errno));
+    }
+    if (drmModeAddFB(fd_, W, H, 24, 32, h->pitch, h->handle, &h->fb) != 0) {
+        free_head(*h);
+        return fail(name + ": cannot add a framebuffer: " + std::strerror(errno));
+    }
+    std::uint64_t off = 0;
+    void* p = MAP_FAILED;
+    if (drmModeMapDumbBuffer(fd_, h->handle, &off) == 0)
+        p = mmap(nullptr, h->size, PROT_READ | PROT_WRITE, MAP_SHARED, fd_, static_cast<off_t>(off));
+    if (p == MAP_FAILED) {
+        free_head(*h);
+        return fail(name + ": cannot map the screen buffer");
+    }
+    h->map = static_cast<std::uint8_t*>(p);
+    std::memset(h->map, 0, h->size);
+    h->view.desc = {W, H, core::PixelFormat::BGRA8};
+    h->view.data = reinterpret_cast<std::byte*>(h->map);
+    h->view.stride = h->pitch;
+    h->saved = drmModeGetCrtc(fd_, h->crtc);
+    // While the desktop has the screens the mode is set on retake().
+    if (!released_.load() && drmModeSetCrtc(fd_, h->crtc, h->fb, 0, 0, &h->conn, 1, &h->mode) != 0) {
+        const std::string why = std::strerror(errno);
+        free_head(*h);
+        return fail(name + ": cannot show a picture (" + why + ")");
+    }
+    heads_.push_back(std::move(h));
+    return true;
+}
+
+bool DrmDisplay::show_head(const std::string& name, const core::Frame& picture) {
+    if (released_.load())
+        return false;
+    std::lock_guard<std::mutex> l(heads_m_);
+    for (auto& h : heads_)
+        if (h->name == name) {
+            blit_scaled(picture, h->view, {0, 0, h->view.desc.width, h->view.desc.height});
+            drmModeDirtyFB(fd_, h->fb, nullptr, 0);
+            return true;
+        }
+    return false;
+}
+
+void DrmDisplay::close_head(const std::string& name) {
+    std::lock_guard<std::mutex> l(heads_m_);
+    for (auto it = heads_.begin(); it != heads_.end(); ++it)
+        if ((*it)->name == name) {
+            free_head(**it);
+            heads_.erase(it);
+            return;
+        }
+}
+
 DrmDisplay::~DrmDisplay() {
     if (fd_ < 0)
         return;
+    {
+        std::lock_guard<std::mutex> l(heads_m_);
+        for (auto& h : heads_)
+            free_head(*h);
+        heads_.clear();
+    }
     if (auto* c = static_cast<drmModeCrtc*>(saved_crtc_)) {
         // Hand the screen back as we found it (the text console).
         drmModeSetCrtc(fd_, c->crtc_id, c->buffer_id, c->x, c->y, &conn_, 1, c->mode_valid ? &c->mode : nullptr);
@@ -207,6 +386,10 @@ bool DrmDisplay::retake(std::string* error) {
         return false;
     }
     present();
+    // The display outputs' screens too (one the desktop unplugged stays dark).
+    std::lock_guard<std::mutex> l(heads_m_);
+    for (auto& h : heads_)
+        drmModeSetCrtc(fd_, h->crtc, h->fb, 0, 0, &h->conn, 1, &h->mode);
     return true;
 }
 

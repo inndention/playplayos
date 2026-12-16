@@ -559,8 +559,25 @@ std::string bind_args(const std::string& args, int value) {
     return out;
 }
 
+std::string drm_connector_name(std::uint32_t type, std::uint32_t type_id) {
+    // The kernel's own names (drm_connector_enum_list), by DRM_MODE_CONNECTOR_*.
+    static const char* const names[] = {"Unknown",   "VGA",  "DVI-I", "DVI-D",   "DVI-A",  "Composite", "SVIDEO",
+                                        "LVDS",      "Component", "DIN", "DP", "HDMI-A", "HDMI-B", "TV",
+                                        "eDP",       "Virtual",   "DSI", "DPI", "Writeback", "SPI", "USB"};
+    const char* n = type < sizeof names / sizeof names[0] ? names[type] : "Unknown";
+    return std::string(n) + "-" + std::to_string(type_id);
+}
+
+int pick_crtc(const std::vector<std::uint32_t>& possible, std::uint32_t used) noexcept {
+    for (std::uint32_t mask : possible)
+        for (int c = 0; c < 32; ++c)
+            if ((mask >> c & 1u) && !(used >> c & 1u))
+                return c;
+    return -1;
+}
+
 const std::vector<std::string>& output_kinds() {
-    static const std::vector<std::string> k = {"udp", "file", "srt", "rtmp", "ndi"};
+    static const std::vector<std::string> k = {"udp", "file", "srt", "rtmp", "ndi", "display"};
     return k;
 }
 

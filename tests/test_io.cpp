@@ -13,10 +13,12 @@
 
 #include <unistd.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <mutex>
 #include <thread>
 
 using namespace playplay;
@@ -76,6 +78,57 @@ std::string input_block(const char* bus, const char* vendor, const char* name, c
     return std::string("I: Bus=") + bus + " Vendor=" + vendor + " Product=0001 Version=0001\nN: Name=\"" + name +
            "\"\nP: Phys=usb-0000:00:14.0-1/input0\nH: Handlers=sysrq kbd " + event + " leds\nB: PROP=0\nB: EV=120013\nB: KEY=" +
            key + "\nB: REL=" + rel + "\n\n";
+}
+
+// Screens for display outputs, standing in for the console's DRM card.
+struct FakeHeads final : DisplayHeads {
+    std::mutex m;
+    std::vector<std::string> plugged{"HDMI-A-2", "DP-1"};
+    std::vector<std::string> open;
+    int shown = 0, closed = 0;
+    std::uint32_t w = 0, h = 0;
+    std::uint8_t first = 0;
+    bool desktop_has_screens = false;
+    std::vector<std::string> spare() override {
+        std::lock_guard<std::mutex> l(m);
+        return plugged;
+    }
+    bool open_head(const std::string& name, std::string* error) override {
+        std::lock_guard<std::mutex> l(m);
+        if (std::find(open.begin(), open.end(), name) != open.end()) {
+            if (error)
+                *error = name + " is showing another output already";
+            return false;
+        }
+        open.push_back(name);
+        return true;
+    }
+    bool show_head(const std::string& name, const core::Frame& f) override {
+        std::lock_guard<std::mutex> l(m);
+        if (desktop_has_screens || std::find(open.begin(), open.end(), name) == open.end())
+            return false;
+        ++shown;
+        w = f.desc.width;
+        h = f.desc.height;
+        first = reinterpret_cast<const std::uint8_t*>(f.data)[0];
+        return true;
+    }
+    void close_head(const std::string& name) override {
+        std::lock_guard<std::mutex> l(m);
+        open.erase(std::remove(open.begin(), open.end(), name), open.end());
+        ++closed;
+    }
+    int shows() {
+        std::lock_guard<std::mutex> l(m);
+        return shown;
+    }
+};
+
+std::string state_of(const IoHub& hub, const std::string& name) {
+    for (const auto& x : hub.outputs())
+        if (x.cfg.name == name)
+            return x.state;
+    return "";
 }
 
 } // namespace
@@ -400,6 +453,106 @@ int main() {
         CHECK(again.outputs().size() == 1 && again.outputs()[0].cfg.source == "input:2");
     }
 
+    // --- display outputs: a spare screen shows program, preview or an input
+    {
+        CHECK(drm_connector_name(11, 2) == "HDMI-A-2" && drm_connector_name(10, 1) == "DP-1");
+        CHECK(drm_connector_name(15, 1) == "Virtual-1" && drm_connector_name(99, 3) == "Unknown-3");
+        CHECK(pick_crtc({0b011}, 0b001) == 1);
+        CHECK(pick_crtc({0b001}, 0b001) == -1);
+        CHECK(pick_crtc({0b100, 0b010}, 0) == 2);
+        CHECK(pick_crtc({}, 0) == -1);
+
+        std::string err;
+        IoHub::Options od = o;
+        od.conf.clear();
+        IoHub hub(od);
+        OutputConfig wall{"wall", "display", "HDMI-A-2", 0, false};
+        wall.source = "preview";
+        CHECK(!hub.add_output(wall, &err) && err.find("spare screens") != std::string::npos);
+        CHECK(hub.spare_screens().empty());
+        FakeHeads heads;
+        hub.attach_displays(&heads);
+        CHECK(hub.spare_screens().size() == 2);
+        OutputConfig nowhere = wall;
+        nowhere.target = "HDMI-A-9";
+        CHECK(!hub.add_output(nowhere, &err) && err.find("HDMI-A-2") != std::string::npos);
+        nowhere.target = "HDMI A";
+        CHECK(!hub.add_output(nowhere, &err));
+        CHECK(hub.add_output(wall, &err)); // no bitrate needed
+        hub.start();
+        CHECK(hub.set_output("wall", true, &err));
+        CHECK(wait_for([&] { return state_of(hub, "wall") == "showing on HDMI-A-2"; }));
+        struct Two final : ProgramSources {
+            FrameRef pgm, pv;
+            const FrameRef* frame(int code) const noexcept override {
+                return code == kSourceProgram ? &pgm : code == kSourcePreview ? &pv : nullptr;
+            }
+        };
+        core::FramePool pool(video, 6);
+        // Program alone gives a preview screen nothing.
+        for (int k = 0; k < 10; ++k) {
+            FrameRef p = pool.acquire();
+            hub.offer(p);
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+        CHECK_EQ(heads.shows(), 0);
+        const bool shown = wait_for([&] {
+            Two t;
+            t.pgm = pool.acquire();
+            t.pv = pool.acquire();
+            if (t.pv)
+                std::memset(t.pv->data, 0x40, std::size_t(t.pv->stride) * t.pv->desc.height);
+            hub.offer(t);
+            return heads.shows() > 0;
+        });
+        CHECK(shown);
+        {
+            std::lock_guard<std::mutex> l(heads.m);
+            CHECK(heads.w == video.width && heads.h == video.height && heads.first == 0x40);
+        }
+        // A second output can't take the same screen.
+        OutputConfig twin = wall;
+        twin.name = "twin";
+        CHECK(hub.add_output(twin, &err));
+        CHECK(!hub.set_output("twin", true, &err) && err.find("wall") != std::string::npos);
+        // Empty: the first spare screen, which is taken here.
+        OutputConfig side{"side", "display", "", 0, false};
+        CHECK(hub.add_output(side, &err));
+        CHECK(hub.set_output("side", true, &err));
+        CHECK(wait_for([&] { return state_of(hub, "side").find("showing another output") != std::string::npos; }));
+        CHECK(hub.set_output("side", false, &err));
+        // While the desktop has the screens it waits, then shows again.
+        {
+            std::lock_guard<std::mutex> l(heads.m);
+            heads.desktop_has_screens = true;
+        }
+        CHECK(wait_for([&] {
+            Two t;
+            t.pv = pool.acquire();
+            hub.offer(t);
+            return state_of(hub, "wall").rfind("waiting for HDMI-A-2", 0) == 0;
+        }));
+        {
+            std::lock_guard<std::mutex> l(heads.m);
+            heads.desktop_has_screens = false;
+        }
+        CHECK(wait_for([&] {
+            Two t;
+            t.pv = pool.acquire();
+            hub.offer(t);
+            return state_of(hub, "wall") == "showing on HDMI-A-2";
+        }));
+        // Routing it to an input restarts it there; off lets the screen go.
+        CHECK(hub.route_output("wall", "input:1", &err));
+        CHECK(wait_for([&] { return state_of(hub, "wall") == "showing on HDMI-A-2"; }));
+        CHECK(hub.set_output("wall", false, &err));
+        {
+            std::lock_guard<std::mutex> l(heads.m);
+            CHECK(heads.open.empty() && heads.closed >= 2);
+        }
+        hub.stop();
+    }
+
     // --- the I/O window and the io.* actions
     {
         CameraSource cam1("CAM 1", video), cam2("CAM 2", video);
@@ -422,6 +575,9 @@ int main() {
         const auto dev = a.call("io.devices", json::Value::object(), "test");
         CHECK(dev.ok && dev.value["video"].size() >= 1 && dev.value["inputs"].size() >= 5);
         CHECK(a.call("io.cameras", json::Value::object(), "test").ok);
+        // No spare screens on this hub.
+        const auto scr = a.call("io.screens", json::Value::object(), "test");
+        CHECK(scr.ok && scr.value.size() == 0);
         // What outputs can carry, and routing through the action.
         const auto srcs = a.call("io.sources", json::Value::object(), "test");
         CHECK(srcs.ok && srcs.value.size() == 7);

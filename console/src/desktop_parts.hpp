@@ -89,6 +89,7 @@ struct Desktop::IoView {
     std::vector<std::string> claims;
     std::vector<Binding> bindings;
     std::vector<OutputInfo> outputs;
+    std::vector<std::string> screens; // spare screens for display outputs
     bool learning = false;
     std::string learned;
     std::vector<NetSource> found;   // what the network search found

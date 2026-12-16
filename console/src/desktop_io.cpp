@@ -102,6 +102,7 @@ void Desktop::refresh_io_view() {
     v.claims = io_->claims();
     v.bindings = io_->bindings();
     v.outputs = io_->outputs();
+    v.screens = io_->spare_screens();
     v.learning = io_->learning();
     v.learned = io_->learned();
     v.ptz.assign(v.cameras.size(), false);
@@ -673,6 +674,17 @@ void Desktop::register_io_actions() {
                   o["name"] = label;
                   out.push(std::move(o));
               }
+              return R::done(std::move(out));
+          });
+    A.add({"io.screens",
+           "Spare screens plugged into this console (beside its own), by connector name, for display outputs.",
+           Risk::Read, {}},
+          [this](const json::Value&) {
+              if (!io_)
+                  return R::fail(kNoHub);
+              json::Value out = json::Value::array();
+              for (const auto& n : io_->spare_screens())
+                  out.push(json::Value(n));
               return R::done(std::move(out));
           });
     A.add({"io.route",

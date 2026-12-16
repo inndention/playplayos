@@ -4005,14 +4005,24 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
             field({x, y, nw, bh}, IoOutName, "Name");
             x += nw + m;
             field({x, y, tw2, bh}, IoOutTarget,
-                  kind == "file"  ? "File name"
-                  : kind == "ndi" ? "NDI name (empty: PlayPlay and the output's name)"
-                                  : "Host:port");
+                  kind == "file"      ? "File name"
+                  : kind == "ndi"     ? "NDI name (empty: PlayPlay and the output's name)"
+                  : kind == "display" ? "Screen, e.g. HDMI-A-2 (empty: the first spare one)"
+                                      : "Host:port");
             x += tw2 + m;
             field({x, y, rw2, bh}, IoOutRate, "kb/s (6000)");
             x += rw2 + m;
             button({x, y, aw2, bh}, "Add", Act::IoBtn, 400, "add_output", lit);
             y += bh + m;
+            if (kind == "display") {
+                std::string have;
+                for (const auto& scr : iv.screens)
+                    have += (have.empty() ? "" : ", ") + scr;
+                put(sf, m, y, have.empty() ? "No spare screen is plugged in. Plug one into this computer to use it as an output."
+                                           : "Spare screens: " + have,
+                    have.empty() ? kAccent : kDim);
+                y += lh + gap;
+            }
             const std::uint32_t ow = std::max(wide("Remove"), VW / 12);
             const std::uint32_t fw2 = std::max(wide("From: Preview"), VW / 7);
             for (std::size_t i = 0; i < iv.outputs.size() && y + bh < status_y; ++i) {
@@ -4025,8 +4035,11 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
                 const std::uint32_t ox = ox0;
                 char mb[32];
                 std::snprintf(mb, sizeof mb, "%.1f MB", double(o.bytes) / 1e6);
-                const std::string line = o.cfg.name + "  " + o.cfg.kind + " " + o.cfg.target + "  " +
-                                         std::to_string(o.cfg.kbps) + " kb/s  " + o.state + (o.bytes ? std::string("  ") + mb : "");
+                const bool encoded = o.cfg.kind != "ndi" && o.cfg.kind != "display";
+                const std::string target = o.cfg.kind == "display" && o.cfg.target.empty() ? "first spare screen" : o.cfg.target;
+                const std::string line = o.cfg.name + "  " + o.cfg.kind + " " + target + "  " +
+                                         (encoded ? std::to_string(o.cfg.kbps) + " kb/s  " : std::string()) + o.state +
+                                         (o.bytes && encoded ? std::string("  ") + mb : "");
                 row_text(m, room_left(m, fx), line, o.cfg.on ? kText : kDim);
                 button({ox, y, ow, bh}, o.cfg.on ? "On" : "Off", Act::IoBtn, 500 + std::uint32_t(i) * 4,
                        "output." + o.cfg.name, o.cfg.on ? std::optional<Colour>(shade(kGreen, 70)) : std::nullopt);

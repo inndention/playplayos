@@ -217,8 +217,10 @@ struct Binding {
 
 struct OutputConfig {
     std::string name;
-    std::string kind = "udp"; ///< udp, file, ndi (srt and rtmp are listed but not built yet)
-    std::string target;       ///< udp: host:port (multicast fine); file: a file name in Recordings; ndi: its name
+    std::string kind = "udp"; ///< udp, file, ndi, display (srt and rtmp are listed but not built yet)
+    /// udp: host:port (multicast fine); file: a file name in Recordings;
+    /// ndi: its name; display: a screen's connector (HDMI-A-2), empty = the first spare one
+    std::string target;
     int kbps = 6000;
     bool on = false;
     std::string source = "program"; ///< what it carries: program, preview or input:N (a switcher input, from 1)
@@ -246,6 +248,29 @@ struct ProgramSources {
     virtual const FrameRef* frame(int code) const noexcept = 0;
 };
 
+/// Screens beside the console's own, for display outputs. The console's
+/// screen code provides it; tests use a stand-in. Called from the outputs'
+/// own threads.
+struct DisplayHeads {
+    virtual ~DisplayHeads() = default;
+    /// Connected screens the console isn't using, by connector (HDMI-A-2).
+    virtual std::vector<std::string> spare() = 0;
+    /// Takes a screen; false (with why) when it can't.
+    virtual bool open_head(const std::string& name, std::string* error) = 0;
+    /// Shows a picture on it, fitted to the screen with its shape kept.
+    /// False when the screen is gone or another program has the screens.
+    virtual bool show_head(const std::string& name, const core::Frame& picture) = 0;
+    virtual void close_head(const std::string& name) = 0;
+};
+
+/// A screen connector's name as the kernel prints it ("HDMI-A-2") from its
+/// DRM type and number.
+std::string drm_connector_name(std::uint32_t type, std::uint32_t type_id);
+/// The display controller for a connector: the first one any of its
+/// encoders can drive (`possible`: each encoder's possible_crtcs mask) that
+/// isn't in `used` (a mask of controllers taken). -1 when none is free.
+int pick_crtc(const std::vector<std::uint32_t>& possible, std::uint32_t used) noexcept;
+
 // -------------------------------------------------------------------- hub
 
 class IoHub {
@@ -272,6 +297,9 @@ class IoHub {
 
     /// The switcher's camera sources (before start()).
     void attach(std::vector<CameraSource*> slots);
+    /// Spare screens for display outputs (before start(); stop() before
+    /// they go away). Without them display outputs can't be added.
+    void attach_displays(DisplayHeads* heads) noexcept;
     void start();
     void stop();
     /// Engine thread: program, once a frame (for the outputs).
@@ -321,6 +349,8 @@ class IoHub {
     bool route_output(const std::string& name, const std::string& source, std::string* error = nullptr);
     /// The encoder is built (outputs need it).
     static bool encoder() noexcept;
+    /// Spare screens a display output can use (empty without any).
+    std::vector<std::string> spare_screens() const;
 
     // The aircheck: a rolling recording of program (see aircheck.hpp).
     struct AircheckStatus {

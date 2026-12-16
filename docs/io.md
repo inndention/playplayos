@@ -119,6 +119,15 @@ An output sends the programme out. Built now:
   programme size and rate. The target is the NDI name (empty: "PlayPlay" and
   the output's name); the runtime puts the machine's name in front. Needs the
   NDI runtime (see below).
+- **display**: a monitor plugged into the console's computer, beside the
+  console's own screen, as a clean feed or a confidence monitor. The target
+  is the screen's connector name as the kernel gives it (`HDMI-A-2`, `DP-1`;
+  empty: the first spare screen), and the Outputs tab lists the spare screens
+  when the kind is display. The screen runs in its own preferred mode and the
+  picture is fitted to it with its shape kept. While the Plasma desktop has
+  the screens it waits, and shows again when the console takes them back.
+  One output per screen; each screen needs a display controller of its own
+  on the card.
 
 SRT and RTMP outputs are listed but refused until they are built.
 
@@ -132,12 +141,11 @@ for each source, and the lit cell is what that output carries. A running
 output restarts on its new source; nothing else on air changes.
 
 Streams and recordings of the same source share one encoder, and up to six
-sources can be encoded at once. NDI outputs copy their source directly, so
-they don't count toward that. A routed input has to be the programme's size;
+sources can be encoded at once. NDI and display outputs copy their source
+directly, so they don't count toward that. A routed input has to be the programme's size;
 the switcher's inputs always are.
 
-Display outputs (another monitor showing a source) and audio inputs and
-outputs aren't built yet.
+Audio inputs and outputs (sound cards and their routing) aren't built yet.
 
 ## NDI
 
@@ -183,6 +191,7 @@ console's state folder and loaded at start. Network cameras are kept in
 | `io.output_add` | OnAir | `name`, `kind`, `target`, `kbps`, `on`, `source` |
 | `io.output_set` | OnAir | `name`, `on` |
 | `io.output_remove` | Remove | `name` |
+| `io.screens` | Read | none (spare screens for display outputs) |
 | `io.sources` | Read | none (program, preview and each switcher input, with names) |
 | `io.route` | OnAir | `output`, `source` (`program`, `preview` or `input:N`) |
 | `io.network` | Read | none (found sources, the camera list and NDI status; passwords never) |

@@ -578,6 +578,9 @@ int main(int argc, char** argv) {
         open_inputs();
     };
 
+    // Other screens on the card can be display outputs.
+    if (screen.ok())
+        io.attach_displays(&screen);
     io.start();
     desk.start_aircheck();
     CastHub hub(cast_opt);
@@ -874,5 +877,6 @@ int main(int argc, char** argv) {
         clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &ts, nullptr);
     }
     std::fprintf(stderr, "playplay-console: stopping\n");
+    io.stop(); // display outputs let go of their screens before the screen code goes
     return 0;
 }

@@ -6,18 +6,24 @@
 #pragma once
 
 #include "playplay/console/desktop.hpp"
+#include "playplay/console/io.hpp"
 #include "playplay/core/frame.hpp"
 
+#include <atomic>
 #include <cstdint>
+#include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
 namespace playplay::console {
 
-class DrmDisplay {
+/// The console's screen, and any other screens on the same card as
+/// display outputs (each on its own display controller, in its own mode).
+class DrmDisplay final : public DisplayHeads {
   public:
-    DrmDisplay() = default;
-    ~DrmDisplay();
+    DrmDisplay();
+    ~DrmDisplay() override;
     DrmDisplay(const DrmDisplay&) = delete;
     DrmDisplay& operator=(const DrmDisplay&) = delete;
 
@@ -35,11 +41,21 @@ class DrmDisplay {
     void release() noexcept;
     /// Be the master again and show our picture in our mode.
     bool retake(std::string* error);
-    bool shown() const noexcept { return fd_ >= 0 && !released_; }
+    bool shown() const noexcept { return fd_ >= 0 && !released_.load(); }
+
+    // Display outputs (DisplayHeads), from the outputs' own threads.
+    std::vector<std::string> spare() override;
+    bool open_head(const std::string& name, std::string* error) override;
+    bool show_head(const std::string& name, const core::Frame& picture) override;
+    void close_head(const std::string& name) override;
 
   private:
+    struct Head;
+    void free_head(Head& h) noexcept;
     int fd_ = -1;
-    bool released_ = false;
+    std::atomic<bool> released_{false};
+    std::mutex heads_m_;
+    std::vector<std::unique_ptr<Head>> heads_;
     std::vector<unsigned char> mode_; // the drmModeModeInfo we set
     std::uint32_t conn_ = 0, crtc_ = 0, fb_ = 0, handle_ = 0, pitch_ = 0;
     std::uint64_t size_ = 0;
