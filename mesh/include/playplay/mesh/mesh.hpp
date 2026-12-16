@@ -38,6 +38,12 @@ struct Share {
     bool writable = false; ///< takes uploads and transfers
 };
 
+/// Another node, named in the config so it can be reached with no bridge.
+struct Node {
+    std::string name;
+    std::string url; ///< http://host:port
+};
+
 struct Config {
     std::string node_id;   ///< stable id; empty = made from the machine id
     std::string name;      ///< the node's name on the mesh; empty = the host name
@@ -47,6 +53,7 @@ struct Config {
     std::string hub;       ///< the fleet hub, http(s)://host:port; empty = no check-in
     std::string token;     ///< the mesh's shared token; never logged or shown
     std::vector<Share> shares;
+    std::vector<Node> nodes; ///< `node = NAME:http://host:port` lines
     std::string dropbox;   ///< where uploads with no target go; empty = the first writable share
     std::string spool;     ///< unfinished uploads; empty = /var/lib/playplay/mesh/spool
     std::string state;     ///< where the service writes how it is doing; empty = none
@@ -190,6 +197,8 @@ class Agent {
 /// Another peer's folder listing (its `browse` answer).
 std::optional<json::Value> browse(const std::string& peer, const std::string& token, const std::string& path,
                                   std::string* error = nullptr);
+/// A peer's disks or shares (its `drives` answer).
+std::optional<json::Value> drives(const std::string& peer, const std::string& token, std::string* error = nullptr);
 /// The bridge's node list.
 std::optional<json::Value> nodes(const std::string& bridge, const std::string& token, std::string* error = nullptr);
 

@@ -9,12 +9,16 @@
 #include "playplay/console/console.hpp"
 #include "playplay/console/desktop.hpp"
 #include "playplay/edit/project.hpp"
+#include "playplay/mesh/mesh.hpp"
 #include "playplay/spot/spot.hpp"
 
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <algorithm>
 #include <filesystem>
+#include <fstream>
+#include <sys/stat.h>
 #include <unistd.h>
 #include <linux/input-event-codes.h>
 #include <string>
@@ -30,6 +34,9 @@ std::string req(const std::string& method, const std::string& target, bool heade
         r += "X-PlayPlay: 1\r\n";
     return r + "\r\n";
 }
+
+// A made-up mesh token for the Files test's loopback node.
+const std::string kFilesTestToken = "files-test-token-0123456789";
 
 int status(const std::string& resp) { return std::atoi(resp.c_str() + 9); }
 
@@ -612,6 +619,166 @@ int main() {
             CHECK(again.spot_job().brief().name == "Corner Bakery");
         }
         std::filesystem::remove_all(dir);
+    }
+
+    // Files: browse a folder, sort and filter it, ingest a sound file into
+    // the schedule's library, make a folder, move a file to the trash, and
+    // copy to and from another node on the mesh.
+    {
+        namespace fs = std::filesystem;
+        char tmpl[] = "/tmp/playplay-files-XXXXXX";
+        CHECK(mkdtemp(tmpl) != nullptr);
+        const fs::path dir = tmpl;
+        const fs::path inbox = dir / "Inbox", media = dir / "Media", far = dir / "far-share";
+        fs::create_directories(inbox / "Shows");
+        fs::create_directories(far);
+        auto write = [](const fs::path& p, const std::vector<unsigned char>& b) {
+            std::ofstream o(p, std::ios::binary);
+            o.write(reinterpret_cast<const char*>(b.data()), std::streamsize(b.size()));
+        };
+        // A 2.5 second sound file (48 kHz, 16-bit stereo).
+        std::vector<unsigned char> wav;
+        auto tag = [&](const char* t) { wav.insert(wav.end(), t, t + 4); };
+        auto le32 = [&](std::uint32_t x) {
+            for (int bi = 0; bi < 4; ++bi)
+                wav.push_back(static_cast<unsigned char>(x >> (8 * bi)));
+        };
+        const std::uint32_t data = 48000 * 4 * 5 / 2;
+        tag("RIFF"); le32(36 + data); tag("WAVE");
+        tag("fmt "); le32(16);
+        wav.insert(wav.end(), {1, 0, 2, 0});
+        le32(48000); le32(48000 * 4);
+        wav.insert(wav.end(), {4, 0, 16, 0});
+        tag("data"); le32(data);
+        wav.resize(wav.size() + data, 0);
+        write(inbox / "Morning Tone.wav", wav);
+        write(inbox / "notes.txt", {'h', 'i', '\n'});
+        write(inbox / "big clip.ts", std::vector<unsigned char>(5000, 0x47));
+        write(far / "from-studio.wav", wav);
+
+        // Another node on the mesh, and this box's config that names it.
+        mesh::Config other;
+        other.name = "studio-b";
+        other.node_id = "pp-studio-b";
+        other.listen = "127.0.0.1";
+        other.port = 0;
+        other.token = kFilesTestToken;
+        other.shares = {{"incoming", far.string(), true}};
+        other.dropbox = far.string();
+        other.spool = (dir / "spool").string();
+        mesh::Peer peer(other);
+        std::string perr;
+        CHECK(peer.start(&perr));
+        const fs::path conf = dir / "mesh.conf";
+        {
+            std::ofstream mc(conf);
+            mc << "token = " << other.token << "\nshare = media:" << media.string() << ":rw\n"
+              << "node = Studio B:http://127.0.0.1:" << peer.port() << "\n";
+        }
+        ::chmod(conf.c_str(), 0600);
+
+        DesktopConfig dc;
+        dc.web = false;
+        dc.files_home = dir.string();
+        dc.media_folder = media.string();
+        dc.mesh_config = conf.string();
+        dc.spot_folder = (dir / "spots").string();
+        dc.ai_key_file = (dir / "no-keys").string();
+        Desktop dk(dc);
+        std::vector<std::byte> px(std::size_t(1920) * 1080 * 4);
+        Frame canvas;
+        canvas.desc = {1920, 1080, core::PixelFormat::BGRA8};
+        canvas.data = px.data();
+        canvas.stride = 1920 * 4;
+        auto draw = [&]() { dk.draw(canvas, sw, sw.state()); };
+        dk.open(App::Files);
+        draw();
+        CHECK(dk.focused() == App::Files);
+        CHECK(dk.find("files.place.Studio B").has_value()); // the node from the config
+
+        // Folders first, then by name; then biggest first.
+        dk.files_go(inbox.string());
+        draw();
+        auto names = dk.files_names();
+        CHECK(names.size() == 4 && names[0] == "Shows" && names[1] == "big clip.ts" && names[2] == "Morning Tone.wav");
+        CHECK(click(dk, "files.sort.size"));
+        names = dk.files_names();
+        CHECK(names.size() == 4 && names[1] == "Morning Tone.wav" && names[3] == "notes.txt");
+        draw();
+        CHECK(click(dk, "files.field.13"));
+        type(dk, "tone");
+        draw();
+        CHECK(dk.files_names().size() == 1);
+        press(dk, KEY_ESC);
+        CHECK(click(dk, "files.field.13"));
+        press(dk, KEY_U, true); // clear the filter
+        press(dk, KEY_ESC);
+        draw();
+        CHECK_EQ(dk.files_names().size(), 4u);
+
+        // Ingest the sound file as music: copied into Media, in the library.
+        CHECK(click(dk, "files.row.Morning Tone.wav"));
+        draw();
+        CHECK(click(dk, "files.cat.music"));
+        draw();
+        CHECK(click(dk, "files.ingest"));
+        dk.files_wait();
+        CHECK(fs::exists(media / "Morning Tone.wav"));
+        CHECK(fs::exists(inbox / "Morning Tone.wav")); // a copy, not a move
+        const sched::Asset* tone = dk.schedule().library.find("morning-tone");
+        CHECK(tone && tone->length == 2500 && tone->category == "music");
+        // A text file has no length, so it stays out of the library.
+        draw();
+        CHECK(click(dk, "files.row.notes.txt"));
+        draw();
+        CHECK(click(dk, "files.addlib"));
+        dk.files_wait();
+        CHECK(dk.schedule().library.find("notes") == nullptr);
+
+        // A new folder, and a move to the trash (never a delete).
+        draw();
+        CHECK(click(dk, "files.row.notes.txt")); // picked: clicking again keeps it picked
+        CHECK(click(dk, "files.trash"));
+        CHECK(!fs::exists(inbox / "notes.txt"));
+        CHECK(fs::exists(dir / ".trash" / "notes.txt"));
+        draw();
+        CHECK(click(dk, "files.field.14"));
+        type(dk, "Promos");
+        press(dk, KEY_ENTER);
+        CHECK(fs::is_directory(inbox / "Promos"));
+
+        // Send the sound file to Studio B; it lands in its drop box.
+        draw();
+        CHECK(click(dk, "files.row.Morning Tone.wav"));
+        draw();
+        CHECK(click(dk, "files.send"));
+        dk.files_wait();
+        CHECK(fs::exists(far / "Morning Tone.wav") && fs::file_size(far / "Morning Tone.wav") == wav.size());
+
+        // Open Studio B: its shares, then the share's files; copy one here.
+        draw();
+        CHECK(click(dk, "files.place.Studio B"));
+        dk.files_wait();
+        names = dk.files_names();
+        CHECK_EQ(names.size(), 1u);
+        draw();
+        CHECK(!names.empty() && click(dk, "files.row." + names[0]));
+        draw();
+        CHECK(!names.empty() && click(dk, "files.row." + names[0])); // a picked folder opens
+        dk.files_wait();
+        names = dk.files_names();
+        CHECK(std::find(names.begin(), names.end(), "from-studio.wav") != names.end());
+        draw();
+        CHECK(click(dk, "files.row.from-studio.wav"));
+        draw();
+        CHECK(click(dk, "files.copyhere"));
+        dk.files_wait();
+        CHECK(fs::exists(media / "from-studio.wav") && fs::file_size(media / "from-studio.wav") == wav.size());
+        draw();
+        CHECK(click(dk, "files.trash")); // files on other nodes are never removed from here
+        CHECK(fs::exists(far / "from-studio.wav"));
+        peer.stop();
+        fs::remove_all(dir);
     }
 
     CHECK_DONE();

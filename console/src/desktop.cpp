@@ -7,6 +7,7 @@
 // clickable in the last frame drawn.
 #include "playplay/console/desktop.hpp"
 
+#include "files.hpp"
 #include "spot_lab.hpp"
 #include "star_edit.hpp"
 #include "playplay/gfx/pixels.hpp"
@@ -21,6 +22,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <filesystem>
 #include <fstream>
 #include <sstream>
 
@@ -95,6 +97,7 @@ const char* app_blurb(App a) {
     case App::Recipes: return "What an hour is made of";
     case App::StarEdit: return "Cut video: timeline, titles and a model to ask";
     case App::SpotLab: return "Make an ad, promo or PSA from a short brief";
+    case App::Files: return "Files here and on the mesh: copy, send, ingest";
     }
     return "";
 }
@@ -113,6 +116,7 @@ Colour app_colour(App a) {
     case App::Recipes: return {200, 90, 150, 255};
     case App::StarEdit: return {240, 200, 40, 255};
     case App::SpotLab: return {235, 95, 70, 255};
+    case App::Files: return {70, 180, 210, 255};
     }
     return kDim;
 }
@@ -131,6 +135,7 @@ const char* app_letter(App a) {
     case App::Recipes: return "R";
     case App::StarEdit: return "E";
     case App::SpotLab: return "A";
+    case App::Files: return "F";
     }
     return "?";
 }
@@ -145,6 +150,7 @@ const std::vector<Group>& groups() {
         {"INPUTS", {App::BrowserInputs, App::WebPage}},
         {"SCHEDULE", {App::Grid, App::HourLog, App::Recipes}},
         {"MAKE", {App::StarEdit, App::SpotLab}},
+        {"FILES", {App::Files}},
         {"OUTPUTS", {App::Cast}},
         {"SYSTEM", {App::Health}},
     };
@@ -204,6 +210,7 @@ std::string read_first_line(const char* path) {
 enum Field : int {
     L3Name, L3Title, CrawlText, BrowserUrl, WebUrl, EditAsk, EditPath,
     SpotName, SpotHeadline, SpotPoints, SpotAction, SpotContact,
+    FilesPath, FilesFilter, FilesName,
 };
 
 // What a clickable place does.
@@ -255,6 +262,10 @@ enum class Act : std::uint8_t {
     EditMute,   // value = track
     EditLock,   // value = track
     SpotBtn,    // value = what (see click_hot)
+    FilesBtn,   // value = what (see click_hot)
+    FilesRow,   // value = row: pick it (a picked folder: open it)
+    FilesPick,  // value = row: add to or take from the picked files
+    FilesPlace, // value = place index
 };
 
 } // namespace
@@ -273,6 +284,7 @@ const char* app_name(App a) noexcept {
     case App::Recipes: return "Recipes";
     case App::StarEdit: return "Star Edit";
     case App::SpotLab: return "Spot Lab";
+    case App::Files: return "Files";
     }
     return "";
 }
@@ -383,7 +395,17 @@ Desktop::Desktop(DesktopConfig cfg)
     : cfg_(std::move(cfg)), mv_(std::make_unique<Multiviewer>()), f_(std::make_unique<Fonts>()),
       web_(std::make_unique<Web>()), sc_(std::make_unique<Sched>()),
       se_(std::make_unique<detail::StarEdit>(cfg_.edit_project, cfg_.ai_key_file)),
-      sl_(std::make_unique<detail::SpotLab>(cfg_.spot_folder, cfg_.ai_key_file)) {
+      sl_(std::make_unique<detail::SpotLab>(cfg_.spot_folder, cfg_.ai_key_file)),
+      fm_(std::make_unique<detail::Files>(detail::FilesSetup{cfg_.files_home, cfg_.media_folder, sl_->root(),
+                                                             [&] {
+                                                                 if (!cfg_.edit_project.empty())
+                                                                     return std::filesystem::path(cfg_.edit_project)
+                                                                         .parent_path()
+                                                                         .string();
+                                                                 const char* h = std::getenv("HOME");
+                                                                 return std::string(h && *h ? h : "/tmp") + "/StarEdit";
+                                                             }(),
+                                                             cfg_.mesh_config})) {
     spot_fields();
     sc_->path = cfg_.schedule_path;
     sc_->today = cfg_.today ? *cfg_.today : station_today();
@@ -443,6 +465,34 @@ const std::string& Desktop::spot_status() const { return sl_->status; }
 void Desktop::spot_wait() {
     sl_->wait();
     spot_fields();
+}
+
+void Desktop::files_go(const std::string& path) {
+    fm_->go_path(path);
+    files_top_ = 0;
+}
+std::vector<std::string> Desktop::files_names() const {
+    std::vector<std::string> out;
+    for (std::size_t i : fm_->shown())
+        out.push_back(fm_->rows()[i].name);
+    return out;
+}
+const std::string& Desktop::files_status() const { return fm_->status; }
+const std::string& Desktop::files_media() const { return fm_->media_dir(); }
+void Desktop::files_wait() {
+    fm_->wait();
+    files_take();
+}
+
+void Desktop::files_take() {
+    int n = 0;
+    for (sched::Asset& a : fm_->take_assets())
+        if (sc_->s.library.add(std::move(a)))
+            ++n;
+    if (n) {
+        sc_->changed();
+        sc_->status = std::to_string(n) + (n == 1 ? " file" : " files") + " added to the library from Files";
+    }
 }
 
 void Desktop::spot_fields() {
@@ -600,6 +650,7 @@ void Desktop::place_default(Win& w) {
     case App::Recipes: f = {0.60, 0.30, 0.38, 0.66}; break;
     case App::StarEdit: f = {0.015, 0.02, 0.97, 0.96}; break;
     case App::SpotLab: f = {0.04, 0.03, 0.92, 0.93}; break;
+    case App::Files: f = {0.06, 0.04, 0.84, 0.90}; break;
     }
     w.x = std::int32_t(f.x * W);
     w.y = std::int32_t(f.y * H);
@@ -956,6 +1007,130 @@ void Desktop::click_hot(const Hot& h) {
         }
         break;
     }
+    case Act::FilesBtn: {
+        detail::Files& F = *fm_;
+        static const char* const cats[] = {"program", "promo", "ad", "psa", "music", "id"};
+        const std::uint32_t v = h.value;
+        const auto places = F.places();
+        std::vector<detail::Place> nodes;
+        for (const auto& p : places)
+            if (p.mesh())
+                nodes.push_back(p);
+        auto picked_files = [&] {
+            std::vector<detail::FileRow> out;
+            for (auto& r : F.picked_rows())
+                if (!r.dir)
+                    out.push_back(r);
+            return out;
+        };
+        if (v >= 30 && v < 36) {
+            files_cat_ = cats[v - 30];
+            break;
+        }
+        switch (v) {
+        case 0: F.back(); files_top_ = 0; break;
+        case 1: F.up(); files_top_ = 0; break;
+        case 2: F.refresh(); break;
+        case 3: F.find_nodes(); break;
+        case 4: case 5: case 6: {
+            const detail::SortBy by = v == 4 ? detail::SortBy::Name : v == 5 ? detail::SortBy::Size : detail::SortBy::Date;
+            if (F.sort == by)
+                F.descending = !F.descending;
+            else {
+                F.sort = by;
+                F.descending = by != detail::SortBy::Name; // biggest and newest first
+            }
+            files_top_ = 0;
+            break;
+        }
+        case 7: files_top_ = files_top_ > 20 ? files_top_ - 20 : 0; break;
+        case 8: files_top_ += 20; break;
+        case 10: F.ingest(files_cat_); break;
+        case 11: F.add_to_library(files_cat_); break;
+        case 12: F.copy_here(); break;
+        case 13:
+            if (nodes.empty())
+                F.status = F.mesh_ready() ? "No nodes yet: press Find nodes" : "Set up the mesh config to reach other nodes";
+            else
+                F.send_to(nodes[files_node_ % nodes.size()]);
+            break;
+        case 14: if (!nodes.empty()) files_node_ = (files_node_ + 1) % nodes.size(); break;
+        case 15:
+            if (F.new_folder(fields_[FilesName]))
+                fields_[FilesName].clear();
+            break;
+        case 16: {
+            const auto rows = F.picked_rows();
+            if (rows.size() != 1)
+                F.status = "Pick one file or folder to rename";
+            else if (F.rename(rows[0].path, fields_[FilesName]))
+                fields_[FilesName].clear();
+            break;
+        }
+        case 17: {
+            const auto rows = F.picked_rows();
+            if (rows.empty())
+                F.status = "Pick what to move to the trash first";
+            int moved = 0;
+            for (const auto& r : rows)
+                moved += F.to_trash(r.path) ? 1 : 0;
+            if (moved > 1)
+                F.status = "Moved " + std::to_string(moved) + " items to the trash folder";
+            break;
+        }
+        case 18:
+            F.auto_ingest = !F.auto_ingest;
+            F.watch_category = files_cat_;
+            F.status = F.auto_ingest ? "Watching " + F.watch_dir() + ": new video and sound go in as " + files_cat_
+                                     : "Stopped watching for new files";
+            break;
+        case 19: {
+            const auto files = picked_files();
+            if (F.place().mesh())
+                F.status = "Copy it here first, then open it in Star Edit";
+            else if (files.empty())
+                F.status = "Pick a file to open in Star Edit";
+            else {
+                for (const auto& r : files)
+                    se_->open_path(r.path);
+                open(App::StarEdit);
+            }
+            break;
+        }
+        case 20:
+            if (!F.picked.empty())
+                F.picked.clear();
+            else
+                for (std::size_t i : F.shown())
+                    F.picked.insert(F.rows()[i].path);
+            break;
+        default: break;
+        }
+        break;
+    }
+    case Act::FilesRow:
+    case Act::FilesPick: {
+        detail::Files& F = *fm_;
+        if (h.value >= F.rows().size())
+            break;
+        const detail::FileRow r = F.rows()[h.value];
+        if (h.act == Act::FilesPick)
+            F.toggle_pick(r.path);
+        else if (r.dir && F.picked.size() == 1 && F.picked.count(r.path)) {
+            F.open(r);
+            files_top_ = 0;
+        } else
+            F.pick_only(r.path);
+        break;
+    }
+    case Act::FilesPlace: {
+        const auto places = fm_->places();
+        if (h.value < places.size()) {
+            fm_->go(places[h.value], places[h.value].path);
+            files_top_ = 0;
+        }
+        break;
+    }
     case Act::EditMedia: se_->picked_media = h.value; break;
     case Act::EditClip: {
         int t = 0;
@@ -1152,6 +1327,23 @@ void Desktop::submit_field(int field) {
     case SpotContact:
         spot_brief();
         break;
+    case FilesPath:
+        fm_->go_path(fields_[FilesPath]);
+        edited_[FilesPath] = false;
+        files_top_ = 0;
+        focus_field_ = -1;
+        break;
+    case FilesFilter:
+        focus_field_ = -1;
+        break;
+    case FilesName: {
+        // One thing picked: rename it. Nothing picked: a new folder.
+        const auto rows = fm_->picked_rows();
+        const bool ok = rows.size() == 1 ? fm_->rename(rows[0].path, fields_[FilesName]) : fm_->new_folder(fields_[FilesName]);
+        if (ok)
+            fields_[FilesName].clear();
+        break;
+    }
     default:
         break;
     }
@@ -1322,6 +1514,17 @@ void Desktop::draw(Frame& screen, const Switcher& sw, const State& st) {
         se_->tick(now_ns());
     else
         se_->play(0);
+    // Files: finished listings and copies, the watch folder, and what the
+    // path and filter boxes say.
+    fm_->poll();
+    fm_->tick(now_ns() / 1'000'000);
+    files_take();
+    if (focus_field_ != FilesPath && !edited_[FilesPath])
+        fields_[FilesPath] = fm_->dir();
+    if (fm_->filter != fields_[FilesFilter]) {
+        fm_->filter = fields_[FilesFilter];
+        files_top_ = 0;
+    }
     hot_.clear();
     draw_background(screen);
     for (auto& w : wins_)
@@ -2506,6 +2709,253 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
         }
 
         put(sf, m, VH - status_h + m / 2, clip_text(sf, L.status, VW - 2 * m), kDim);
+        break;
+    }
+
+    case App::Files: {
+        detail::Files& F = *fm_;
+        const Colour lit = app_colour(App::Files);
+        const std::uint32_t lh = text ? sf.line_height() : 12;
+        const std::uint32_t gap = std::max(4u, m / 2);
+        const std::uint32_t status_h = lh + m;
+        const std::uint32_t xfer_h = 3 * (lh + 4) + gap;
+        const std::uint32_t act_h = 2 * (bh + gap);
+        auto bw_of = [&](const std::string& s) {
+            return (text ? uf.measure(s) : std::uint32_t(8 * s.size())) + 2 * m;
+        };
+        auto size_text = [](std::uint64_t b) {
+            static const char* const units[] = {"B", "KB", "MB", "GB", "TB"};
+            double d = double(b);
+            int u = 0;
+            while (d >= 1024 && u < 4) {
+                d /= 1024;
+                ++u;
+            }
+            char out[32];
+            std::snprintf(out, sizeof out, u == 0 ? "%.0f %s" : "%.1f %s", d, units[u]);
+            return std::string(out);
+        };
+        auto when_text = [](std::int64_t ms) {
+            if (ms <= 0)
+                return std::string();
+            const std::time_t t = std::time_t(ms / 1000);
+            std::tm tm{};
+            localtime_r(&t, &tm);
+            char out[32];
+            std::snprintf(out, sizeof out, "%s %d %d %02d:%02d", kMonthShort[tm.tm_mon], tm.tm_mday, tm.tm_year + 1900,
+                          tm.tm_hour, tm.tm_min);
+            return std::string(out);
+        };
+
+        // Row 1: where to go, and the filter.
+        std::uint32_t x = m, y = m;
+        struct Nav {
+            const char* label;
+            std::uint32_t value;
+            const char* key;
+        };
+        for (const Nav& b : {Nav{"Back", 0, "back"}, Nav{"Up", 1, "up"}, Nav{"Refresh", 2, "refresh"}}) {
+            const std::uint32_t bw = bw_of(b.label);
+            button({x, y, bw, bh}, b.label, Act::FilesBtn, b.value, b.key);
+            x += bw + gap;
+        }
+        const std::uint32_t filter_w = std::max(140u, VW / 5);
+        if (VW > x + filter_w + gap + m + 60)
+            field({x, y, VW - x - filter_w - gap - m, bh}, FilesPath,
+                  F.place().mesh() ? "Its disks: pick one" : "Type a folder and press Enter");
+        field({VW > filter_w + m ? VW - filter_w - m : 0, y, filter_w, bh}, FilesFilter, "Filter by name");
+        y += bh + gap;
+        const std::uint32_t body_top = y;
+        const std::uint32_t body_bot = VH > status_h + xfer_h + act_h + m + body_top + bh ? VH - status_h - xfer_h - act_h - m
+                                                                                          : body_top + bh;
+
+        // The places: this box, then the mesh's nodes.
+        const std::uint32_t left_w = std::max(170u, VW * 19 / 100);
+        const auto places = F.places();
+        std::uint32_t ly = body_top;
+        put(sf, m, ly, "THIS BOX", kFaint);
+        ly += lh + 2;
+        bool mesh_seen = false;
+        auto mesh_header = [&] {
+            ly += gap;
+            put(sf, m, ly, "MESH", kFaint);
+            ly += lh + 2;
+            mesh_seen = true;
+        };
+        const std::uint32_t place_h = std::max(lh + 8, bh * 4 / 5);
+        for (std::size_t i = 0; i < places.size(); ++i) {
+            const detail::Place& p = places[i];
+            if (p.mesh() && !mesh_seen)
+                mesh_header();
+            if (ly + 2 * place_h + gap > body_bot)
+                break;
+            const bool here = p.name == F.place().name && p.peer == F.place().peer;
+            const std::string label = clip_text(uf, p.relay ? p.name + " (bridge only)" : p.name, left_w - m);
+            button({m, ly, left_w, place_h}, label, Act::FilesPlace, std::uint32_t(i), "place." + p.name,
+                   here ? std::optional<Colour>(lit) : std::nullopt);
+            ly += place_h + 3;
+        }
+        if (!mesh_seen) {
+            mesh_header();
+            put(sf, m, ly, F.mesh_ready() ? "No nodes yet" : "The mesh isn't set up", kDim);
+            ly += lh + 4;
+        }
+        if (ly + place_h <= body_bot)
+            button({m, ly, left_w, place_h}, "Find nodes", Act::FilesBtn, 3, "findnodes");
+
+        // The folder: a header that sorts, then one row per item.
+        const std::uint32_t lx = m + left_w + m;
+        const std::uint32_t lw = VW > lx + m ? VW - lx - m : 0;
+        const std::uint32_t box_w = lh + 6;
+        const std::uint32_t size_w = text ? sf.measure("1023.9 MB") + m : 90;
+        const std::uint32_t date_w = text ? sf.measure("Sep 30 2026 23:59") + m : 140;
+        const std::uint32_t kind_w = text ? sf.measure("project") + m : 70;
+        const std::uint32_t name_w = lw > box_w + size_w + date_w + kind_w ? lw - box_w - size_w - date_w - kind_w : 60;
+        const std::uint32_t name_x = lx + box_w, size_x = name_x + name_w, date_x = size_x + size_w,
+                            kind_x = date_x + date_w;
+        auto sort_label = [&](const char* label, detail::SortBy by) {
+            std::string s = label;
+            if (F.sort == by)
+                s += F.descending ? " v" : " ^";
+            return s;
+        };
+        const std::uint32_t head_h = lh + 8;
+        button({name_x, body_top, name_w - 2, head_h}, sort_label("Name", detail::SortBy::Name), Act::FilesBtn, 4,
+               "sort.name", F.sort == detail::SortBy::Name ? std::optional<Colour>(kTitleOn) : std::nullopt);
+        button({size_x, body_top, size_w - 2, head_h}, sort_label("Size", detail::SortBy::Size), Act::FilesBtn, 5,
+               "sort.size", F.sort == detail::SortBy::Size ? std::optional<Colour>(kTitleOn) : std::nullopt);
+        button({date_x, body_top, date_w - 2, head_h}, sort_label("Modified", detail::SortBy::Date), Act::FilesBtn, 6,
+               "sort.date", F.sort == detail::SortBy::Date ? std::optional<Colour>(kTitleOn) : std::nullopt);
+        put(sf, kind_x + m / 2, body_top + 4, "Kind", kDim);
+
+        const std::uint32_t row_h = lh + 6;
+        const std::uint32_t list_top = body_top + head_h + 3;
+        const std::uint32_t foot_h = bh;
+        const std::uint32_t fit = body_bot > list_top + foot_h + gap ? (body_bot - list_top - foot_h - gap) / row_h : 0;
+        const auto shown = F.shown();
+        if (files_top_ + fit > shown.size())
+            files_top_ = shown.size() > fit ? shown.size() - fit : 0;
+        std::uint32_t ry = list_top;
+        if (F.listing()) {
+            put(sf, name_x, ry + 3, "Opening " + F.place().name + "...", kDim);
+        } else if (shown.empty()) {
+            put(sf, name_x, ry + 3, F.filter.empty() ? "Nothing here" : "Nothing here matches the filter", kDim);
+        }
+        for (std::size_t k = files_top_; !F.listing() && k < shown.size() && k < files_top_ + fit; ++k) {
+            const detail::FileRow& r = F.rows()[shown[k]];
+            const bool on = F.picked.count(r.path) != 0;
+            if (on)
+                gfx::fill_rect_bgra(v, {lx, ry, lw, row_h}, shade(lit, 42));
+            else if (k % 2 == 1)
+                gfx::fill_rect_bgra(v, {lx, ry, lw, row_h}, {26, 29, 38, 255});
+            const core::Rect box{lx + 3, ry + 3, row_h - 6, row_h - 6};
+            gfx::fill_rect_bgra(v, box, on ? lit : kField);
+            frame_rect(v, box, 1, on ? kText : kBorderOff);
+            hot({lx, ry, box_w, row_h}, Act::FilesPick, std::uint32_t(shown[k]), "pick." + r.name);
+            const Colour nc = r.dir ? lit : kText;
+            put(sf, name_x + m / 2, ry + 3, clip_text(sf, r.dir ? r.name + "/" : r.name, name_w - m), nc);
+            if (!r.dir || r.size)
+                put(sf, size_x + m / 2, ry + 3, r.dir ? size_text(r.size) + " free" : size_text(r.size), kDim);
+            put(sf, date_x + m / 2, ry + 3, when_text(r.mtime_ms), kDim);
+            put(sf, kind_x + m / 2, ry + 3, r.kind, kFaint);
+            hot({name_x, ry, lw - box_w, row_h}, Act::FilesRow, std::uint32_t(shown[k]), "row." + r.name);
+            ry += row_h;
+        }
+        {
+            const std::uint32_t fy = body_bot - foot_h;
+            std::string count;
+            if (!shown.empty())
+                count = std::to_string(files_top_ + 1) + "-" + std::to_string(std::min(shown.size(), files_top_ + fit)) +
+                        " of " + std::to_string(shown.size()) +
+                        (F.picked.empty() ? std::string() : ", " + std::to_string(F.picked.size()) + " picked");
+            put(sf, lx, fy + (bh > lh ? (bh - lh) / 2 : 0), count, kDim);
+            std::uint32_t fx = lx + lw;
+            for (const Nav& b : {Nav{F.picked.empty() ? "Pick all" : "Clear picks", 20, "pickall"},
+                                 Nav{"Page down", 8, "pagedown"}, Nav{"Page up", 7, "pageup"}}) {
+                const std::uint32_t bw = bw_of(b.label);
+                if (fx < lx + bw + gap)
+                    break;
+                fx -= bw;
+                button({fx, fy, bw, foot_h}, b.label, Act::FilesBtn, b.value, b.key);
+                fx -= gap;
+            }
+        }
+
+        // What to do with the picked files.
+        static const char* const cats[] = {"program", "promo", "ad", "psa", "music", "id"};
+        y = body_bot + m;
+        x = m;
+        auto act = [&](const std::string& label, std::uint32_t value, const std::string& key, bool on = false) {
+            const std::uint32_t bw = bw_of(label);
+            if (x + bw > VW)
+                return;
+            button({x, y, bw, bh}, label, Act::FilesBtn, value, key, on ? std::optional<Colour>(lit) : std::nullopt);
+            x += bw + gap;
+        };
+        put(sf, x, y + (bh > lh ? (bh - lh) / 2 : 0), "Ingest as", kDim);
+        x += (text ? sf.measure("Ingest as") : 70) + gap;
+        for (std::uint32_t i = 0; i < 6; ++i)
+            act(cats[i], 30 + i, std::string("cat.") + cats[i], files_cat_ == cats[i]);
+        x += gap;
+        act("Ingest", 10, "ingest");
+        act("Add to schedule", 11, "addlib");
+        act("Open in Star Edit", 19, "staredit");
+        act(F.auto_ingest ? "Watching for new files" : "Watch for new files", 18, "watch", F.auto_ingest);
+        y += bh + gap;
+        x = m;
+        std::vector<const detail::Place*> nodes;
+        for (const auto& p : places)
+            if (p.mesh())
+                nodes.push_back(&p);
+        if (F.place().mesh())
+            act("Copy here", 12, "copyhere");
+        act(nodes.empty() ? std::string("Send to: no nodes") : "Send to: " + nodes[files_node_ % nodes.size()]->name, 14,
+            "sendto");
+        act("Send", 13, "send");
+        x += gap;
+        {
+            const std::uint32_t name_box = std::max(140u, VW / 7);
+            if (x + name_box < VW) {
+                field({x, y, name_box, bh}, FilesName, "New name");
+                x += name_box + gap;
+            }
+        }
+        act("New folder", 15, "newfolder");
+        act("Rename", 16, "rename");
+        act("To trash", 17, "trash");
+
+        // The jobs, newest first.
+        y += bh + gap;
+        const auto xfers = F.transfers();
+        const std::uint32_t bar_w = std::max(90u, VW / 10);
+        int shown_x = 0;
+        for (auto it = xfers.rbegin(); it != xfers.rend() && shown_x < 3; ++it, ++shown_x) {
+            const detail::Transfer& t = *it;
+            const std::uint32_t ty = y + std::uint32_t(shown_x) * (lh + 4);
+            gfx::fill_rect_bgra(v, {m, ty + 2, bar_w, lh - 2}, kField);
+            Colour c = kAccent;
+            std::uint64_t done = t.done, total = t.total;
+            if (t.state == detail::Transfer::State::Done) {
+                c = kGreen;
+                done = total = 1;
+            } else if (t.state == detail::Transfer::State::Failed) {
+                c = kRed;
+                done = total = 1;
+            }
+            if (total)
+                gfx::fill_rect_bgra(v, {m, ty + 2, std::uint32_t(std::min<std::uint64_t>(bar_w, bar_w * done / total)), lh - 2},
+                                    c);
+            std::string line = t.what;
+            if (t.state == detail::Transfer::State::Waiting)
+                line += ": waiting";
+            else if (t.state == detail::Transfer::State::Running && t.total)
+                line += ": " + std::to_string(t.done * 100 / t.total) + "%";
+            else if (!t.note.empty())
+                line += ": " + t.note;
+            put(sf, m + bar_w + m, ty, clip_text(sf, line, VW > bar_w + 3 * m ? VW - bar_w - 3 * m : 0),
+                t.state == detail::Transfer::State::Failed ? kRed : kDim);
+        }
+        put(sf, m, VH - status_h + m / 2, clip_text(sf, F.status, VW - 2 * m), kDim);
         break;
     }
 

@@ -14,10 +14,13 @@
         }                                                                                          \
     } while (0)
 #include "playplay/edit/json.hpp"
+#include "playplay/edit/probe.hpp"
 #include "playplay/edit/project.hpp"
 #include "playplay/edit/zip.hpp"
 
 #include <cstdio>
+#include <fstream>
+#include <vector>
 #include <cstdlib>
 #include <string>
 #include <unistd.h>
@@ -302,6 +305,86 @@ void files() {
     rmdir(dir);
 }
 
+// Lengths from file headers, without decoding anything.
+void probing() {
+    char dir[] = "/tmp/pp-probe-XXXXXX";
+    CHECK(mkdtemp(dir) != nullptr);
+    const std::string d = dir;
+    auto put = [](const std::string& path, const std::vector<unsigned char>& b) {
+        std::ofstream f(path, std::ios::binary);
+        f.write(reinterpret_cast<const char*>(b.data()), static_cast<std::streamsize>(b.size()));
+    };
+    auto be32 = [](std::vector<unsigned char>& b, std::uint32_t v) {
+        for (int s = 24; s >= 0; s -= 8)
+            b.push_back(static_cast<unsigned char>(v >> s));
+    };
+    auto le32 = [](std::vector<unsigned char>& b, std::uint32_t v) {
+        for (int s = 0; s <= 24; s += 8)
+            b.push_back(static_cast<unsigned char>(v >> s));
+    };
+    auto tag = [](std::vector<unsigned char>& b, const char* t) { b.insert(b.end(), t, t + 4); };
+
+    // MP4: ftyp, mdat, then moov holding mvhd (timescale 600, 18000 = 30 s).
+    std::vector<unsigned char> mp4;
+    be32(mp4, 16); tag(mp4, "ftyp"); tag(mp4, "isom"); be32(mp4, 0);
+    be32(mp4, 16); tag(mp4, "mdat"); be32(mp4, 0); be32(mp4, 0);
+    be32(mp4, 8 + 8 + 20); tag(mp4, "moov");
+    be32(mp4, 8 + 20); tag(mp4, "mvhd");
+    be32(mp4, 0); be32(mp4, 0); be32(mp4, 0); be32(mp4, 600); be32(mp4, 18000);
+    put(d + "/clip.mp4", mp4);
+    auto p = probe_media(d + "/clip.mp4");
+    CHECK(p.container == "mp4");
+    CHECK_EQ(p.length_ms, 30000);
+
+    // WAV: 48 kHz 16-bit stereo, 2.5 s of silence.
+    std::vector<unsigned char> wav;
+    const std::uint32_t data = 48000 * 4 * 5 / 2;
+    tag(wav, "RIFF"); le32(wav, 36 + data); tag(wav, "WAVE");
+    tag(wav, "fmt "); le32(wav, 16);
+    wav.push_back(1); wav.push_back(0); wav.push_back(2); wav.push_back(0);
+    le32(wav, 48000); le32(wav, 48000 * 4); wav.push_back(4); wav.push_back(0); wav.push_back(16); wav.push_back(0);
+    tag(wav, "data"); le32(wav, data);
+    wav.resize(wav.size() + data, 0);
+    put(d + "/voice.wav", wav);
+    p = probe_media(d + "/voice.wav");
+    CHECK(p.container == "wav");
+    CHECK_EQ(p.length_ms, 2500);
+
+    // Transport stream: PCR on PID 0x100, 4 s apart.
+    std::vector<unsigned char> ts;
+    auto packet = [&](bool pcr, std::uint64_t base) {
+        std::vector<unsigned char> t(188, 0xff);
+        t[0] = 0x47; t[1] = 0x01; t[2] = 0x00;
+        if (pcr) {
+            t[3] = 0x30; t[4] = 7; t[5] = 0x10;
+            t[6] = static_cast<unsigned char>(base >> 25); t[7] = static_cast<unsigned char>(base >> 17);
+            t[8] = static_cast<unsigned char>(base >> 9); t[9] = static_cast<unsigned char>(base >> 1);
+            t[10] = static_cast<unsigned char>((base & 1) << 7); t[11] = 0;
+        } else {
+            t[3] = 0x10;
+        }
+        ts.insert(ts.end(), t.begin(), t.end());
+    };
+    packet(true, 90000);
+    for (int i = 0; i < 50; ++i)
+        packet(false, 0);
+    packet(true, 90000 * 5);
+    put(d + "/air.ts", ts);
+    p = probe_media(d + "/air.ts");
+    CHECK(p.container == "ts");
+    CHECK_EQ(p.length_ms, 4000);
+
+    put(d + "/junk.mp4", {1, 2, 3});
+    CHECK_EQ(probe_media(d + "/junk.mp4").length_ms, 0);
+    CHECK_EQ(probe_media(d + "/missing.mp4").length_ms, 0);
+    CHECK(media_kind("A.MOV") == "video" && media_kind("x.wav") == "audio");
+    CHECK(media_kind("logo.png") == "image" && media_kind("cut.starproj") == "project");
+    CHECK(media_kind("notes") == "other");
+    for (const char* f : {"/clip.mp4", "/voice.wav", "/air.ts", "/junk.mp4"})
+        std::remove((d + f).c_str());
+    rmdir(dir);
+}
+
 } // namespace
 
 int main() {
@@ -313,5 +396,6 @@ int main() {
     cuts_and_deletes();
     speed_and_transitions();
     files();
+    probing();
     CHECK_DONE();
 }

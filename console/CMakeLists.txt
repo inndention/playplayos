@@ -5,11 +5,11 @@
 # library so the tests can drive them; the program adds the screen (DRM/KMS
 # through libdrm) and the keyboard (evdev).
 include(GNUInstallDirs)
-add_library(playplay_console src/switcher.cpp src/multiview.cpp src/control.cpp src/page.cpp src/desktop.cpp src/cast_hub.cpp src/star_edit.cpp src/spot_lab.cpp)
+add_library(playplay_console src/switcher.cpp src/multiview.cpp src/control.cpp src/page.cpp src/desktop.cpp src/cast_hub.cpp src/star_edit.cpp src/spot_lab.cpp src/files.cpp)
 add_library(playplay::console ALIAS playplay_console)
 target_include_directories(playplay_console PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
-target_link_libraries(playplay_console PUBLIC playplay::gfx playplay::link playplay::cast playplay::sched playplay::edit playplay::spot Threads::Threads PRIVATE playplay_warnings)
+target_link_libraries(playplay_console PUBLIC playplay::gfx playplay::link playplay::cast playplay::sched playplay::edit playplay::spot playplay::mesh Threads::Threads PRIVATE playplay_warnings)
 target_compile_definitions(playplay_console PRIVATE
   PLAYPLAY_CONSOLE_SHARE_DIR="${CMAKE_INSTALL_FULL_DATADIR}/playplay/console")
 

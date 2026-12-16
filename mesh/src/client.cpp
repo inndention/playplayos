@@ -158,6 +158,10 @@ std::optional<json::Value> browse(const std::string& peer, const std::string& to
     return get_json(trim_slash(peer) + "/api/browse?path=" + url_encode(path), token, error);
 }
 
+std::optional<json::Value> drives(const std::string& peer, const std::string& token, std::string* error) {
+    return get_json(trim_slash(peer) + "/api/drives", token, error);
+}
+
 std::optional<json::Value> nodes(const std::string& bridge, const std::string& token, std::string* error) {
     return get_json(trim_slash(bridge) + "/api/nodes", token, error);
 }

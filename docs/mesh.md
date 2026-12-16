@@ -65,6 +65,8 @@ share = spots:/var/lib/playplay/Spots
 # Where uploads with no folder go (default: the first rw share)
 dropbox = /var/lib/playplay/media
 port = 8899
+# Nodes the Files window should list even without the bridge
+node = Studio B:http://192.0.2.31:8899
 ```
 
 Other keys: `listen` (default `0.0.0.0`), `node_id`, `announce_s` (5),
@@ -83,3 +85,6 @@ playplay-mesh browse http://192.0.2.31:8899 media    # a folder on another node
 playplay-mesh pull http://192.0.2.31:8899 'D:\Clips\open.mp4' /var/lib/playplay/media/open.mp4
 playplay-mesh push http://192.0.2.31:8899 /var/lib/playplay/Spots/bakery.mp4 'D:\Dropbox' --conflict skip
 ```
+
+The console's Files window uses the same config for the token, the bridge
+and the `node` lines; see [Files](files.md).

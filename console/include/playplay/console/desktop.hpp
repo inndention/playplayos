@@ -40,12 +40,14 @@ enum class App : std::uint8_t {
     Recipes,  ///< hour recipes and their parts
     StarEdit, ///< the non-linear editor and its model harness
     SpotLab,  ///< the spot generator: brief, stages and review
+    Files,    ///< the file manager: this box, the mesh, ingest and sends
 };
-inline constexpr std::size_t kAppCount = 12;
+inline constexpr std::size_t kAppCount = 13;
 
 namespace detail {
 class StarEdit;
 class SpotLab;
+class Files;
 }
 
 /// The app's name as the launcher and taskbar show it.
@@ -70,6 +72,13 @@ struct DesktopConfig {
     /// Where Spot Lab keeps its spots, one folder each; empty =
     /// ~/PlayPlay/Spots.
     std::string spot_folder;
+    /// The file manager's home and media folders; empty = $HOME and
+    /// $HOME/Media. Ingest copies into the media folder.
+    std::string files_home;
+    std::string media_folder;
+    /// The mesh service's config (for the token, the bridge and the named
+    /// nodes); empty = /var/lib/playplay/mesh.conf.
+    std::string mesh_config;
 };
 
 /// One key from the keyboard, with the modifiers held at the time.
@@ -145,6 +154,15 @@ class Desktop {
     const std::string& spot_status() const;
     void spot_wait();
 
+    /// The file manager: open a folder on this box, the names it shows (in
+    /// order), its last message, and a wait for listings and copies to
+    /// finish (tests and scripted snapshots).
+    void files_go(const std::string& path);
+    std::vector<std::string> files_names() const;
+    const std::string& files_status() const;
+    const std::string& files_media() const;
+    void files_wait();
+
   private:
     struct Win;
     struct Hot;
@@ -185,6 +203,11 @@ class Desktop {
     std::unique_ptr<Sched> sc_;
     std::unique_ptr<detail::StarEdit> se_;
     std::unique_ptr<detail::SpotLab> sl_;
+    std::unique_ptr<detail::Files> fm_;
+    std::string files_cat_ = "program"; // what ingest files things as
+    std::size_t files_node_ = 0;        // which node Send goes to
+    std::size_t files_top_ = 0;         // first row shown
+    void files_take();                  // finished ingests into the library
     // Where the Star Edit timeline was drawn (screen pixels), for dragging.
     std::int32_t edit_x0_ = 0;          ///< x of view_start
     std::uint32_t edit_width_ = 0;
@@ -210,8 +233,9 @@ class Desktop {
 
     // Text boxes: which one has the keyboard (-1 = none) and their text.
     int focus_field_ = -1;
-    std::array<std::string, 12> fields_;
-    std::array<bool, 12> edited_{}; // typed into since last sent
+    static constexpr std::size_t kFields = 15;
+    std::array<std::string, kFields> fields_;
+    std::array<bool, kFields> edited_{}; // typed into since last sent
     std::int64_t frame_ = 0;
     std::vector<std::string> cast_ids_; // the Cast window's rows, last frame
 };

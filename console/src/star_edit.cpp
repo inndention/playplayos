@@ -2,6 +2,8 @@
 // Copyright (C) 2026 The PlayPlay OS authors
 #include "star_edit.hpp"
 
+#include "playplay/edit/probe.hpp"
+
 #include <linux/input-event-codes.h>
 
 #include <algorithm>
@@ -369,9 +371,13 @@ void StarEdit::open_path(const std::string& raw) {
     for (const char* i : image)
         if (ext == i)
             m.kind = ed::MediaKind::Image;
-    // The media reader fills in real lengths; until then sound and video
-    // come in at ten seconds and can be trimmed.
-    m.length = m.kind == ed::MediaKind::Image ? 0 : 10 * ed::kSecond;
+    // The length from the file's own headers; when they can't tell, sound
+    // and video come in at ten seconds and can be trimmed.
+    m.length = 0;
+    if (m.kind != ed::MediaKind::Image) {
+        const ed::Probe pr = ed::probe_media(p);
+        m.length = pr.length_ms > 0 ? pr.length_ms * 1000 : 10 * ed::kSecond;
+    }
     const std::string id = editor.import(std::move(m));
     const ed::Media* added = editor.project().find_media(id);
     const std::string name = added ? added->name : p;

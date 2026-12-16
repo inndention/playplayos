@@ -92,13 +92,15 @@ int main() {
     {
         std::string text = "# a comment\nname = test-box\nport = 0\ntoken = " + kToken +
                            "\nshare = media:" + media.string() + ":rw\nshare = library:" + ro.string() +
-                           "\nannounce_s = 7\n";
+                           "\nannounce_s = 7\nnode = Studio B:http://192.0.2.31:8899\n";
         std::string err;
         auto c = mesh::parse_config(text, &err);
         CHECK(c.has_value());
         CHECK(c && c->shares.size() == 2);
         CHECK(c && c->shares[0].writable && !c->shares[1].writable);
         CHECK(c && c->announce_s == 7);
+        CHECK(c && c->nodes.size() == 1 && c->nodes[0].name == "Studio B" && c->nodes[0].url == "http://192.0.2.31:8899");
+        CHECK(!mesh::parse_config("node = B:ftp://x\n", &err));
         CHECK(!mesh::parse_config("port = 70000\n", &err));
         CHECK(!mesh::parse_config("share = media:relative/path\n", &err));
         CHECK(!mesh::parse_config("nonsense\n", &err));
@@ -215,6 +217,8 @@ int main() {
         CHECK(!t["truncated"].as_bool());
 
         auto d = as_json(call("GET", base + "/api/drives"));
+        auto d2 = mesh::drives(base, kToken, &err);
+        CHECK(d2 && (*d2)["drives"].size() == 2);
         CHECK(d["drives"].size() == 2);
         CHECK(call("POST", base + "/api/exec", "{\"command\":\"id\"}").status == 403);
         CHECK(!as_json(call("GET", base + "/api/exec/status"))["enabled"].as_bool(true));

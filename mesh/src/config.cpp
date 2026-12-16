@@ -124,6 +124,16 @@ std::optional<Config> parse_config(std::string_view text, std::string* error) {
             if (!to_int(v, 1, 1000000, cap))
                 return fail("index_cap must be 1 to 1000000");
             c.index_cap = static_cast<std::size_t>(cap);
+        } else if (k == "node") {
+            auto a = v.find(':');
+            Node nd;
+            if (a == std::string::npos || a == 0)
+                return fail("node = NAME:http://host:port");
+            nd.name = trim(std::string_view(v).substr(0, a));
+            nd.url = trim(std::string_view(v).substr(a + 1));
+            if (nd.url.rfind("http://", 0) != 0 && nd.url.rfind("https://", 0) != 0)
+                return fail("a node's address must start with http://");
+            c.nodes.push_back(std::move(nd));
         } else if (k == "share") {
             // NAME:PATH[:rw]
             auto a = v.find(':');
