@@ -60,7 +60,7 @@ void usage() {
                  "                        [--click NAME,..] [--call \"ACTION {json}\"] [--pointer X,Y] [--multiviewer-only]\n"
                  "                        [--demo-screens] ...\n"
                  "       apps: multiviewer switcher graphics browser web health cast grid hour recipes edit spot files\n"
-                 "             assistant automations settings io cg\n");
+                 "             assistant automations settings io cg onair\n");
 }
 
 bool parse_size(const char* s, std::uint32_t& w, std::uint32_t& h) {
@@ -145,6 +145,8 @@ bool parse_apps(const std::string& s, std::vector<App>& out) {
             out.push_back(App::IO);
         else if (a == "cg")
             out.push_back(App::CG);
+        else if (a == "onair")
+            out.push_back(App::OnAir);
         else
             return false;
         at = comma + 1;
@@ -317,6 +319,7 @@ int main(int argc, char** argv) {
         }
     }
 
+    cfg.playout = true; // the On Air channel's source, after the cameras
     Switcher sw(cfg);
     std::string err;
     if (!sw.build(&err)) {
@@ -376,6 +379,7 @@ int main(int argc, char** argv) {
     io.attach(sw.cameras());
     desk.attach_io(&io);
     desk.attach_net(&net);
+    desk.attach_playout(sw.playout(), sw.video_desc());
     net.start();
     {
         const core::CpuPlan& plan = core::process_plan();

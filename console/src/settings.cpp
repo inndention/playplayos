@@ -430,6 +430,7 @@ ConsoleSettings ConsoleSettings::load(const std::string& path) {
         else if (k == "heal_recover_s" && n >= 1 && n <= 60) s.heal_recover_s = n;
         else if (k == "heal_text" && v.size() <= 80) s.heal_text = v;
         else if (k == "aircheck") s.aircheck = yes;
+        else if (k == "playout_follow") s.playout_follow = yes;
         else if (k == "aircheck_keep_h" && n >= 1 && n <= 2160) s.aircheck_keep_h = n;
         else if (k == "aircheck_segment_s" && n >= 10 && n <= 600) s.aircheck_segment_s = n;
         else if (k == "aircheck_max_gb" && d >= 0.1 && d <= 100000) s.aircheck_max_gb = d;
@@ -467,6 +468,7 @@ bool ConsoleSettings::save(const std::string& path, std::string* error) const {
         return std::string(b);
     };
     t += std::string("aircheck = ") + yn(aircheck) + "\n";
+    t += std::string("playout_follow = ") + yn(playout_follow) + "\n";
     t += "aircheck_keep_h = " + std::to_string(aircheck_keep_h) + "\n";
     t += "aircheck_segment_s = " + std::to_string(aircheck_segment_s) + "\n";
     t += "aircheck_max_gb = " + num(aircheck_max_gb) + "\n";

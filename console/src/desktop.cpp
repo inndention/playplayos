@@ -14,6 +14,7 @@
 #include "render_queue.hpp"
 #include "star_edit.hpp"
 #include "playplay/console/brand.hpp"
+#include "playplay/console/playout.hpp"
 #include "playplay/gfx/image.hpp"
 #include "playplay/gfx/pixels.hpp"
 #include "playplay/edit/ai.hpp"
@@ -114,6 +115,7 @@ const char* app_blurb(App a) {
     case App::Settings: return "Model keys, the mesh, API token, clock, the assistant's limits";
     case App::IO: return "Cameras, control surfaces, devices and outputs";
     case App::CG: return "Graphics with animations in, out and loops";
+    case App::OnAir: return "The channel: on air now, the rundown, the library and the as-run";
     }
     return "";
 }
@@ -138,6 +140,7 @@ Colour app_colour(App a) {
     case App::Settings: return {140, 150, 165, 255};
     case App::IO: return {60, 200, 170, 255};
     case App::CG: return {230, 70, 150, 255};
+    case App::OnAir: return {225, 40, 50, 255};
     }
     return kDim;
 }
@@ -162,6 +165,7 @@ const char* app_letter(App a) {
     case App::Settings: return "*";
     case App::IO: return "I";
     case App::CG: return "T";
+    case App::OnAir: return "O";
     }
     return "?";
 }
@@ -210,7 +214,7 @@ struct Group {
 };
 const std::vector<Group>& groups() {
     static const std::vector<Group> g = {
-        {"AIR", {App::Switcher, App::Multiviewer, App::Graphics, App::CG}},
+        {"AIR", {App::OnAir, App::Switcher, App::Multiviewer, App::Graphics, App::CG}},
         {"INPUTS", {App::IO, App::BrowserInputs, App::WebPage}},
         {"SCHEDULE", {App::Grid, App::HourLog, App::Recipes}},
         {"MAKE", {App::StarEdit, App::SpotLab}},
@@ -333,6 +337,10 @@ enum class Act : std::uint8_t {
     IoBtn,      // the I/O window (see io_click)
     CgBtn,      // the CG editor (see cg_click)
     Plasma,     // the launcher's Plasma desktop button
+    OnAirBtn,   // the On Air window (see onair_click)
+    OnAirRow,   // value = rundown row: pick it
+    OnAirLib,   // value = library row * 2 + (1: play next, 0: add at the end)
+    OnAirCat,   // value = 0 all, else category index + 1
 };
 
 } // namespace
@@ -357,6 +365,7 @@ const char* app_name(App a) noexcept {
     case App::Settings: return "Settings";
     case App::IO: return "Inputs and outputs";
     case App::CG: return "CG editor";
+    case App::OnAir: return "On Air";
     }
     return "";
 }
@@ -544,6 +553,7 @@ Desktop::Desktop(DesktopConfig cfg)
     register_heal_actions();
     register_aircheck_actions();
     register_plasma_actions();
+    register_playout_actions();
     cache_setup();
 }
 
@@ -557,6 +567,7 @@ void Desktop::tick(const State& st) {
         want_crawl_.reset();
     act_->pump();
     ai_->tick();
+    onair_tick();
     for (auto it = chats_.begin(); it != chats_.end();) {
         it->second->tick();
         // A command-line conversation nobody has used for half an hour goes.
@@ -899,6 +910,7 @@ void Desktop::place_default(Win& w) {
     case App::Settings: f = {0.20, 0.05, 0.60, 0.86}; break;
     case App::IO: f = {0.12, 0.05, 0.72, 0.80}; break;
     case App::CG: f = {0.05, 0.04, 0.90, 0.90}; break;
+    case App::OnAir: f = {0.03, 0.03, 0.94, 0.92}; break;
     }
     w.x = std::int32_t(f.x * W);
     w.y = std::int32_t(f.y * H);
@@ -1421,6 +1433,23 @@ void Desktop::click_hot(const Hot& h) {
     case Act::SetBtn: settings_click(h.value); break;
     case Act::IoBtn: io_click(h.value); break;
     case Act::CgBtn: cg_click(h.value); break;
+    case Act::OnAirBtn: onair_click(h.value); break;
+    case Act::OnAirRow: po_pick_ = po_pick_ == int(h.value) ? -1 : int(h.value); break;
+    case Act::OnAirLib: {
+        const auto lib = onair_library();
+        if (po_ && h.value / 2 < lib.size()) {
+            if (po_->add(*lib[h.value / 2], h.value % 2 == 1))
+                alert("info", "Added " + (lib[h.value / 2]->title.empty() ? lib[h.value / 2]->id : lib[h.value / 2]->title) +
+                                  (h.value % 2 ? " to play next" : " to the end of the rundown"), "on air");
+        }
+        break;
+    }
+    case Act::OnAirCat: {
+        const auto cats = sc_->s.library.categories();
+        po_cat_ = h.value == 0 || h.value > cats.size() ? std::string() : cats[h.value - 1];
+        po_lib_page_ = 0;
+        break;
+    }
     case Act::AutoRow: {
         const auto items = auto_->list();
         const std::size_t row = h.value / 4;
@@ -1671,6 +1700,10 @@ void Desktop::submit_field(int field) {
         focus_field_ = -1;
         break;
     case FilesFilter:
+        focus_field_ = -1;
+        break;
+    case OnAirFind:
+        po_lib_page_ = 0;
         focus_field_ = -1;
         break;
     case FilesName: {
@@ -4157,6 +4190,222 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
                 }
         }
         put(sf, m, status_y, clip_text(sf, E.status, VW - 2 * m), kAccent);
+        break;
+    }
+
+    case App::OnAir: {
+        if (!po_) {
+            put(uf, m, m, "The playout channel isn't running on this console.", kDim);
+            break;
+        }
+        const PlayoutView pv = po_->view();
+        const Colour lit = app_colour(App::OnAir);
+        const std::uint32_t lh = text ? sf.line_height() : 12;
+        const std::uint32_t gap = std::max(4u, m / 2);
+        auto wide = [&](const std::string& t2) { return (text ? uf.measure(t2) : std::uint32_t(8 * t2.size())) + 2 * m; };
+        auto clock_at = [](std::int64_t ms) {
+            const std::time_t t = std::time_t(ms / 1000);
+            std::tm tm{};
+            localtime_r(&t, &tm);
+            char b[16];
+            std::snprintf(b, sizeof b, "%02d:%02d:%02d", tm.tm_hour, tm.tm_min, tm.tm_sec);
+            return std::string(b);
+        };
+        // ---- on air now: tally, title, clock and the progress bar.
+        const std::uint32_t top_h = std::max<std::uint32_t>(bh * 3, (text ? bf.line_height() : 14) * 2 + lh * 2 + 3 * m);
+        const std::uint32_t tw = std::max(90u, VW / 9);
+        const bool playing = pv.state == sched::RunState::Playing, held = pv.state == sched::RunState::Held;
+        const Colour tally = playing ? kRed : held ? Colour{230, 160, 20, 255} : Colour{60, 64, 76, 255};
+        gfx::fill_rect_bgra(v, {m, m, tw, top_h}, tally);
+        {
+            const char* word = playing ? "ON AIR" : held ? "HELD" : "OFF";
+            if (text)
+                bf.draw(v, std::int32_t(m + (tw > bf.measure(word) ? (tw - bf.measure(word)) / 2 : 2)),
+                        std::int32_t(m + (top_h + bf.ascender()) / 2 - 1), word, kText);
+        }
+        const std::uint32_t nx = m + tw + m;
+        const std::uint32_t bx = VW > m + 5 * (wide("DROP NEXT") + gap) ? VW - m - 3 * (wide("DROP NEXT") + gap) : nx + 200;
+        const std::uint32_t room = bx > nx + m ? bx - nx - m : 0;
+        std::uint32_t y = m;
+        if (pv.current) {
+            put(bf, nx, y, clip_text(bf, pv.current->title.empty() ? pv.current->id : pv.current->title, room), kText);
+            y += (text ? bf.line_height() : 14);
+            std::string sub = pv.current->category + (pv.current->manual ? "  added by hand" : "  from the schedule");
+            sub += "   started " + clock_at(pv.current->due);
+            put(sf, nx, y, clip_text(sf, sub, room), kDim);
+            y += lh + m / 2;
+            const std::string tc = sched::clock_text(pv.position) + " / " + sched::clock_text(pv.current->length) +
+                                   "      -" + sched::clock_text(pv.remaining);
+            put(bf, nx, y, tc, pv.remaining < 10'000 && playing ? kAccent : kText);
+            y += (text ? bf.line_height() : 14) + m / 2;
+            const std::uint32_t pw = room;
+            gfx::fill_rect_bgra(v, {nx, y, pw, std::max(6u, m / 2)}, {40, 44, 56, 255});
+            // An empty rect means "the whole frame" to fill_rect_bgra, so skip a bar at 0.
+            const std::uint32_t done =
+                pv.current->length > 0 && pv.position > 0
+                    ? std::uint32_t(std::uint64_t(pw) * std::uint64_t(pv.position) / std::uint64_t(pv.current->length))
+                    : 0;
+            if (done > 0)
+                gfx::fill_rect_bgra(v, {nx, y, done, std::max(6u, m / 2)}, playing ? kRed : tally);
+        } else {
+            put(bf, nx, y, "Nothing on air", kDim);
+            y += (text ? bf.line_height() : 14);
+            put(sf, nx, y, pv.next.empty() ? "The rundown is empty: add from the library or follow the schedule."
+                                           : "Press Take to start the channel with the next item.",
+                kDim);
+        }
+        // Transport, two rows of three.
+        {
+            std::uint32_t b3 = 0;
+            for (const char* l : {"TAKE", "SKIP", "RESUME", "DROP NEXT", "STOP", "FOLLOW"})
+                b3 = std::max(b3, wide(l));
+            std::uint32_t x = bx, yy = m;
+            auto tbtn = [&](const std::string& label, std::uint32_t what, const std::string& key, std::optional<Colour> c = std::nullopt) {
+                button({x, yy, b3, bh}, label, Act::OnAirBtn, what, key, c);
+                x += b3 + gap;
+            };
+            tbtn("TAKE", 1, "take", shade(kGreen, 70));
+            tbtn("SKIP", 2, "skip");
+            tbtn(held ? "RESUME" : "HOLD", 4, "hold", held ? std::optional<Colour>(Colour{200, 140, 20, 255}) : std::nullopt);
+            x = bx;
+            yy += bh + gap;
+            tbtn("DROP NEXT", 3, "drop next");
+            tbtn("STOP", 5, "stop", shade(kRed, 55));
+            tbtn("FOLLOW", 6, "follow", pv.follow ? std::optional<Colour>(shade(lit, 80)) : std::nullopt);
+            yy += bh + gap;
+            put(sf, bx, yy, clip_text(sf, (pv.follow ? "Following the schedule. " : "Not following the schedule. ") +
+                                              std::string("Player: ") + pv.player, VW - bx - m),
+                pv.player == "playing" || pv.player == "off" || pv.player == "held" ? kDim : kAccent);
+        }
+        // ---- the rundown (left) and the library (right).
+        const std::uint32_t y0 = m + top_h + m;
+        const std::uint32_t asrun_h = lh * 7 + m;
+        const std::uint32_t lw = VW * 58 / 100;
+        const std::uint32_t list_bottom = VH > asrun_h + m ? VH - asrun_h - m : y0;
+        y = y0;
+        put(bf, m, y, "RUNDOWN", kText);
+        {
+            std::string q = std::to_string(pv.next.size()) + " items, " + sched::clock_text(pv.queued) + " queued";
+            if (!pv.next.empty() && pv.current)
+                q += ", ends " + clock_at(pv.now + pv.remaining + pv.queued);
+            put(sf, m + (text ? bf.measure("RUNDOWN") : 70) + m, y + (text ? bf.line_height() - lh : 0), q, kDim);
+        }
+        y += (text ? bf.line_height() : 14) + m / 2;
+        const std::uint32_t rowh = lh + std::max(4u, m / 2);
+        const std::uint32_t edit_h = bh + m;
+        const std::uint32_t cx = m + 8 + (text ? sf.measure("00:00:00") : 60) + m;
+        const std::uint32_t lx = cx + (text ? sf.measure("00:00:00") : 60) + m;
+        const std::uint32_t kx = lw > m + (text ? sf.measure("program  no file") : 110) ? lw - (text ? sf.measure("program  no file") : 110) : lx;
+        std::size_t shown = 0;
+        for (std::size_t i = 0; i < pv.next.size(); ++i) {
+            if (y + rowh + edit_h > list_bottom)
+                break;
+            const PlayoutRow& r = pv.next[i];
+            const bool pick = po_pick_ == int(i);
+            const core::Rect rr{m, y, lw - m, rowh - 2};
+            gfx::fill_rect_bgra(v, rr, pick ? shade(lit, 45) : (i % 2 ? Colour{30, 33, 43, 255} : Colour{26, 29, 38, 255}));
+            if (r.manual)
+                gfx::fill_rect_bgra(v, {m, y, 4, rowh - 2}, kAccent);
+            put(sf, m + 8, y + 2, clock_at(r.due), kDim);
+            put(sf, cx, y + 2, sched::clock_text(r.length), kDim);
+            put(sf, lx, y + 2, clip_text(sf, r.title.empty() ? r.id : r.title, kx > lx + m ? kx - lx - m : 0), kText);
+            put(sf, kx, y + 2, r.category + (r.ready ? "" : "  no file"), r.ready ? kFaint : kAccent);
+            hot(rr, Act::OnAirRow, std::uint32_t(i), "row." + std::to_string(i));
+            y += rowh;
+            ++shown;
+        }
+        if (shown < pv.next.size()) {
+            put(sf, lx, y, "+" + std::to_string(pv.next.size() - shown) + " more", kFaint);
+            y += rowh;
+        }
+        {
+            std::uint32_t x = m;
+            const std::uint32_t ey = list_bottom > edit_h ? list_bottom - edit_h + m / 2 : y;
+            auto ebtn = [&](const std::string& label, std::uint32_t what, const std::string& key) {
+                const std::uint32_t w2 = wide(label);
+                if (x + w2 > lw)
+                    return;
+                button({x, ey, w2, bh}, label, Act::OnAirBtn, what, key);
+                x += w2 + gap;
+            };
+            if (po_pick_ >= 0 && std::size_t(po_pick_) < pv.next.size()) {
+                ebtn("Up", 7, "up");
+                ebtn("Down", 8, "down");
+                ebtn("Remove", 9, "remove");
+                ebtn("Play next", 13, "play next");
+            } else {
+                put(sf, m, ey + (bh - lh) / 2, "Pick a row to move it, remove it or play it next.", kFaint);
+            }
+        }
+        // Library.
+        const std::uint32_t rx = lw + m, rw = VW > rx + m ? VW - rx - m : 0;
+        y = y0;
+        put(bf, rx, y, "LIBRARY", kText);
+        y += (text ? bf.line_height() : 14) + m / 2;
+        field({rx, y, rw, bh}, OnAirFind, "Search titles");
+        y += bh + gap;
+        {
+            std::uint32_t x = rx;
+            const auto cats = sc_->s.library.categories();
+            auto chip = [&](const std::string& label, std::uint32_t val, bool on) {
+                const std::uint32_t w2 = wide(label);
+                if (x + w2 > rx + rw) {
+                    x = rx;
+                    y += bh * 3 / 4 + gap / 2;
+                }
+                button({x, y, w2, bh * 3 / 4}, label, Act::OnAirCat, val, "cat." + label,
+                       on ? std::optional<Colour>(shade(lit, 70)) : std::nullopt);
+                x += w2 + gap / 2;
+            };
+            chip("All", 0, po_cat_.empty());
+            for (std::size_t i = 0; i < cats.size(); ++i)
+                chip(cats[i], std::uint32_t(i + 1), po_cat_ == cats[i]);
+            y += bh * 3 / 4 + gap;
+        }
+        const auto lib = onair_library();
+        const std::uint32_t nb = wide("Next"), ab = wide("Add");
+        const std::uint32_t lrow = std::max(rowh, bh * 3 / 4 + 2);
+        const std::size_t per = lrow ? std::max<std::size_t>(1, (list_bottom > y + bh + m ? list_bottom - y - bh - m : lrow) / lrow) : 1;
+        const std::size_t pages = (lib.size() + per - 1) / std::max<std::size_t>(per, 1);
+        if (po_lib_page_ >= std::max<std::size_t>(pages, 1))
+            po_lib_page_ = pages ? pages - 1 : 0;
+        for (std::size_t i = po_lib_page_ * per; i < lib.size() && i < (po_lib_page_ + 1) * per; ++i) {
+            const sched::Asset& a = *lib[i];
+            const std::uint32_t tx2 = rx + (text ? sf.measure("00:00:00") : 60) + m;
+            const std::uint32_t bxl = rw > nb + ab + gap ? rx + rw - nb - ab - gap : rx;
+            put(sf, rx, y + 2, sched::clock_text(a.length), kDim);
+            put(sf, tx2, y + 2, clip_text(sf, a.title.empty() ? a.id : a.title, bxl > tx2 + m ? bxl - tx2 - m : 0), kText);
+            button({bxl, y, nb, bh * 3 / 4}, "Next", Act::OnAirLib, std::uint32_t(i * 2 + 1), "lib.next." + a.id);
+            button({bxl + nb + gap, y, ab, bh * 3 / 4}, "Add", Act::OnAirLib, std::uint32_t(i * 2), "lib.add." + a.id);
+            y += lrow;
+        }
+        if (lib.empty())
+            put(sf, rx, y, "Nothing in the library matches.", kFaint);
+        if (pages > 1) {
+            const std::uint32_t py2 = list_bottom > bh ? list_bottom - bh : y;
+            button({rx, py2, wide("<"), bh}, "<", Act::OnAirBtn, 10, "lib.prev");
+            put(sf, rx + wide("<") + gap, py2 + (bh - lh) / 2,
+                "page " + std::to_string(po_lib_page_ + 1) + " of " + std::to_string(pages), kDim);
+            button({rx + rw - wide(">"), py2, wide(">"), bh}, ">", Act::OnAirBtn, 11, "lib.next");
+        }
+        // As-run.
+        y = list_bottom + m / 2;
+        gfx::fill_rect_bgra(v, {m, y, VW - 2 * m, 1}, kFaint);
+        y += m / 2;
+        put(bf, m, y, "AS-RUN", kText);
+        put(sf, m + (text ? bf.measure("AS-RUN") : 60) + m, y + (text ? bf.line_height() - lh : 0),
+            cfg_.state_dir.empty() ? "not saved (no state folder)" : "saved a file a day in the as-run folder", kFaint);
+        y += (text ? bf.line_height() : 14);
+        for (std::size_t i = 0; i < pv.recent.size() && i < 5; ++i) {
+            const sched::AsRun& a = pv.recent[i];
+            put(sf, m + 8, y, clock_at(a.start), kDim);
+            put(sf, cx, y, sched::clock_text(a.played), kDim);
+            put(sf, lx, y, clip_text(sf, a.title.empty() ? a.id : a.title, kx > lx + m ? kx - lx - m : 0), kText);
+            put(sf, kx, y, a.how + (a.manual ? ", by hand" : ""), a.how == "played" ? kFaint : kAccent);
+            y += lh;
+        }
+        if (pv.recent.empty())
+            put(sf, m, y, "Nothing has left air yet.", kFaint);
         break;
     }
 

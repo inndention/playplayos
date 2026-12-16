@@ -51,6 +51,7 @@ constexpr AppId kAppIds[] = {
     {App::Settings, "settings"},
     {App::IO, "io"},
     {App::CG, "cg"},
+    {App::OnAir, "onair"},
 };
 static_assert(sizeof kAppIds / sizeof kAppIds[0] == kAppCount, "every app needs an id");
 

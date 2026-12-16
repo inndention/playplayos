@@ -100,6 +100,11 @@ bool Switcher::build(std::string* error) {
         cams_.push_back(cam.get());
         add_source("CAM " + std::to_string(c + 1), std::move(cam));
     }
+    if (cfg_.playout) {
+        auto po = std::make_unique<CameraSource>("playout", video_);
+        playout_ = po.get();
+        add_source("PLAYOUT", std::move(po));
+    }
 
     for (int b = 0; b < 2; ++b) {
         bus_[b] = g_.add(std::make_unique<Router>(b ? "bus b" : "bus a", sources_.size(), pool(video_, 1)));

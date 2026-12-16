@@ -27,6 +27,7 @@ The tools:
 | Tool | What it does |
 | --- | --- |
 | Inputs and outputs | Plug-and-play cameras, control surfaces and bindings, UDP and file outputs (see [inputs and outputs](io.md)) |
+| On Air | The channel: what is on air, Take / Skip / Hold, the rundown, the library and the as-run log (see [On Air](onair.md)) |
 | Multiviewer | Preview, program and every source |
 | Switcher | Preview and program rows, CUT / AUTO / WIPE, lower third and crawl |
 | Graphics | Edit the lower third and crawl text, show or hide them |

@@ -81,6 +81,8 @@ struct ConsoleSettings {
     /// Windows file sharing (Samba): the media folder as \\box\Media.
     /// Off until turned on in Settings with a password set.
     bool share = false;
+    /// On Air follows the schedule by itself (a schedule file has to be set).
+    bool playout_follow = true;
 
     static ConsoleSettings load(const std::string& path);
     bool save(const std::string& path, std::string* error = nullptr) const;

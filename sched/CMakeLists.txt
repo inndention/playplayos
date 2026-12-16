@@ -3,7 +3,7 @@
 #
 # Scheduling: media library, hour recipes, the week grid and the planner.
 # Plain C++ with no outside libraries.
-add_library(playplay_sched src/sched.cpp src/cache.cpp)
+add_library(playplay_sched src/sched.cpp src/cache.cpp src/playout.cpp)
 add_library(playplay::sched ALIAS playplay_sched)
 target_include_directories(playplay_sched PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)

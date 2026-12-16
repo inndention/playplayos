@@ -56,11 +56,14 @@ enum class App : std::uint8_t {
     Settings,    ///< model keys, the mesh, the API token, the assistant's permissions, clock
     IO,          ///< cameras, control surfaces, devices and outputs
     CG,          ///< graphics with animations in, out and loops, and the CG channel
+    OnAir,       ///< the playout channel: on air now, the rundown, the library and the as-run
 };
-inline constexpr std::size_t kAppCount = 18;
+inline constexpr std::size_t kAppCount = 19;
 
 class IoHub;
 class NetHub;
+class Playout;
+class CameraSource;
 struct VideoDevice;
 
 namespace detail {
@@ -280,6 +283,11 @@ class Desktop {
     IoHub* io() noexcept { return io_; }
     /// Network cameras, discovery and PTZ (needs attach_io too).
     void attach_net(NetHub* net) noexcept { net_ = net; }
+    /// Starts the playout channel feeding the switcher's PLAYOUT source.
+    /// Without it the On Air window and the playout.* actions say it isn't
+    /// running.
+    void attach_playout(CameraSource* source, const core::FrameDesc& video);
+    Playout* playout() noexcept { return po_.get(); }
 
   private:
     struct Win;
@@ -342,6 +350,15 @@ class Desktop {
     void register_aircheck_actions();      ///< desktop_aircheck.cpp: aircheck.*
     void register_plasma_actions();        ///< desktop_plasma.cpp: screen.desktop
     bool plasma_wanted_ = false;
+    void register_playout_actions();       ///< desktop_onair.cpp: playout.*
+    void onair_click(std::uint32_t what);  ///< desktop_onair.cpp: the On Air window's buttons
+    void onair_tick();                     ///< desktop_onair.cpp: hands the schedule over
+    std::vector<const sched::Asset*> onair_library() const; ///< what the library column lists
+    std::unique_ptr<Playout> po_;
+    std::uint64_t po_version_ = ~std::uint64_t(0); ///< the schedule change it last got
+    int po_pick_ = -1;                     ///< picked row in the rundown
+    std::size_t po_lib_page_ = 0;          ///< library column page
+    std::string po_cat_;                   ///< library filter: a category, or all
     void aircheck_tick(std::int64_t now_ms); ///< desktop_aircheck.cpp: its System health line
     void register_cache_actions();         ///< desktop_cache.cpp: cache.*
     void cache_setup();                    ///< desktop_cache.cpp

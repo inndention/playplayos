@@ -34,6 +34,7 @@ enum Field : int {
     CgName, CgText, CgFieldName, CgFieldValue, CgTitle, CgSubtitle,
     SetRemotePass,                                    // the remote desktop password
     SetSharePass,                                     // the Windows file sharing password
+    OnAirFind,                                        // the On Air library search
     kFieldCount
 };
 /// Text boxes that hold a secret: drawn as dots, emptied once saved.
