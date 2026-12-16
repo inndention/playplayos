@@ -299,6 +299,12 @@ int main() {
         CHECK(s.save(conf));
         const ConsoleSettings back2 = ConsoleSettings::load(conf);
         CHECK(back2.render_scaler == "lanczos" && back2.whisper_model == "ggml-base.en.bin");
+        CHECK(back2.render_rate.empty() && back2.render_retime == "motion");
+        s.render_rate = "59.94";
+        s.render_retime = "blend";
+        CHECK(s.save(conf));
+        const ConsoleSettings back3 = ConsoleSettings::load(conf);
+        CHECK(back3.render_rate == "59.94" && back3.render_retime == "blend");
         CHECK(whisper_file_ok("ggml-tiny.en.bin") && !whisper_file_ok("../x.bin") && !whisper_file_ok("a/b.bin") &&
               !whisper_file_ok("ggml-base.en") && !whisper_file_ok(".bin"));
         {
@@ -355,6 +361,14 @@ int main() {
             CHECK(!a.call("render.scaler", obj(R"({"name":"blurry"})"), "test").ok);
             CHECK(a.call("render.scalers", obj("{}"), "test").value["current"].str() == "lanczos");
             CHECK(ConsoleSettings::load(dir + "/console.conf").render_scaler == "lanczos");
+            CHECK(a.spec("render.retime")->risk == Risk::Change);
+            CHECK(a.call("render.retime", obj(R"({"rate":"59.94","retime":"motion"})"), "test").ok);
+            CHECK(!a.call("render.retime", obj(R"({"rate":"59","retime":"motion"})"), "test").ok);
+            CHECK(!a.call("render.retime", obj(R"({"rate":"50","retime":"warp"})"), "test").ok);
+            const auto rt = a.call("render.scalers", obj("{}"), "test");
+            CHECK(rt.value["rate"].str() == "59.94" && rt.value["retime"].str() == "motion");
+            CHECK(ConsoleSettings::load(dir + "/console.conf").render_rate == "59.94");
+            CHECK(a.call("render.retime", obj(R"({"rate":""})"), "test").ok);
             const auto ml = a.call("models.list", obj("{}"), "test");
             CHECK(ml.ok && ml.value["models"].size() >= 4 && ml.value["captions_model"].str().empty());
             bool kokoro = false;

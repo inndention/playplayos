@@ -28,6 +28,31 @@ ships `ffmpeg`. VapourSynth is optional: install it (and a source plugin,
 
 `render.presets` lists them with what each holds.
 
+## Resizing and frame rate
+
+Settings, **Speech and rendering**, holds three choices that every later
+render uses (a queued job keeps the ones it was queued with):
+
+- **Resize filter**: `bicubic` (the default), `bilinear` (quickest),
+  `lanczos` and `spline` (sharpest), or `zscale` (zimg's spline36, with
+  careful colour handling).
+- **Render frame rate**: as it comes (the timeline's or the file's own
+  rate), or 23.976, 24, 25, 29.97, 30, 50, 59.94, 60 or 120. The `render.retime`
+  action also takes any `n/d` up to 240 a second.
+- **Rate change**: how the rate changes.
+  - `motion` (the default) is frame interpolation: new frames are drawn
+    from motion estimated both ways between their neighbours (FFmpeg's
+    `minterpolate`, overlapped blocks of variable size). Smooth slow motion
+    and clean 24-to-60 conversions, but slow to render, and fast or
+    crossing motion can show soft edges.
+  - `blend` mixes the neighbouring frames by time. Quick, no judder, a little
+    softness in motion.
+  - `repeat` drops or repeats whole frames. The quickest; judders when the
+    rates don't divide.
+
+Live outputs (NDI, display and virtual cameras) stretch and retime too, with
+blend or repeat; see "Stretching and frame rate" in `io.md`.
+
 ## Where the files go
 
 Renders go to the media folder's `Renders` folder (the console setting
@@ -65,6 +90,8 @@ pp render cancel id=3
 | `render.jobs` | Queued, running and finished jobs with progress |
 | `render.cancel` | Stop a queued or running job |
 | `render.clear` | Take finished jobs off the list (their files stay) |
+| `render.scalers`, `render.scaler` | The resize filters, the rate and rate change in use; pick the resize filter (`name`) |
+| `render.retime` | Pick the frame rate (`rate`, empty for as it comes) and how it changes (`retime`: `motion`, `blend` or `repeat`) |
 | `render.scripts` | The VapourSynth scripts there are, and whether VapourSynth is installed |
 
 When a render ends the console raises an alert in the tray and the events

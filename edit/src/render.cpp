@@ -90,6 +90,61 @@ std::string scale_filter(const std::string& w, const std::string& h, const std::
     return f;
 }
 
+const std::vector<std::string>& render_rates() {
+    static const std::vector<std::string> r = {"23.976", "24", "25", "29.97", "30", "50", "59.94", "60", "120"};
+    return r;
+}
+
+namespace {
+/// A rate as FFmpeg takes it ("60000/1001"), or empty when it isn't one.
+std::string rate_expr(const std::string& rate) {
+    if (rate == "23.976")
+        return "24000/1001";
+    if (rate == "29.97")
+        return "30000/1001";
+    if (rate == "59.94")
+        return "60000/1001";
+    const auto& r = render_rates();
+    if (std::find(r.begin(), r.end(), rate) != r.end())
+        return rate;
+    const auto slash = rate.find('/');
+    if (slash == std::string::npos || slash == 0 || slash + 1 == rate.size() || rate.size() > 16)
+        return {};
+    for (std::size_t k = 0; k < rate.size(); ++k)
+        if (k != slash && (rate[k] < '0' || rate[k] > '9'))
+            return {};
+    const long n = std::atol(rate.substr(0, slash).c_str()), d = std::atol(rate.substr(slash + 1).c_str());
+    if (n <= 0 || d <= 0 || n < d || n > 240L * d)
+        return {};
+    return rate;
+}
+} // namespace
+
+bool known_render_rate(const std::string& rate) { return !rate_expr(rate).empty(); }
+
+const std::vector<std::string>& retimers() {
+    static const std::vector<std::string> r = {"motion", "blend", "repeat"};
+    return r;
+}
+
+bool known_retimer(const std::string& name) {
+    const auto& r = retimers();
+    return std::find(r.begin(), r.end(), name) != r.end();
+}
+
+std::string retime_filter(const std::string& rate, const std::string& retime) {
+    const std::string e = rate_expr(rate);
+    if (e.empty())
+        return {};
+    if (retime == "repeat")
+        return "fps=" + e;
+    if (retime == "blend")
+        return "framerate=fps=" + e;
+    // Motion-compensated: bidirectional motion estimation with overlapped
+    // blocks, and variable-size blocks for cleaner edges.
+    return "minterpolate=fps=" + e + ":mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1";
+}
+
 std::string filter_value(std::string_view v) {
     std::string one, two;
     for (char c : v) {
@@ -312,6 +367,8 @@ Plan plan_timeline(const Project& p, const Preset& preset, const std::string& ou
         std::string ch = "[" + cur + "]trim" + cut + ",setpts=PTS-STARTPTS";
         if (preset.height > 0)
             ch += "," + scale_filter("-2", std::to_string(preset.height), tools.scaler);
+        if (const std::string rt = retime_filter(tools.rate, tools.retime); !rt.empty())
+            ch += "," + rt;
         if (!preset.vfilter.empty())
             ch += "," + preset.vfilter;
         ch += "[vout]";
@@ -372,6 +429,8 @@ Plan plan_file(const std::string& in, Us length, const Preset& preset, const std
     }
     if (want_v) {
         std::string vf = preset.height > 0 ? scale_filter("-2", std::to_string(preset.height), tools.scaler) : "";
+        if (const std::string rt = retime_filter(tools.rate, tools.retime); !rt.empty())
+            vf += (vf.empty() ? "" : ",") + rt;
         if (!preset.vfilter.empty())
             vf += (vf.empty() ? "" : ",") + preset.vfilter;
         if (!vf.empty())

@@ -185,6 +185,27 @@ void scaling_and_captions() {
     const R::Plan p = R::plan_file("/m/in.mxf", 10 * S, *R::find_preset("h264-proxy"), "/o/p.mp4", t);
     CHECK(after(p.argv, "-vf") == "scale=-2:540:flags=lanczos");
 
+    // frame-rate changes: motion-compensated, blended or repeated
+    CHECK(R::known_render_rate("59.94") && R::known_render_rate("120000/1001") && R::known_render_rate("25"));
+    CHECK(!R::known_render_rate("") && !R::known_render_rate("59") && !R::known_render_rate("241/1") &&
+          !R::known_render_rate("1/2") && !R::known_render_rate("a/b") && !R::known_render_rate("/1"));
+    CHECK(R::known_retimer("motion") && R::known_retimer("blend") && R::known_retimer("repeat") &&
+          !R::known_retimer("warp"));
+    CHECK(R::retime_filter("", "motion").empty() && R::retime_filter("59", "motion").empty());
+    CHECK(R::retime_filter("59.94", "motion") ==
+          "minterpolate=fps=60000/1001:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1");
+    CHECK(R::retime_filter("50", "blend") == "framerate=fps=50");
+    CHECK(R::retime_filter("23.976", "repeat") == "fps=24000/1001");
+    t.rate = "59.94";
+    t.retime = "motion";
+    const R::Plan pr = R::plan_file("/m/in.mxf", 10 * S, *R::find_preset("h264-proxy"), "/o/p.mp4", t);
+    CHECK(after(pr.argv, "-vf") ==
+          "scale=-2:540:flags=lanczos,minterpolate=fps=60000/1001:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1");
+    t.rate = "30";
+    t.retime = "repeat";
+    const R::Plan pw = R::plan_file("/m/in.mxf", 10 * S, *R::find_preset("wav"), "/o/p.wav", t);
+    CHECK(after(pw.argv, "-vf").empty()); // no picture, nothing to retime
+
     // both escaping levels: the option's, then the graph's
     CHECK(R::filter_value("/a/b.bin") == "/a/b.bin");
     CHECK(R::filter_value("/x, y's [1];z:w") == "/x\\, y\\\\\\'s \\[1\\]\\;z\\\\:w");

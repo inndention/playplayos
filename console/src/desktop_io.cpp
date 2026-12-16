@@ -8,6 +8,7 @@
 // operator's click uses, so a surface can do nothing a script couldn't.
 #include "desktop_parts.hpp"
 
+#include "playplay/console/out_shape.hpp"
 #include "playplay/console/audio.hpp"
 #include "playplay/console/net.hpp"
 #include "playplay/console/ndi.hpp"
@@ -46,6 +47,10 @@ json::Value output_json(const OutputInfo& o) {
     v["kbps"] = std::int64_t(o.cfg.kbps);
     v["on"] = o.cfg.on;
     v["source"] = o.cfg.source;
+    v["size"] = o.cfg.size;
+    v["stretch"] = o.cfg.stretch;
+    v["rate"] = o.cfg.rate;
+    v["retime"] = o.cfg.retime;
     v["state"] = o.state;
     v["bytes"] = std::int64_t(o.bytes);
     return v;
@@ -466,6 +471,23 @@ void Desktop::io_click(std::uint32_t what) {
             const std::string next = srcs[at + 1 < srcs.size() ? at + 1 : 0].first;
             err = act_route(c.name, next);
             io_status_ = err.empty() ? c.name + " now carries " + route_label(next) : err;
+        } else if (part == 3) {
+            // Step a picture output to the next shape preset.
+            const auto& ps = shape_presets();
+            std::size_t at = 0;
+            while (at < ps.size() && !(ps[at].size == c.size && ps[at].stretch == c.stretch &&
+                                       ps[at].rate == c.rate && ps[at].retime == c.retime))
+                ++at;
+            const ShapePreset& n = ps[at + 1 < ps.size() ? at + 1 : 0];
+            json::Value a = json::Value::object();
+            a["name"] = c.name;
+            a["size"] = n.size;
+            a["stretch"] = n.stretch;
+            a["rate"] = n.rate;
+            a["retime"] = n.retime;
+            const ActionResult r = act_->call("io.output_shape", a, "operator");
+            iv_->read_frame = -1000;
+            io_status_ = r.ok ? c.name + " now goes out " + shape_label(n.size, n.stretch, n.rate, n.retime) : r.error;
         }
     } else if (what >= 2000 && what < 2000 + 16 * 66) {
         // The routing grid: a row per output, a column per source.
@@ -903,6 +925,26 @@ void Desktop::register_io_actions() {
                   return R::fail(kNoHub);
               std::string err;
               if (!io_->set_output(a["name"].str(), a["on"].as_bool(), &err))
+                  return R::fail(err);
+              iv_->read_frame = -1000;
+              return R::done();
+          });
+
+    A.add({"io.output_shape",
+           "Stretch and retime a picture output (NDI, display or virtual). size is WxH (empty: as it comes); stretch "
+           "picks the filter; rate is a frame rate such as 59.94 or 50 (empty: as it comes); retime blend mixes "
+           "neighbouring frames, repeat drops or repeats them. A running output restarts.",
+           Risk::OnAir,
+           {P("name", "string", "", true), P("size", "string", "e.g. 1920x1080, empty for as it comes"),
+            P("stretch", "string", "bicubic if left out", false, stretch_filters()),
+            P("rate", "string", "e.g. 59.94, 50, 30000/1001; empty for as it comes"),
+            P("retime", "string", "blend if left out", false, retime_modes())}},
+          [this](const json::Value& a) {
+              if (!io_)
+                  return R::fail(kNoHub);
+              std::string err;
+              if (!io_->shape_output(a["name"].str(), a["size"].str(), a["stretch"].str(), a["rate"].str(),
+                                     a["retime"].str(), &err))
                   return R::fail(err);
               iv_->read_frame = -1000;
               return R::done();

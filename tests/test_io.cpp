@@ -607,6 +607,25 @@ int main() {
         CHECK(hub.set_output("any", true, &err));
         CHECK(wait_for([&] { return state_of(hub, "any") == "sending to PlayPlay Out 2"; }));
         CHECK(hub.set_output("any", false, &err));
+        // Shaping: stretched with Lanczos to 160x90 and converted to 50 a second.
+        CHECK(!hub.shape_output("to apps", "161x90", "lanczos", "", "blend", &err) && err.find("WIDTHxHEIGHT") != std::string::npos);
+        CHECK(!hub.shape_output("to apps", "160x90", "sharpest", "", "blend", &err));
+        CHECK(!hub.shape_output("to apps", "", "bicubic", "fast", "blend", &err));
+        CHECK(hub.shape_output("to apps", "160x90", "lanczos", "50", "blend", &err));
+        CHECK(hub.outputs()[0].cfg.size == "160x90" && hub.outputs()[0].cfg.rate == "50");
+        CHECK(wait_for([&] {
+            FrameRef p = pool.acquire();
+            if (p)
+                std::memset(p->data, 0x51, std::size_t(p->stride) * p->desc.height);
+            hub.offer(p);
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            std::lock_guard<std::mutex> l(cams.m);
+            return cams.w == 160 && cams.h == 90 && cams.first == 0x51;
+        }));
+        OutputConfig rec{"rec", "file", "rec.ts", 6000, false};
+        rec.size = "640x360";
+        CHECK(!hub.add_output(rec, &err) && err.find("NDI, display and virtual") != std::string::npos);
+        CHECK(hub.shape_output("to apps", "", "bicubic", "", "blend", &err)); // back to as it comes
         CHECK(hub.set_output("to apps", false, &err));
         {
             std::lock_guard<std::mutex> l(cams.m);
@@ -764,6 +783,37 @@ int main() {
         CHECK(click(d, "inputs and outputs.route.rec.input:3"));
         CHECK(hub.outputs()[0].cfg.source == "input:3");
         d.draw(*canvas, sw, st);
+        // Shaping a picture output: the action, then the Shape button's presets.
+        CHECK(a.spec("io.output_shape")->risk == Risk::OnAir);
+        FakeHeads wall_heads;
+        hub.attach_displays(&wall_heads);
+        CHECK(a.call("io.output_add", obj(R"({"name":"wall","kind":"display","target":""})"), "test").ok);
+        CHECK(!a.call("io.output_shape", obj(R"({"name":"rec","size":"1280x720"})"), "test").ok);
+        CHECK(!a.call("io.output_shape", obj(R"({"name":"wall","size":"1280x720","stretch":"blurry"})"), "test").ok);
+        CHECK(a.call("io.output_shape", obj(R"({"name":"wall","size":"1920x1080","stretch":"lanczos"})"), "test").ok);
+        {
+            const auto o2 = a.call("io.outputs", json::Value::object(), "test");
+            CHECK(o2.ok && o2.value.size() == 2);
+            if (o2.value.size() == 2)
+                CHECK(o2.value.items()[1]["size"].str() == "1920x1080" &&
+                      o2.value.items()[1]["stretch"].str() == "lanczos" && o2.value.items()[1]["retime"].str() == "blend");
+        }
+        CHECK(click(d, "inputs and outputs.tab.outputs"));
+        d.draw(*canvas, sw, st);
+        CHECK(!d.find("inputs and outputs.shape.rec").has_value()); // encoded outputs have no Shape button
+        CHECK(click(d, "inputs and outputs.shape.wall"));
+        CHECK(hub.outputs()[1].cfg.size == "1280x720" && hub.outputs()[1].cfg.stretch == "bicubic");
+        d.draw(*canvas, sw, st);
+        for (int k = 0; k < 4; ++k) {
+            CHECK(click(d, "inputs and outputs.shape.wall"));
+            d.draw(*canvas, sw, st);
+        }
+        CHECK(hub.outputs()[1].cfg.size == "1280x720" && hub.outputs()[1].cfg.rate == "30" &&
+              hub.outputs()[1].cfg.retime == "repeat");
+        CHECK(click(d, "inputs and outputs.shape.wall")); // round to as it comes
+        CHECK(hub.outputs()[1].cfg.size.empty() && hub.outputs()[1].cfg.rate.empty());
+        CHECK(hub.remove_output("wall"));
+        hub.attach_displays(nullptr);
 
         // Sound: the actions, then the Sound tab.
         AudioHub::Options ao;

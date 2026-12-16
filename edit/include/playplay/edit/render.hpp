@@ -48,6 +48,11 @@ struct Tools {
     std::string vspipe = "vspipe";
     /// How pictures are resized: one of scalers().
     std::string scaler = "bicubic";
+    /// The frame rate the result goes out at (one of render_rates(), or n/d);
+    /// empty keeps the timeline's or the file's own rate.
+    std::string rate;
+    /// How the rate changes: one of retimers().
+    std::string retime = "motion";
     /// Whether a file has sound (an ffprobe in the console; tests fake it).
     std::function<bool(const std::string& path)> has_audio;
     /// A title card drawn to a picture the size of the frame, with its
@@ -82,6 +87,21 @@ bool known_scaler(const std::string& name);
 /// scale's spline there.
 std::string scale_filter(const std::string& w, const std::string& h, const std::string& scaler,
                          const std::string& extra = {});
+
+/// The frame rates a render can be changed to, by name: 23.976, 24, 25,
+/// 29.97, 30, 50, 59.94, 60, 120. Any n/d from 1 to 240 frames a second also
+/// works.
+const std::vector<std::string>& render_rates();
+/// Whether `rate` is a named rate or an n/d in range.
+bool known_render_rate(const std::string& rate);
+/// The ways a render's rate changes: motion (new frames drawn from estimated
+/// motion: smooth, slow to render), blend (neighbouring frames mixed by
+/// time) and repeat (frames dropped or repeated, the quickest).
+const std::vector<std::string>& retimers();
+bool known_retimer(const std::string& name);
+/// The filter that changes the rate to `rate` the `retime` way; empty when
+/// `rate` is empty or unknown.
+std::string retime_filter(const std::string& rate, const std::string& retime);
 
 /// A value (a path, some words) escaped to sit in a filter's option inside
 /// a filtergraph: both of FFmpeg's escaping levels.

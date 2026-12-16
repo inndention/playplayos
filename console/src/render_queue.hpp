@@ -67,6 +67,9 @@ class RenderQueue {
                                std::string* error);
     /// How later jobs resize pictures (one of edit::render::scalers()).
     void set_scaler(const std::string& name);
+    /// The frame rate later jobs go out at (empty: as it comes) and how it
+    /// changes (one of edit::render::retimers()).
+    void set_retime(const std::string& rate, const std::string& retime);
     std::vector<RenderJob> jobs() const;
     std::optional<RenderJob> job(std::uint64_t id) const;
     /// Stops a queued or running job (its half-made file is removed).
@@ -89,6 +92,7 @@ class RenderQueue {
         std::string out_dir;
         std::string model;   ///< captions: the Whisper model file
         std::string scaler;  ///< as set when the job was queued
+        std::string rate, retime;
         bool cancel = false;
         int pid = 0, feed_pid = 0;
     };
@@ -103,6 +107,7 @@ class RenderQueue {
     std::vector<RenderJob> ended_;
     std::uint64_t next_ = 1;
     std::string scaler_ = "bicubic";
+    std::string rate_, retime_ = "motion";
     bool busy_ = false;
     bool stop_ = false;
     std::thread thread_;

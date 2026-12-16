@@ -5,6 +5,7 @@
 // canvas each frame, in this order: wallpaper, windows (bottom to top),
 // taskbar, launcher, pointer. Clicks are matched against the places that were
 // clickable in the last frame drawn.
+#include "playplay/console/out_shape.hpp"
 #include "playplay/console/desktop.hpp"
 
 #include "cg_edit.hpp"
@@ -568,6 +569,7 @@ Desktop::Desktop(DesktopConfig cfg)
         return std::string(h && *h ? h : "/tmp") + "/.cache/playplay/render-logs";
     }());
     rq_->set_scaler(set_.render_scaler);
+    rq_->set_retime(set_.render_rate, set_.render_retime);
     models_ = std::make_unique<ModelStore>(models_dir(), model_catalog());
     register_render_actions();
     register_model_actions();
@@ -3682,6 +3684,18 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
             button({m, y, scw, bh}, sc_l, Act::SetBtn, 31, "render_scaler");
             button({2 * m + scw, y, std::max(wide(cap_l) + m, VW / 4), bh}, cap_l, Act::SetBtn, 32, "whisper_model");
             y += bh + gap;
+            {
+                const std::string rr_l =
+                    "Render frame rate: " + (set_.render_rate.empty() ? std::string("as it comes") : set_.render_rate);
+                const std::string rt_l = "Rate change: " + (set_.render_retime == "motion"  ? std::string("motion (smooth, slow)")
+                                                            : set_.render_retime == "blend" ? std::string("blend")
+                                                                                            : std::string("repeat (quickest)"));
+                const std::uint32_t rrw = std::max(wide("Render frame rate: as it comes"), wide(rr_l)) + m;
+                button({m, y, rrw, bh}, rr_l, Act::SetBtn, 36, "render_rate");
+                button({2 * m + rrw, y, std::max(wide("Rate change: motion (smooth, slow)") + m, wide(rt_l) + m), bh},
+                       rt_l, Act::SetBtn, 37, "render_retime");
+                y += bh + gap;
+            }
             const auto& cat = models_->catalog();
             if (!cat.empty()) {
                 const ModelInfo& mi = cat[model_pick_ % cat.size()];
@@ -4046,6 +4060,18 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
                 char mb[32];
                 std::snprintf(mb, sizeof mb, "%.1f MB", double(o.bytes) / 1e6);
                 const bool encoded = o.cfg.kind != "ndi" && o.cfg.kind != "display" && o.cfg.kind != "virtual";
+                std::uint32_t text_end = fx;
+                if (!encoded) {
+                    // Picture outputs can be stretched and retimed; the button steps through presets.
+                    const std::string sl =
+                        "Shape: " + shape_label(o.cfg.size, o.cfg.stretch, o.cfg.rate, o.cfg.retime);
+                    const std::uint32_t shw = std::max(wide(sl), VW / 7);
+                    const std::uint32_t sx = fx > shw + m ? fx - shw - m : m;
+                    const bool plain = o.cfg.size.empty() && o.cfg.rate.empty();
+                    button({sx, y, shw, bh}, sl, Act::IoBtn, 503 + std::uint32_t(i) * 4, "shape." + o.cfg.name,
+                           plain ? std::nullopt : std::optional<Colour>(shade(lit, 55)));
+                    text_end = sx;
+                }
                 const std::string target = !o.cfg.target.empty()        ? o.cfg.target
                                            : o.cfg.kind == "display" ? "first spare screen"
                                            : o.cfg.kind == "virtual" ? "first free camera"
@@ -4053,7 +4079,7 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
                 const std::string line = o.cfg.name + "  " + o.cfg.kind + " " + target + "  " +
                                          (encoded ? std::to_string(o.cfg.kbps) + " kb/s  " : std::string()) + o.state +
                                          (o.bytes && encoded ? std::string("  ") + mb : "");
-                row_text(m, room_left(m, fx), line, o.cfg.on ? kText : kDim);
+                row_text(m, room_left(m, text_end), line, o.cfg.on ? kText : kDim);
                 button({ox, y, ow, bh}, o.cfg.on ? "On" : "Off", Act::IoBtn, 500 + std::uint32_t(i) * 4,
                        "output." + o.cfg.name, o.cfg.on ? std::optional<Colour>(shade(kGreen, 70)) : std::nullopt);
                 button({rx, y, ow, bh}, "Remove", Act::IoBtn, 501 + std::uint32_t(i) * 4, "remove." + o.cfg.name);

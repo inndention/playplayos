@@ -189,6 +189,12 @@ void Desktop::set_render_scaler(const std::string& name) {
     rq_->set_scaler(name);
 }
 
+void Desktop::set_render_retime(const std::string& rate, const std::string& retime) {
+    set_.render_rate = rate;
+    set_.render_retime = retime;
+    rq_->set_retime(rate, retime);
+}
+
 void Desktop::render_tick() {
     for (const auto& j : rq_->take_ended()) {
         json::Value d = job_json(j);
@@ -349,6 +355,8 @@ void Desktop::register_render_actions() {
                   v.push(json::Value(n));
               o["scalers"] = std::move(v);
               o["current"] = set_.render_scaler;
+              o["rate"] = set_.render_rate;
+              o["retime"] = set_.render_retime;
               return Res::done(std::move(o));
           });
     A.add({"render.scaler", "Pick the resize filter later renders use.", Risk::Change,
@@ -358,6 +366,29 @@ void Desktop::register_render_actions() {
               if (!R::known_scaler(n))
                   return Res::fail("no resize filter called " + n + " (render.scalers lists them)");
               set_render_scaler(n);
+              if (!cfg_.state_dir.empty()) {
+                  std::string err;
+                  if (!set_.save(cfg_.state_dir + "/console.conf", &err))
+                      return Res::fail(err);
+              }
+              return Res::done();
+          });
+    A.add({"render.retime",
+           "Change the frame rate later renders go out at. rate: 23.976, 24, 25, 29.97, 30, 50, 59.94, 60, 120 or "
+           "n/d (empty: as the timeline or file is). retime: motion (new frames from estimated motion, smooth, "
+           "slow), blend (neighbouring frames mixed) or repeat (frames dropped or repeated, quickest).",
+           Risk::Change,
+           {P("rate", "string", "empty for as it comes", false),
+            P("retime", "string", "motion if left out", false, R::retimers())}},
+          [this](const json::Value& a) {
+              const std::string rate = a["rate"].str();
+              const std::string rt = a["retime"].str().empty() ? std::string("motion") : a["retime"].str();
+              if (!rate.empty() && !R::known_render_rate(rate))
+                  return Res::fail("the rate is 23.976, 24, 25, 29.97, 30, 50, 59.94, 60, 120, or n/d up to 240 a "
+                                   "second");
+              if (!R::known_retimer(rt))
+                  return Res::fail("retime is motion, blend or repeat");
+              set_render_retime(rate, rt);
               if (!cfg_.state_dir.empty()) {
                   std::string err;
                   if (!set_.save(cfg_.state_dir + "/console.conf", &err))

@@ -542,6 +542,20 @@ void Desktop::settings_click(std::uint32_t what) {
         set_render_scaler(it == sc.end() || it + 1 == sc.end() ? sc.front() : *(it + 1));
         break;
     }
+    case 36: {
+        // The render frame rate: as it comes, then each named rate.
+        const auto& rs = edit::render::render_rates();
+        auto it = std::find(rs.begin(), rs.end(), set_.render_rate);
+        const std::string next = set_.render_rate.empty() ? rs.front() : it == rs.end() || it + 1 == rs.end() ? std::string() : *(it + 1);
+        set_render_retime(next, set_.render_retime);
+        break;
+    }
+    case 37: {
+        const auto& rt = edit::render::retimers();
+        auto it = std::find(rt.begin(), rt.end(), set_.render_retime);
+        set_render_retime(set_.render_rate, it == rt.end() || it + 1 == rt.end() ? rt.front() : *(it + 1));
+        break;
+    }
     case 32: {
         // Best installed, then each installed model in turn.
         const auto files = models_->whisper_files();

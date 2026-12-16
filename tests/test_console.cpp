@@ -963,6 +963,13 @@ int main() {
         CHECK(ConsoleSettings::load(sdir + "/console.conf").ai_on_air);
         CHECK(click(dk, "settings.cpu_down"));
         CHECK_EQ(dk.settings().cpu_alert_pct, 85);
+        draw();
+        CHECK(click(dk, "settings.render_rate")); // as it comes -> 23.976
+        CHECK(dk.settings().render_rate == "23.976");
+        draw();
+        CHECK(click(dk, "settings.render_retime")); // motion -> blend
+        CHECK(dk.settings().render_retime == "blend");
+        CHECK(ConsoleSettings::load(sdir + "/console.conf").render_rate == "23.976");
         CHECK(click(dk, "settings.route"));
         CHECK(dk.settings().ai_route != "sonnet");
         CHECK(click(dk, "settings.field." + std::to_string(int(desk_field_mesh_name))));

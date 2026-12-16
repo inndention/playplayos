@@ -131,7 +131,8 @@ An output sends the programme out. Built now:
 - **virtual**: a virtual camera that every other program on the box (a
   browser, OBS, a video call) lists as a webcam. The target is the camera's
   name, `PlayPlay Out 1` to `PlayPlay Out 4` (empty: the first free one). The
-  picture goes out at the source's own size. See "Virtual cameras and the
+  picture goes out at the source's own size unless the output is stretched
+  (see "Stretching and frame rate"). See "Virtual cameras and the
   virtual microphone" below.
 
 SRT and RTMP outputs are listed but refused until they are built.
@@ -149,6 +150,39 @@ Streams and recordings of the same source share one encoder, and up to six
 sources can be encoded at once. NDI, display and virtual outputs copy their
 source directly, so they don't count toward that. A routed input has to be the programme's size;
 the switcher's inputs always are.
+
+### Stretching and frame rate
+
+NDI, display and virtual outputs can each be stretched to a size of their
+own and sent at a frame rate of their own, without touching the programme or
+any other output. Streams and recordings always go out at the programme's
+size and rate.
+
+- **Size**: `WIDTHxHEIGHT`, an even width from 16 to 7680 and a height from
+  16 to 4320. Empty keeps the source's size. The picture fills the size
+  exactly (no borders), so pick a size with the same shape to keep it.
+- **Stretch filter**, quickest first: `nearest` (blocky, for pixel art or a
+  test), `bilinear` (soft), `bicubic` (Catmull-Rom, the default, sharp with
+  little ringing) and `lanczos` (three lobes, the sharpest; a little ringing
+  on hard edges). When a picture shrinks, the filter widens with it, so fine
+  detail averages out instead of shimmering.
+- **Rate**: `23.976`, `24`, `25`, `29.97`, `30`, `50`, `59.94`, `60`, `120`,
+  or any `n/d` from 1 to 240 frames a second. Empty keeps the source's rate.
+- **Retime**: `blend` (the default) makes each new frame by mixing the two
+  source frames on either side of it by time, so motion stays smooth with no
+  judder, a frame late; `repeat` drops or repeats whole frames, with no
+  delay.
+
+The **Shape** button on each picture output's row steps through ready-made
+shapes (as it comes; 1920x1080 bicubic or Lanczos; 1280x720; 3840x2160
+Lanczos; 1080 at 59.94 or 50 blended; 720 at 30 repeated). The
+`io.output_shape` action, the `pp` command line and the assistant can set any
+size, filter, rate and retime. A running output restarts on its new shape.
+
+Motion-compensated frame interpolation (new frames drawn from estimated
+motion, not blended) is for renders: Edit's render settings have it as a
+frame-rate conversion choice, since it costs far more than a live output can
+spend per frame.
 
 ## Sound
 
@@ -268,6 +302,7 @@ in `audio.conf` beside it. Network cameras are kept in
 | `io.output_add` | OnAir | `name`, `kind`, `target`, `kbps`, `on`, `source` |
 | `io.output_set` | OnAir | `name`, `on` |
 | `io.output_remove` | Remove | `name` |
+| `io.output_shape` | OnAir | `name`, `size` (`WxH`, empty: as it comes), `stretch` (`nearest`, `bilinear`, `bicubic`, `lanczos`), `rate` (empty: as it comes), `retime` (`blend` or `repeat`) |
 | `io.screens` | Read | none (spare screens for display outputs) |
 | `io.virtual_cameras` | Read | none (free virtual cameras for virtual outputs) |
 | `io.sources` | Read | none (program, preview and each switcher input, with names) |

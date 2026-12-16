@@ -281,6 +281,8 @@ std::uint64_t RenderQueue::add_timeline(const edit::Project& p, const std::strin
     it.job.added_ms = wall_ms();
     std::lock_guard lk(mu_);
     it.scaler = scaler_;
+    it.rate = rate_;
+    it.retime = retime_;
     it.job.id = next_++;
     const std::uint64_t id = it.job.id;
     items_.push_back(std::move(it));
@@ -312,6 +314,8 @@ std::uint64_t RenderQueue::add_file(const std::string& path, const std::string& 
     it.job.added_ms = wall_ms();
     std::lock_guard lk(mu_);
     it.scaler = scaler_;
+    it.rate = rate_;
+    it.retime = retime_;
     it.job.id = next_++;
     const std::uint64_t id = it.job.id;
     items_.push_back(std::move(it));
@@ -340,6 +344,8 @@ std::uint64_t RenderQueue::add_captions(const std::string& path, const std::stri
     it.job.added_ms = wall_ms();
     std::lock_guard lk(mu_);
     it.scaler = scaler_;
+    it.rate = rate_;
+    it.retime = retime_;
     it.job.id = next_++;
     const std::uint64_t id = it.job.id;
     items_.push_back(std::move(it));
@@ -350,6 +356,12 @@ std::uint64_t RenderQueue::add_captions(const std::string& path, const std::stri
 void RenderQueue::set_scaler(const std::string& name) {
     std::lock_guard lk(mu_);
     scaler_ = R::known_scaler(name) ? name : "bicubic";
+}
+
+void RenderQueue::set_retime(const std::string& rate, const std::string& retime) {
+    std::lock_guard lk(mu_);
+    rate_ = R::known_render_rate(rate) ? rate : std::string();
+    retime_ = R::known_retimer(retime) ? retime : "motion";
 }
 
 std::vector<RenderJob> RenderQueue::jobs() const {
@@ -496,6 +508,8 @@ void RenderQueue::run(Item& it) {
     R::Tools tools;
     tools.ffmpeg = ff;
     tools.scaler = it.scaler;
+    tools.rate = it.rate;
+    tools.retime = it.retime;
     tools.has_audio = [&](const std::string& p) { return probe_has_audio(probe, p); };
     tools.card_picture = [&](const edit::Card& c, const edit::Format& f) -> std::string {
         if (scratch.empty())

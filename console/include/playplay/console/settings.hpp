@@ -85,6 +85,10 @@ struct ConsoleSettings {
     bool playout_follow = true;
     /// How renders resize pictures (one of edit::render::scalers()).
     std::string render_scaler = "bicubic";
+    /// The frame rate renders go out at (empty: as the timeline or file is)
+    /// and how they change it (one of edit::render::retimers()).
+    std::string render_rate;
+    std::string render_retime = "motion";
     /// The Whisper model file captions use; empty picks the best installed.
     std::string whisper_model;
 

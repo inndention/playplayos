@@ -448,6 +448,8 @@ ConsoleSettings ConsoleSettings::load(const std::string& path) {
         else if (k == "aircheck_kbps" && n >= 500 && n <= 50000) s.aircheck_kbps = n;
         else if (k == "share") s.share = yes;
         else if (k == "render_scaler" && edit::render::known_scaler(v)) s.render_scaler = v;
+        else if (k == "render_rate" && edit::render::known_render_rate(v)) s.render_rate = v;
+        else if (k == "render_retime" && edit::render::known_retimer(v)) s.render_retime = v;
         else if (k == "whisper_model" && whisper_file_ok(v)) s.whisper_model = v;
     }
     return s;
@@ -488,6 +490,9 @@ bool ConsoleSettings::save(const std::string& path, std::string* error) const {
     t += "aircheck_kbps = " + std::to_string(aircheck_kbps) + "\n";
     t += std::string("share = ") + yn(share) + "\n";
     t += "render_scaler = " + render_scaler + "\n";
+    if (!render_rate.empty())
+        t += "render_rate = " + render_rate + "\n";
+    t += "render_retime = " + render_retime + "\n";
     if (!whisper_model.empty())
         t += "whisper_model = " + whisper_model + "\n";
     return write_private(path, t, error);

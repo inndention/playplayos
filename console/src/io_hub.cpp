@@ -7,6 +7,7 @@
 #include "playplay/core/tiers.hpp"
 #include "playplay/console/net.hpp"
 #include "playplay/console/ndi.hpp"
+#include "playplay/console/out_shape.hpp"
 #include "playplay/edit/json.hpp"
 
 #ifdef PLAYPLAY_CAST_HAVE_ENCODER
@@ -67,6 +68,22 @@ std::vector<std::string> split_bar(const std::string& s, std::size_t parts) {
     }
     out.push_back(trim(s.substr(pos)));
     return out;
+}
+
+/// Why an output's shape settings are wrong, or empty when they're fine.
+std::string shape_ok(const std::string& size, const std::string& stretch, const std::string& rate,
+                     const std::string& retime) {
+    std::uint32_t w = 0, h = 0;
+    core::Rate r{};
+    if (!size.empty() && !parse_out_size(size, w, h))
+        return "a size is WIDTHxHEIGHT, like 1920x1080 (an even width, 16 to 7680 by 16 to 4320)";
+    if (!known_stretch(stretch))
+        return "the stretch filter is nearest, bilinear, bicubic or lanczos";
+    if (!rate.empty() && !parse_out_rate(rate, r))
+        return "a rate is like 59.94, 50, 29.97, 25, 24 or 60000/1001";
+    if (retime != "blend" && retime != "repeat")
+        return "a rate changes by blend (smooth) or repeat";
+    return {};
 }
 
 bool clean_text(const std::string& s, std::size_t max) {
@@ -281,7 +298,7 @@ struct IoHub::Impl {
                     binds.push_back(std::move(b));
                 }
             } else if (k == "output") {
-                const auto p = split_bar(v, 6);
+                const auto p = split_bar(v, 10);
                 if (p.size() >= 5 && !p[0].empty()) {
                     auto out = std::make_unique<Out>();
                     out->cfg.name = p[0];
@@ -289,8 +306,14 @@ struct IoHub::Impl {
                     out->cfg.target = p[2];
                     out->cfg.kbps = std::max(500, std::atoi(p[3].c_str()));
                     out->cfg.on = p[4] == "on";
-                    if (p.size() == 6 && output_source_code(p[5]) != kSourceNone)
+                    if (p.size() >= 6 && output_source_code(p[5]) != kSourceNone)
                         out->cfg.source = p[5];
+                    if (p.size() == 10 && shape_ok(p[6], p[7], p[8], p[9]).empty()) {
+                        out->cfg.size = p[6];
+                        out->cfg.stretch = p[7];
+                        out->cfg.rate = p[8];
+                        out->cfg.retime = p[9];
+                    }
                     outs.push_back(std::move(out));
                 }
             }
@@ -310,7 +333,9 @@ struct IoHub::Impl {
             s << "bind = " << b.trigger << " | " << b.action << " | " << b.label << " | " << b.args << "\n";
         for (const auto& out : outs)
             s << "output = " << out->cfg.name << " | " << out->cfg.kind << " | " << out->cfg.target << " | "
-              << out->cfg.kbps << " | " << (out->cfg.on ? "on" : "off") << " | " << out->cfg.source << "\n";
+              << out->cfg.kbps << " | " << (out->cfg.on ? "on" : "off") << " | " << out->cfg.source << " | "
+              << out->cfg.size << " | " << out->cfg.stretch << " | " << out->cfg.rate << " | " << out->cfg.retime
+              << "\n";
         std::error_code ec;
         fs::create_directories(fs::path(o.conf).parent_path(), ec);
         const std::string tmp = o.conf + ".tmp";
@@ -932,6 +957,102 @@ struct IoHub::Impl {
             retire_feed("program");
     }
 
+    /// An output's shaping as it runs: the stretch and the rate change.
+    struct Shaping {
+        std::uint32_t tw = 0, th = 0; // stretch to; 0 = keep
+        std::string filter;
+        bool retime = false;
+        core::Rate rate{};
+        Stretcher st;
+        std::uint32_t sw = 0, sh = 0; // what the stretcher is set up for
+        Retimer rt;
+        std::int64_t next = 0;
+        std::vector<std::uint8_t> raw, scaled, packed, out;
+        explicit Shaping(const OutputConfig& c) : filter(c.stretch) {
+            if (!c.size.empty())
+                parse_out_size(c.size, tw, th);
+            if (!c.rate.empty() && parse_out_rate(c.rate, rate)) {
+                retime = true;
+                rt.reset(rate, c.retime != "repeat");
+            }
+        }
+    };
+
+    /// The next picture an NDI, display or virtual output sends, stretched
+    /// and retimed as it asks. False when the output is stopping.
+    bool next_picture(Out* x, PicMail& mail, Shaping& s, const std::uint8_t*& data, std::uint32_t& w,
+                      std::uint32_t& h, std::uint32_t& stride, core::Rate& rate) {
+        using clock = std::chrono::steady_clock;
+        auto now_ns = [] {
+            return std::int64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(clock::now().time_since_epoch()).count());
+        };
+        while (!x->stop.load()) {
+            bool took = false;
+            {
+                std::unique_lock<std::mutex> l(mail.m);
+                const auto until = s.retime && s.rt.ready()
+                                       ? clock::time_point(std::chrono::nanoseconds(s.next))
+                                       : clock::now() + std::chrono::milliseconds(250);
+                mail.cv.wait_until(l, until, [&] { return mail.fresh || x->stop.load(); });
+                if (x->stop.load())
+                    return false;
+                if (mail.fresh) {
+                    s.raw.swap(mail.buf);
+                    w = mail.w;
+                    h = mail.h;
+                    stride = mail.stride;
+                    rate = mail.rate;
+                    mail.fresh = false;
+                    took = true;
+                }
+            }
+            if (took) {
+                data = s.raw.data();
+                if (s.tw && (s.tw != w || s.th != h) && w >= 2 && !(w & 1)) {
+                    if (s.sw != w || s.sh != h) {
+                        if (!s.st.setup(w, h, s.tw, s.th, s.filter))
+                            s.tw = 0; // can't: send it as it is
+                        s.sw = w;
+                        s.sh = h;
+                    }
+                    if (s.tw) {
+                        s.scaled.resize(std::size_t(s.tw) * 2 * s.th);
+                        s.st.run(s.raw.data(), stride, s.scaled.data());
+                        data = s.scaled.data();
+                        w = s.tw;
+                        h = s.th;
+                        stride = w * 2;
+                    }
+                }
+                if (!s.retime)
+                    return true;
+                if (stride != w * 2) { // the retimer keeps pictures packed tight
+                    s.packed.resize(std::size_t(w) * 2 * h);
+                    for (std::uint32_t y = 0; y < h; ++y)
+                        std::memcpy(s.packed.data() + std::size_t(y) * w * 2, data + std::size_t(y) * stride, w * 2);
+                    data = s.packed.data();
+                }
+                const std::int64_t t = now_ns();
+                s.rt.push(data, w, h, t);
+                if (!s.next)
+                    s.next = t;
+            }
+            if (s.retime && s.rt.ready() && now_ns() >= s.next) {
+                s.rt.at(s.next, s.out);
+                s.next += s.rt.period_ns();
+                if (now_ns() - s.next > 5 * s.rt.period_ns())
+                    s.next = now_ns() + s.rt.period_ns(); // fell behind: start the clock again
+                data = s.out.data();
+                w = s.rt.w();
+                h = s.rt.h();
+                stride = w * 2;
+                rate = s.rate;
+                return true;
+            }
+        }
+        return false;
+    }
+
     void run_ndi_output(Out* x) {
         auto set_state = [&](std::string st) {
             std::lock_guard<std::mutex> l(m);
@@ -952,27 +1073,16 @@ struct IoHub::Impl {
             pic_live.store(int(pic_mails.size()));
         }
         set_state("sending as NDI " + x->cfg.target);
-        std::vector<std::uint8_t> pic;
+        Shaping shape(x->cfg);
+        const std::uint8_t* pic = nullptr;
         std::uint32_t w = 0, h = 0, stride = 0;
         core::Rate rate{};
-        while (!x->stop.load()) {
-            {
-                std::unique_lock<std::mutex> l(mail->m);
-                mail->cv.wait_for(l, std::chrono::milliseconds(250), [&] { return mail->fresh || x->stop.load(); });
-                if (!mail->fresh)
-                    continue;
-                pic.swap(mail->buf);
-                w = mail->w;
-                h = mail->h;
-                stride = mail->stride;
-                rate = mail->rate;
-                mail->fresh = false;
-            }
-            if (!sender->send(pic.data(), w, h, stride, rate)) {
+        while (next_picture(x, *mail, shape, pic, w, h, stride, rate)) {
+            if (!sender->send(pic, w, h, stride, rate)) {
                 set_state("failed: the NDI runtime refused a picture");
                 break;
             }
-            x->bytes.fetch_add(pic.size());
+            x->bytes.fetch_add(std::size_t(stride) * h);
         }
         {
             std::lock_guard<std::mutex> l(pic_m);
@@ -1019,24 +1129,19 @@ struct IoHub::Impl {
             pic_live.store(int(pic_mails.size()));
         }
         set_state(verb + screen);
-        std::vector<std::uint8_t> pic;
+        Shaping shape(x->cfg);
+        const std::uint8_t* pic = nullptr;
+        std::uint32_t pw = 0, ph = 0, pstride = 0;
+        core::Rate prate{};
         Frame f;
         bool showing = true;
-        while (!x->stop.load()) {
-            {
-                std::unique_lock<std::mutex> l(mail->m);
-                mail->cv.wait_for(l, std::chrono::milliseconds(250), [&] { return mail->fresh || x->stop.load(); });
-                if (!mail->fresh)
-                    continue;
-                pic.swap(mail->buf);
-                f.desc.width = mail->w;
-                f.desc.height = mail->h;
-                f.desc.format = core::PixelFormat::UYVY;
-                f.desc.rate = mail->rate;
-                f.stride = mail->stride;
-                mail->fresh = false;
-            }
-            f.data = reinterpret_cast<std::byte*>(pic.data());
+        while (next_picture(x, *mail, shape, pic, pw, ph, pstride, prate)) {
+            f.desc.width = pw;
+            f.desc.height = ph;
+            f.desc.format = core::PixelFormat::UYVY;
+            f.desc.rate = prate;
+            f.stride = pstride;
+            f.data = reinterpret_cast<std::byte*>(const_cast<std::uint8_t*>(pic));
             const bool ok = heads->show_head(screen, f);
             if (ok != showing) {
                 showing = ok;
@@ -1045,7 +1150,7 @@ struct IoHub::Impl {
                                 : "waiting for " + screen + " (another program has the screens)");
             }
             if (ok)
-                x->bytes.fetch_add(pic.size());
+                x->bytes.fetch_add(std::size_t(pstride) * ph);
         }
         {
             std::lock_guard<std::mutex> l(pic_m);
@@ -1559,6 +1664,15 @@ bool IoHub::add_output(OutputConfig c, std::string* error) {
         c.source = "program";
     if (output_source_code(c.source) == kSourceNone)
         return bad("the source is program, preview or input:N (N from 1)");
+    if (c.stretch.empty())
+        c.stretch = "bicubic";
+    if (c.retime.empty())
+        c.retime = "blend";
+    if (const std::string why = shape_ok(c.size, c.stretch, c.rate, c.retime); !why.empty())
+        return bad(why);
+    if ((!c.size.empty() || !c.rate.empty()) && Impl::uses_feed(c.kind))
+        return bad("stretching and rate changes are for NDI, display and virtual outputs (streams and recordings "
+                   "go out at the programme's size and rate)");
     if ((c.kind == "srt" || c.kind == "rtmp") && !clean_text(c.target, 255))
         return bad("give the address it sends to");
     const bool on = c.on;
@@ -1660,6 +1774,52 @@ bool IoHub::route_output(const std::string& name, const std::string& source, std
     {
         std::lock_guard<std::mutex> l(i.m);
         x->cfg.source = source;
+        i.save();
+    }
+    if (running && !i.start_output(x, error)) {
+        std::lock_guard<std::mutex> l(i.m);
+        x->state = "failed: " + (error ? *error : std::string("it did not start"));
+        return false;
+    }
+    return true;
+}
+
+bool IoHub::shape_output(const std::string& name, const std::string& size, const std::string& stretch,
+                         const std::string& rate, const std::string& retime, std::string* error) {
+    Impl& i = *impl_;
+    const std::string st = stretch.empty() ? "bicubic" : stretch, rt = retime.empty() ? "blend" : retime;
+    if (const std::string why = shape_ok(size, st, rate, rt); !why.empty()) {
+        if (error)
+            *error = why;
+        return false;
+    }
+    Impl::Out* x;
+    bool running;
+    {
+        std::lock_guard<std::mutex> l(i.m);
+        x = i.find_out(name);
+        if (!x) {
+            if (error)
+                *error = "there is no output called " + name;
+            return false;
+        }
+        if ((!size.empty() || !rate.empty()) && Impl::uses_feed(x->cfg.kind)) {
+            if (error)
+                *error = "stretching and rate changes are for NDI, display and virtual outputs";
+            return false;
+        }
+        if (x->cfg.size == size && x->cfg.stretch == st && x->cfg.rate == rate && x->cfg.retime == rt)
+            return true;
+        running = x->th.joinable();
+    }
+    if (running)
+        i.stop_output(x);
+    {
+        std::lock_guard<std::mutex> l(i.m);
+        x->cfg.size = size;
+        x->cfg.stretch = st;
+        x->cfg.rate = rate;
+        x->cfg.retime = rt;
         i.save();
     }
     if (running && !i.start_output(x, error)) {

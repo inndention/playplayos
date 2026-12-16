@@ -401,6 +401,7 @@ class Desktop {
     /// named). Returns how many captions went on; `note` says what happened.
     int edit_import_captions(const std::string& srt, const std::string& media_id, std::string* note = nullptr);
     void set_render_scaler(const std::string& name);
+    void set_render_retime(const std::string& rate, const std::string& retime);
     std::string render_folder() const;
     std::vector<std::string> render_script_dirs() const;
     /// A VapourSynth script in the console's script folders, by name; "" if none.

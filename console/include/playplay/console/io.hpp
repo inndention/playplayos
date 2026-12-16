@@ -224,6 +224,11 @@ struct OutputConfig {
     int kbps = 6000;
     bool on = false;
     std::string source = "program"; ///< what it carries: program, preview or input:N (a switcher input, from 1)
+    // Shaping, for the outputs that copy pictures (ndi, display, virtual):
+    std::string size{};             ///< "1920x1080" to stretch to; empty = the source's size
+    std::string stretch = "bicubic"; ///< nearest, bilinear, bicubic or lanczos (see out_shape.hpp)
+    std::string rate{};             ///< "59.94", "50", "25", n/d...; empty = the source's rate
+    std::string retime = "blend";   ///< blend (smooth, frame interpolation) or repeat
 };
 
 struct OutputInfo {
@@ -376,6 +381,11 @@ class IoHub {
     /// Sends `source` (program, preview or input:N) out of the output; a
     /// running output restarts on it.
     bool route_output(const std::string& name, const std::string& source, std::string* error = nullptr);
+    /// Stretches an NDI, display or virtual output to `size` with `stretch`,
+    /// and changes its rate to `rate` by `retime` (empty size or rate: the
+    /// source's). A running output starts again shaped.
+    bool shape_output(const std::string& name, const std::string& size, const std::string& stretch,
+                      const std::string& rate, const std::string& retime, std::string* error = nullptr);
     /// The encoder is built (outputs need it).
     static bool encoder() noexcept;
     /// Spare screens a display output can use (empty without any).
