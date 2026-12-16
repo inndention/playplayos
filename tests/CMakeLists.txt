@@ -203,7 +203,9 @@ if(NOT PLAYPLAY_SANITIZE)
   # The whole 30 s at 1080p60 (docs/nhtv.md, phase 2); too slow with the sanitizers.
   add_test(NAME nhtv_render_30s COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/nhtv_render_30s.sh
     $<TARGET_FILE:playplay-nhtv> ${PROJECT_SOURCE_DIR}/show/pack/after-dark/scene.json)
-  set_tests_properties(nhtv_render_30s PROPERTIES TIMEOUT 600)
+  # It renders the 30 s twice; an unoptimised (Debug) build takes about
+  # 5 minutes a pass on a cloud runner, so give it room.
+  set_tests_properties(nhtv_render_30s PROPERTIES TIMEOUT 1200)
 endif()
 
 add_executable(test_puppet test_puppet.cpp)
