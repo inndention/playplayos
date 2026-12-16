@@ -36,12 +36,13 @@ enum Field : int {
     SetRemotePass,                                    // the remote desktop password
     SetSharePass,                                     // the Windows file sharing password
     OnAirFind,                                        // the On Air library search
+    LinkAddress, LinkCode,                            // linking to another box (the code is secret)
     kFieldCount
 };
 /// Text boxes that hold a secret: drawn as dots, emptied once saved.
 inline bool secret_field(int f) {
     return f == SetOpenRouter || f == SetAnthropic || f == SetGemini || f == SetMeshToken || f == SetMeshJoin || f == NetPass ||
-           f == SetRemotePass || f == SetSharePass;
+           f == SetRemotePass || f == SetSharePass || f == LinkCode;
 }
 } // namespace desk
 

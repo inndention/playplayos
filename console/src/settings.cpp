@@ -224,6 +224,19 @@ constexpr int kRounds = 60000;
 
 } // namespace
 
+std::string hmac_sha256_hex(const std::string& key, const std::string& msg) {
+    const std::vector<std::uint8_t> k(key.begin(), key.end());
+    auto d = hmac(k, reinterpret_cast<const std::uint8_t*>(msg.data()), msg.size());
+    return hex(d.data(), d.size());
+}
+
+std::string random_hex(std::size_t bytes) {
+    std::vector<std::uint8_t> b(bytes);
+    if (bytes == 0 || !random_bytes(b.data(), b.size()))
+        return {};
+    return hex(b.data(), b.size());
+}
+
 std::string sha256_hex(const std::string& data) {
     Sha256 s;
     s.add(reinterpret_cast<const std::uint8_t*>(data.data()), data.size());
@@ -431,6 +444,8 @@ ConsoleSettings ConsoleSettings::load(const std::string& path) {
         else if (k == "remote") s.remote = yes;
         else if (k == "remote_listen" && !v.empty()) s.remote_listen = v;
         else if (k == "remote_fps" && n >= 1 && n <= 60) s.remote_fps = n;
+        else if (k == "link_server") s.link_server = yes;
+        else if (k == "link_listen" && !v.empty()) s.link_listen = v;
         else if (k == "cpu_alert_pct" && n >= 10 && n <= 100) s.cpu_alert_pct = n;
         else if (k == "disk_alert_pct" && n >= 10 && n <= 100) s.disk_alert_pct = n;
         else if (k == "heal") s.heal = yes;
@@ -468,6 +483,8 @@ bool ConsoleSettings::save(const std::string& path, std::string* error) const {
     t += std::string("remote = ") + yn(remote) + "\n";
     t += "remote_listen = " + remote_listen + "\n";
     t += "remote_fps = " + std::to_string(remote_fps) + "\n";
+    t += std::string("link_server = ") + yn(link_server) + "\n";
+    t += "link_listen = " + link_listen + "\n";
     t += "cpu_alert_pct = " + std::to_string(cpu_alert_pct) + "\n";
     t += "disk_alert_pct = " + std::to_string(disk_alert_pct) + "\n";
     t += std::string("heal = ") + yn(heal) + "\n";

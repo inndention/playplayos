@@ -6,6 +6,7 @@
 // taskbar, launcher, pointer. Clicks are matched against the places that were
 // clickable in the last frame drawn.
 #include "playplay/console/out_shape.hpp"
+#include "playplay/console/links.hpp"
 #include "playplay/console/desktop.hpp"
 
 #include "cg_edit.hpp"
@@ -578,6 +579,7 @@ Desktop::Desktop(DesktopConfig cfg)
     register_aircheck_actions();
     register_plasma_actions();
     register_playout_actions();
+    links_setup();
     cache_setup();
 }
 
@@ -614,6 +616,7 @@ void Desktop::tick(const State& st) {
     aircheck_tick(now_ms);
     io_tick();
     render_tick();
+    links_tick(now_ms);
     // The assistant may want the time; keep its notes current (a minute at a time).
     if (now_ms / 60000 != clock_min_) {
         clock_min_ = now_ms / 60000;
@@ -1789,6 +1792,10 @@ void Desktop::submit_field(int field) {
     case SetRemotePass:
         save_remote_password();
         break;
+    case LinkAddress:
+    case LinkCode:
+        link_pair_from_fields();
+        break;
     case SetSharePass:
         save_share_password();
         break;
@@ -1945,6 +1952,8 @@ void Desktop::key(const KeyPress& k) {
             else if (focus_field_ >= SetMeshName && focus_field_ <= SetMeshToken)
                 focus_field_ = SetMeshName + (focus_field_ - SetMeshName + (k.shift ? 3 : 1)) % 4;
             // The binding's action and its arguments; the new output's boxes.
+            else if (focus_field_ == LinkAddress || focus_field_ == LinkCode)
+                focus_field_ = focus_field_ == LinkAddress ? LinkCode : LinkAddress;
             else if (focus_field_ == IoAction || focus_field_ == IoArgs)
                 focus_field_ = focus_field_ == IoAction ? IoArgs : IoAction;
             else if (focus_field_ >= IoOutName && focus_field_ <= IoOutRate)
@@ -3738,6 +3747,76 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
         put(uf, m, y + (bh - lh) / 2, api_l, kText);
         button({m + std::max(2 * lw, wide(api_l) + m), y, bw + m, bh}, "New token", Act::SetBtn, 12, "new_api_token");
         y += bh + m;
+
+        // Linked boxes: other PlayPlay boxes this one can use, and that can use it.
+        heading("LINKED BOXES");
+        if (link_book_) {
+            const std::uint32_t tw = wide("Box links: Off") + m;
+            const std::uint32_t lshoww = wide("Show pairing code") + m, llinkw = wide("Link") + m;
+            const std::uint32_t fixed = tw + lshoww + llinkw + 5 * m;
+            const std::uint32_t lfw = VW > fixed + 240 ? (VW - fixed) / 2 : 120;
+            toggle(m, tw, "Box links", set_.link_server, 38, "link_server");
+            std::uint32_t x = 2 * m + tw;
+            button({x, y, lshoww, bh}, "Show pairing code", Act::SetBtn, 39, "link_show_code");
+            x += lshoww + m;
+            field({x, y, lfw, bh}, LinkAddress, "Other box's address");
+            x += lfw + m;
+            field({x, y, lfw, bh}, LinkCode, "Its pairing code");
+            x += lfw + m;
+            button({x, y, llinkw, bh}, "Link", Act::SetBtn, 40, "link_pair", lit);
+            y += bh + gap;
+            std::string line;
+            Colour tone = kFaint;
+            const std::string code = link_server_ ? link_server_->pairing_code() : std::string();
+            const std::string port = set_.link_listen.substr(set_.link_listen.rfind(':') + 1);
+            if (cfg_.state_dir.empty()) {
+                line = "Off here: there is no state folder to keep links in.";
+            } else if (!code.empty()) {
+                line = "Pairing code " + code + " (" + box_name() + ", port " + port +
+                       "). It works once, for two minutes.";
+                tone = kAccent;
+            } else if (!set_.link_server) {
+                line = "Off. Other boxes can't link to this one. This box can still use boxes it is linked to.";
+            } else if (!link_error_.empty()) {
+                line = "Not running: " + link_error_;
+                tone = kAccent;
+            } else if (link_server_) {
+                line = "Other boxes on this network can link to " + box_name() + " on port " + port +
+                       " once you show them a pairing code.";
+                tone = kText;
+            } else {
+                line = "Starting...";
+            }
+            put(sf, m, y, clip_text(sf, line, VW - 2 * m), tone);
+            y += lh + gap;
+            const auto peers = link_book_->peers();
+            const auto targets = link_book_->targets();
+            const std::uint32_t lvw = wide("Can: change what airs") + m, fgw = wide("Forget") + m;
+            for (std::size_t i = 0; i < peers.size() && i < 6; ++i) {
+                const LinkPeer& p = peers[i];
+                const std::string can = p.level == LinkLevel::Watch ? "Can: watch"
+                                        : p.level == LinkLevel::Run ? "Can: change off air"
+                                                                    : "Can: change what airs";
+                const std::uint32_t nw = VW > lvw + fgw + 4 * m ? VW - lvw - fgw - 4 * m : 80;
+                put(uf, m, y + (bh - lh) / 2, clip_text(uf, p.name + " uses this box", nw), kText);
+                button({2 * m + nw, y, lvw, bh}, can, Act::SetBtn, 1000 + 2 * std::uint32_t(i),
+                       "link_level." + p.name,
+                       p.level == LinkLevel::Air ? std::optional<Colour>(shade(kRed, 70)) : std::nullopt);
+                button({3 * m + nw + lvw, y, fgw, bh}, "Forget", Act::SetBtn, 1001 + 2 * std::uint32_t(i),
+                       "link_forget_peer." + p.name);
+                y += bh + gap / 2;
+            }
+            for (std::size_t i = 0; i < targets.size() && i < 6; ++i) {
+                const LinkTarget& t = targets[i];
+                const std::uint32_t nw = VW > fgw + 3 * m ? VW - fgw - 3 * m : 80;
+                put(uf, m, y + (bh - lh) / 2, clip_text(uf, "This box uses " + t.name + " at " + t.address, nw),
+                    kText);
+                button({2 * m + nw, y, fgw, bh}, "Forget", Act::SetBtn, 1200 + std::uint32_t(i),
+                       "link_forget." + t.name);
+                y += bh + gap / 2;
+            }
+            y += m / 2;
+        }
 
         put(sf, m, y, clip_text(sf, sv.status, VW - 2 * m), kAccent);
         break;

@@ -607,7 +607,10 @@ void Desktop::settings_click(std::uint32_t what) {
         sv_->read_frame = -1000;
         return;
     }
+    case 38: set_.link_server = !set_.link_server; break;
     default:
+        if (what == 39 || what == 40 || what >= 1000)
+            link_click(what);
         return;
     }
     save_settings();

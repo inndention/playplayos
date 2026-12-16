@@ -57,6 +57,9 @@ struct ConsoleSettings {
     bool remote = false;
     std::string remote_listen = "0.0.0.0:8091";
     int remote_fps = 15;
+    /// Other PlayPlay boxes may link to this one (see links.hpp).
+    bool link_server = false;
+    std::string link_listen = "0.0.0.0:8092";
     /// Alerts: warn when the CPU stays above this, or a disk has less free.
     int cpu_alert_pct = 90;
     int disk_alert_pct = 92;
@@ -106,5 +109,9 @@ std::string hash_password(const std::string& password);
 bool check_password(const std::string& password, const std::string& stored);
 /// SHA-256 of `data`, hex.
 std::string sha256_hex(const std::string& data);
+/// HMAC-SHA256 of `msg` under `key`, hex.
+std::string hmac_sha256_hex(const std::string& key, const std::string& msg);
+/// `bytes` random bytes from the kernel, hex (empty if it can't).
+std::string random_hex(std::size_t bytes);
 
 } // namespace playplay::console

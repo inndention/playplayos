@@ -981,6 +981,45 @@ int main() {
         CHECK(got_token.size() == 67 && got_token == api_token(sdir + "/api-token"));
         draw();
         CHECK(click(dk, "settings.clear.anthropic"));
+        // Linked boxes: the switch, and linking from the text boxes.
+        constexpr int desk_field_link_address = 47, desk_field_link_code = 48;
+        draw();
+        CHECK(click(dk, "settings.link_server"));
+        CHECK(dk.settings().link_server);
+        CHECK(ConsoleSettings::load(sdir + "/console.conf").link_server);
+        draw();
+        CHECK(click(dk, "settings.link_server"));
+        CHECK(!dk.settings().link_server);
+        draw();
+        CHECK(click(dk, "settings.link_show_code")); // off: says to turn it on, shows nothing
+        draw();
+        CHECK(click(dk, "settings.field." + std::to_string(desk_field_link_address)));
+        type(dk, "127.0.0.1:1");
+        press(dk, KEY_ENTER); // no code yet: nothing happens
+        draw();
+        CHECK(click(dk, "settings.field." + std::to_string(desk_field_link_code)));
+        type(dk, "abcd efgh jkmn pqrs");
+        press(dk, KEY_ENTER); // nobody answers there
+        for (int n = 0; n < 50; ++n) {
+            dk.tick(sw.state());
+            ::usleep(10000);
+        }
+        {
+            const ActionResult lr = dk.actions().call("links.list", json::Value::object(), "operator");
+            CHECK(lr.ok);
+            CHECK(lr.value["name"].str() == "studio a");
+            CHECK_EQ(lr.value["this_box_can_use"].size(), 0u);
+            CHECK(!lr.value["server"]["running"].as_bool());
+            json::Value ca = json::Value::object();
+            ca["box"] = "Nowhere";
+            ca["action"] = "playout.status";
+            CHECK(!dk.actions().call("links.read", ca, "operator").ok);
+            ca["action"] = "links.list";
+            CHECK(!dk.actions().call("links.call", ca, "operator").ok);
+            json::Value ja = json::Value::object();
+            ja["job"] = 12345;
+            CHECK(dk.actions().call("links.result", ja, "operator").value["state"].str() == "unknown");
+        }
         std::ifstream kin2(sdir + "/ai-keys");
         std::string ktext2((std::istreambuf_iterator<char>(kin2)), std::istreambuf_iterator<char>());
         CHECK(ktext2.find("ANTHROPIC_API_KEY") == std::string::npos);

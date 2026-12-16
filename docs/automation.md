@@ -145,5 +145,8 @@ the assistant can neither read nor change it.
 - **Remote desktop**: turn the browser remote desktop on or off, set or
   clear its password, and pick how many pictures a second it sends (see
   [remote desktop](remote-desktop.md)).
+- **Linked boxes**: turn box links on, show this box's pairing code, link to
+  another box with its address and code, and set how much each linked box
+  may do here (see [linked boxes](links.md)).
 - **API**: **New token** makes a new API token at once; the old one stops
   working, and `playplayctl` picks up the new one from the same file.

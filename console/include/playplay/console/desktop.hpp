@@ -66,6 +66,10 @@ class NetHub;
 class Playout;
 class CameraSource;
 class ModelStore;
+class LinkBook;
+class LinkClient;
+class LinkJobs;
+class LinkServer;
 struct VideoDevice;
 
 namespace detail {
@@ -482,7 +486,7 @@ class Desktop {
 
     // Text boxes: which one has the keyboard (-1 = none) and their text.
     int focus_field_ = -1;
-    static constexpr std::size_t kFields = 48;
+    static constexpr std::size_t kFields = 56;
     std::array<std::string, kFields> fields_;
     std::array<bool, kFields> edited_{}; // typed into since last sent
     std::int64_t frame_ = 0;
@@ -529,6 +533,22 @@ class Desktop {
     std::optional<VideoDevice> io_cam_device(std::size_t slot) const;
     std::string io_ptz(std::size_t slot, int what, double a = 0, double b = 0, double c = 0, int ms = 0);
     std::unique_ptr<LoadMeter> load_;
+    // Linked boxes (desktop_links.cpp). Declared after act_: they go first.
+    std::unique_ptr<LinkBook> link_book_;
+    std::unique_ptr<LinkClient> link_client_;
+    std::unique_ptr<LinkJobs> link_jobs_;
+    std::unique_ptr<LinkServer> link_server_;
+    bool link_failed_ = false;           // the server couldn't start with these settings
+    std::string link_error_;
+    std::string link_listening_;         // the address the running server has
+    std::uint64_t link_pair_job_ = 0;    // pairing from Settings, in flight
+    std::int64_t link_next_ms_ = 0;
+    void register_link_actions();        ///< desktop_links.cpp: links.*
+    void links_setup();
+    void links_tick(std::int64_t now_ms);
+    void link_click(std::uint32_t what); ///< Settings' linked-box buttons
+    void link_pair_from_fields();
+    std::string box_name() const;        ///< the mesh name, or the host name
     std::int64_t next_load_ms_ = 0, next_disk_ms_ = 0;
     int cpu_high_s_ = 0;
     bool cpu_alerted_ = false;
