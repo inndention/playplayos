@@ -16,6 +16,7 @@
 #include "playplay/console/settings.hpp"
 #include "playplay/console/tray.hpp"
 #include "playplay/edit/project.hpp"
+#include "playplay/sched/cache.hpp"
 #include "playplay/sched/sched.hpp"
 
 #include <array>
@@ -24,6 +25,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -104,6 +106,10 @@ struct DesktopConfig {
     /// Where the console keeps its settings, automations and API token; empty
     /// = nothing is saved (tests and snapshots).
     std::string state_dir;
+    /// Where copies of files about to air are kept (the media cache); empty =
+    /// <state_dir>/media-cache, or no cache without a state folder; "off" =
+    /// no cache.
+    std::string media_cache;
 };
 
 /// Something the operator should know about, shown in the tray.
@@ -304,6 +310,9 @@ class Desktop {
     void cg_fields();                      ///< the text boxes from the graphic and its picked element
     void register_agent_actions();         ///< desktop_agent.cpp: agent.* and ui.show
     void register_render_actions();        ///< desktop_render.cpp: render.*
+    void register_cache_actions();         ///< desktop_cache.cpp: cache.*
+    void cache_setup();                    ///< desktop_cache.cpp
+    void cache_tick(std::int64_t now_ms);  ///< desktop_cache.cpp: what airs soon, alerts
     void render_tick();                    ///< alerts and events for renders that ended
     std::string render_folder() const;
     std::vector<std::string> render_script_dirs() const;
@@ -339,6 +348,11 @@ class Desktop {
     std::unique_ptr<detail::Files> fm_;
     std::unique_ptr<detail::CgEdit> cg_;
     std::unique_ptr<detail::RenderQueue> rq_;
+    std::unique_ptr<sched::MediaCache> cache_;   // null: no cache
+    std::int64_t next_cache_ms_ = 0, next_cache_report_ms_ = 0;
+    std::uint64_t cache_version_ = 0;            // the schedule change it last saw
+    std::set<std::string> cache_alerted_;        // assets already in an alert
+    sched::CacheReport cache_report_;            // the last one, for drawing
     std::string files_cat_ = "program"; // what ingest files things as
     std::size_t files_node_ = 0;        // which node Send goes to
     std::size_t files_top_ = 0;         // first row shown

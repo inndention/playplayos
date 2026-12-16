@@ -36,6 +36,10 @@ struct Asset {
     std::string category; ///< e.g. "program", "music", "id", "psa"
     std::string folder;   ///< where it lives, for folder rotation
     Ms length = 0;
+    /// Where the master file is: an absolute path on this box or a mounted
+    /// share, or mesh://NODE/path for a file on another mesh node. Empty: no
+    /// file known yet (the schedule still plans it).
+    std::string file{};
 };
 
 class Library {
@@ -45,6 +49,8 @@ class Library {
     bool add(Asset a);
     const std::vector<Asset>& assets() const noexcept { return assets_; }
     const Asset* find(std::string_view id) const;
+    /// Sets an asset's file. False for an unknown id or a tab or line break.
+    bool set_file(std::string_view id, std::string file);
     std::vector<std::string> categories() const; ///< sorted, unique
     std::vector<std::string> folders() const;    ///< sorted, unique
 
@@ -161,6 +167,7 @@ std::int64_t station_seconds(Date d, int hour) noexcept;
 
 /// The schedule as text: one record per line, fields separated by tabs.
 ///   asset   <id> <ms> <category> <folder> <title>
+///   file    <id> <where the master file is>     (after its asset line)
 ///   recipe  <name> <cycles> <fill> <RRGGBB> <title>
 ///   part    <recipe> <category|folder|asset> <value> <count> <target ms>
 ///   week    <0-6> <24 recipe names, "-" for none>

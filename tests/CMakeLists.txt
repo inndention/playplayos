@@ -134,3 +134,7 @@ add_test(NAME test_remote COMMAND test_remote)
 add_executable(test_tune test_tune.cpp)
 target_link_libraries(test_tune PRIVATE playplay_warnings)
 add_test(NAME test_tune COMMAND test_tune $<TARGET_FILE:playplay-tune>)
+
+add_executable(test_cache test_cache.cpp)
+target_link_libraries(test_cache PRIVATE playplay::sched playplay_warnings)
+add_test(NAME test_cache COMMAND test_cache)

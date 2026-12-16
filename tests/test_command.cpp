@@ -13,9 +13,11 @@
 #include <unistd.h>
 
 #include <atomic>
+#include <chrono>
 #include <cstdlib>
 #include <cstring>
 #include <deque>
+#include <filesystem>
 #include <fstream>
 #include <string>
 #include <thread>
@@ -542,6 +544,54 @@ int main() {
             CHECK(jobs.size() == 1 && has(jobs.items()[0]["note"].str(), "ffmpeg"));
         }
         CHECK(!a.call("render.cancel", obj(R"({"id":999})"), "test").ok);
+    }
+
+    // --- the media cache: the next day of the schedule, ready on this box or flagged ---
+    {
+        const std::string cdir = dir + "/cache";
+        ::mkdir(cdir.c_str(), 0755);
+        DesktopConfig dc;
+        dc.web = false;
+        dc.state_dir = cdir + "/state";
+        dc.ai_key_file = cdir + "/no-keys";
+        dc.files_home = cdir;
+        dc.media_folder = cdir + "/media";
+        dc.mesh_config = cdir + "/no-mesh.conf";
+        // A schedule whose files are all somewhere they aren't.
+        sched::Schedule sc = sched::demo_schedule();
+        for (const auto& as : std::vector<sched::Asset>(sc.library.assets()))
+            sc.library.set_file(as.id, cdir + "/gone/" + as.id + ".mp4");
+        std::ofstream(cdir + "/schedule.txt") << sched::save_text(sc);
+        dc.schedule_path = cdir + "/schedule.txt";
+        Desktop dk(dc);
+        Actions& a = dk.actions();
+        CHECK(a.has("cache.status"));
+        State st;
+        json::Value status;
+        for (int i = 0; i < 40; ++i) { // the cache's worker looks at the files within a few seconds
+            dk.tick(st);
+            status = a.call("cache.status", obj("{}"), "test").value;
+            if (has(status["summary"].str(), "missing"))
+                break;
+            std::this_thread::sleep_for(std::chrono::milliseconds(150));
+        }
+        CHECK(status["enabled"].as_bool());
+        // Every file is gone, so everything due is missing, with an alert.
+        CHECK(status["items"].size() > 0);
+        CHECK(status["items"].size() > 0 && status["items"].items()[0]["state"].str() == "missing");
+        CHECK(has(status["summary"].str(), "missing") && !has(status["summary"].str(), "ready"));
+        bool alerted = false;
+        for (const auto& al : dk.alerts())
+            alerted = alerted || (al.from == "media" && has(al.text, "airs at") && has(al.text, "isn't where"));
+        CHECK(alerted);
+        CHECK(std::filesystem::is_directory(cdir + "/state/media-cache"));
+    }
+    {
+        DesktopConfig dc; // no state folder: no cache
+        dc.web = false;
+        dc.ai_key_file = dir + "/no-keys";
+        Desktop dk(dc);
+        CHECK(!dk.actions().call("cache.status", obj("{}"), "test").value["enabled"].as_bool());
     }
 
     (void)!std::system(("rm -rf '" + dir + "'").c_str());

@@ -805,6 +805,7 @@ void Files::run(Job& j) {
     if (a.folder.empty())
         a.folder = "media";
     a.length = pr.length_ms;
+    a.file = local; // where the media cache finds it
     {
         std::lock_guard lock(m_);
         assets_.push_back(a);

@@ -119,10 +119,12 @@ struct Desktop::Sched {
     std::string recipe;                            // the picked recipe
     std::vector<sched::Hour> plan;                 // the shown week
     bool dirty = true, unsaved = false;
+    std::uint64_t version = 0;                     // counts changes, for the media cache
 
     void changed() {
         dirty = true;
         unsaved = true;
+        ++version;
     }
     void replan() {
         if (!dirty)

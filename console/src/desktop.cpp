@@ -539,6 +539,8 @@ Desktop::Desktop(DesktopConfig cfg)
         return std::string(h && *h ? h : "/tmp") + "/.cache/playplay/render-logs";
     }());
     register_render_actions();
+    register_cache_actions();
+    cache_setup();
 }
 
 Desktop::~Desktop() = default;
@@ -568,6 +570,7 @@ void Desktop::tick(const State& st) {
                                     .count();
     auto_->tick(now_ms);
     watch_load(now_ms);
+    cache_tick(now_ms);
     io_tick();
     render_tick();
     // The assistant may want the time; keep its notes current (a minute at a time).
@@ -4406,6 +4409,7 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
             {"Load (1, 5, 15 min)", load},
             {"Memory", memory},
             {"CPUs", cpu_plan_line.empty() ? "shared, not planned" : cpu_plan_line},
+            {"Media cache, next 24 h", cache_ ? cache_report_.summary() : "off"},
             {"Kernel", kernel},
         };
         std::uint32_t y = m;

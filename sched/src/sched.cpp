@@ -22,7 +22,7 @@ bool clean(std::string_view s) {
 
 bool Library::add(Asset a) {
     if (a.id.empty() || a.length <= 0 || !clean(a.id) || !clean(a.title) || !clean(a.category) ||
-        !clean(a.folder))
+        !clean(a.folder) || !clean(a.file))
         return false;
     for (auto& x : assets_)
         if (x.id == a.id) {
@@ -31,6 +31,17 @@ bool Library::add(Asset a) {
         }
     assets_.push_back(std::move(a));
     return true;
+}
+
+bool Library::set_file(std::string_view id, std::string file) {
+    if (!clean(file))
+        return false;
+    for (auto& a : assets_)
+        if (a.id == id) {
+            a.file = std::move(file);
+            return true;
+        }
+    return false;
 }
 
 const Asset* Library::find(std::string_view id) const {
@@ -442,9 +453,12 @@ void row(std::ostringstream& o, const std::array<std::string, 24>& hours) {
 std::string save_text(const Schedule& s) {
     std::ostringstream o;
     o << "# PlayPlay OS schedule v1\n";
-    for (const auto& a : s.library.assets())
+    for (const auto& a : s.library.assets()) {
         o << "asset\t" << a.id << '\t' << a.length << '\t' << a.category << '\t' << a.folder << '\t' << a.title
           << '\n';
+        if (!a.file.empty())
+            o << "file\t" << a.id << '\t' << a.file << '\n';
+    }
     for (const auto& [name, r] : s.recipes) {
         char hex[8];
         std::snprintf(hex, sizeof hex, "%06X", r.colour & 0xFFFFFFu);
@@ -500,6 +514,9 @@ std::optional<Schedule> load_text(std::string_view text, LoadError* err) {
             a.title = f[5];
             if (!s.library.add(std::move(a)))
                 return fail("an asset needs an id and a length above zero");
+        } else if (f[0] == "file") {
+            if (f.size() != 3 || f[2].empty() || !s.library.set_file(f[1], std::string(f[2])))
+                return fail("a file line needs an asset named above it and where its file is");
         } else if (f[0] == "recipe") {
             Recipe r;
             if (f.size() != 6 || f[1].empty() || f[1] == "-" || !to_num(f[2], r.cycles) || r.cycles < 0 ||

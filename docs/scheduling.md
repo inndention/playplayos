@@ -50,6 +50,7 @@ separated by tabs:
 
 ```
 asset   <id> <ms> <category> <folder> <title>
+file    <id> <where its master file is: a path, or mesh://NODE/path>
 recipe  <name> <cycles> <fill> <RRGGBB> <title>
 part    <recipe> <category|folder|asset> <value> <count> <target ms>
 week    <0-6> <24 recipe names, "-" for none>
@@ -77,6 +78,9 @@ would air.
 `sched::guide` lists what airs as entries (start, length, title), joining
 hours of the same recipe into one entry. The ATSC EIT can be fed from it;
 see [atsc.md](atsc.md).
+
+The media cache (`media-cache.md`) uses the `file` lines to have every file
+that airs in the next 24 hours on the box's own disk ahead of time.
 
 ## Not yet
 

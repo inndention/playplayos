@@ -63,7 +63,7 @@ install(PROGRAMS tools/check_bench.py DESTINATION ${CMAKE_INSTALL_DATADIR}/playp
 install(TARGETS pp_null_output LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}/playplay/plugins)
 install(TARGETS playplay-browser-host RUNTIME DESTINATION ${PLAYPLAY_LIBEXEC})
 if(PLAYPLAY_BUILD_TESTS)
-  install(TARGETS test_time test_pool test_graph test_tiers test_air_path test_gfx test_gfx_gate test_link
+  install(TARGETS test_time test_pool test_graph test_tiers test_cache test_air_path test_gfx test_gfx_gate test_link
           RUNTIME DESTINATION ${PLAYPLAY_LIBEXEC})
 endif()
 if(PLAYPLAY_BUILD_TESTS AND PLAYPLAY_HAVE_MPEG2)
