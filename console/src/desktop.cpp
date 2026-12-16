@@ -16,6 +16,7 @@
 #include "playplay/link/browser.hpp"
 
 #include <linux/input-event-codes.h>
+#include <sys/stat.h>
 #include <sys/utsname.h>
 
 #include <algorithm>
@@ -226,6 +227,7 @@ std::string read_first_line(const char* path) {
 enum class Act : std::uint8_t {
     Field,      // value = text box
     Start,      // the PLAY PLAY button
+    Tray,       // value: 0 alerts list, 1 clear all, 2 meters (Health), 100 + i dismiss alert i
     Task,       // taskbar button, value = app
     Launch,     // launcher entry, value = app
     WinMin,
@@ -434,6 +436,7 @@ Desktop::Desktop(DesktopConfig cfg)
     ai_route_ = std::make_shared<AiRoute>();
     ai_route_->set(set_.ai_route);
     sv_ = std::make_unique<SetView>();
+    load_ = std::make_unique<LoadMeter>();
     ai_ = std::make_unique<Assistant>(
         *act_, [key_file, route_of = ai_route_](const std::string& system, const std::vector<std::pair<std::string, std::string>>& msgs,
                                  std::string* error) {
@@ -481,6 +484,7 @@ void Desktop::tick(const State& st) {
                                     std::chrono::system_clock::now().time_since_epoch())
                                     .count();
     auto_->tick(now_ms);
+    watch_load(now_ms);
     // The assistant may want the time; keep its notes current (a minute at a time).
     if (now_ms / 60000 != clock_min_) {
         clock_min_ = now_ms / 60000;
@@ -515,7 +519,69 @@ void Desktop::alert(const std::string& level, const std::string& text, const std
     }
 }
 
-void Desktop::clear_alerts() { alerts_.clear(); }
+void Desktop::clear_alerts() {
+    alerts_.clear();
+    alerts_seen_ = 0;
+}
+
+void Desktop::dismiss_alert(std::size_t i) {
+    if (i >= alerts_.size())
+        return;
+    alerts_.erase(alerts_.begin() + std::ptrdiff_t(i));
+    alerts_seen_ = std::min(alerts_seen_, alerts_.size());
+}
+
+int Desktop::cpu_load() const noexcept { return load_->cpu(); }
+int Desktop::gpu_load() const noexcept { return load_->gpu(); }
+int Desktop::mem_load() const noexcept { return load_->mem(); }
+
+void Desktop::watch_load(std::int64_t now_ms) {
+    if (now_ms < next_load_ms_)
+        return;
+    if (next_load_ms_ == 0)
+        next_disk_ms_ = now_ms + 10000; // let the box settle first
+    next_load_ms_ = now_ms + 1000;
+    load_->sample();
+    // The CPU: an alert after 30 seconds over the line, and again only once
+    // it has come back down a little.
+    const int cpu = load_->cpu();
+    if (cpu >= 0 && cpu >= set_.cpu_alert_pct) {
+        if (++cpu_high_s_ >= 30 && !cpu_alerted_) {
+            cpu_alerted_ = true;
+            alert("warning", "The CPU has been over " + std::to_string(set_.cpu_alert_pct) + "% for 30 seconds",
+                  "system");
+        }
+    } else {
+        cpu_high_s_ = 0;
+        if (cpu >= 0 && cpu < set_.cpu_alert_pct - 5)
+            cpu_alerted_ = false;
+    }
+    // The disks: the system, the state folder and the media folder, every
+    // 30 seconds; one alert per disk until it has room again.
+    if (now_ms < next_disk_ms_)
+        return;
+    next_disk_ms_ = now_ms + 30000;
+    std::vector<std::pair<std::string, std::string>> disks = {{"/", "The system disk"}};
+    if (!cfg_.state_dir.empty())
+        disks.push_back({cfg_.state_dir, "The disk with the console's settings"});
+    if (!cfg_.media_folder.empty())
+        disks.push_back({cfg_.media_folder, "The media disk"});
+    std::vector<dev_t> seen;
+    for (const auto& [path, what] : disks) {
+        struct stat st{};
+        if (::stat(path.c_str(), &st) != 0 || std::find(seen.begin(), seen.end(), st.st_dev) != seen.end())
+            continue;
+        seen.push_back(st.st_dev);
+        const int used = disk_used_pct(path);
+        const auto flagged = std::find(disk_alerted_.begin(), disk_alerted_.end(), path);
+        if (used >= set_.disk_alert_pct && flagged == disk_alerted_.end()) {
+            disk_alerted_.push_back(path);
+            alert("warning", what + " is " + std::to_string(used) + "% full", "system");
+        } else if (used >= 0 && used < set_.disk_alert_pct - 2 && flagged != disk_alerted_.end()) {
+            disk_alerted_.erase(flagged);
+        }
+    }
+}
 
 const sched::Schedule& Desktop::schedule() const { return sc_->s; }
 
@@ -856,6 +922,25 @@ void Desktop::click_hot(const Hot& h) {
         break;
     case Act::Start:
         toggle_launcher();
+        break;
+    case Act::Tray:
+        if (h.value == 0) {
+            alerts_open_ = !alerts_open_;
+            launcher_ = false;
+            if (alerts_open_)
+                alerts_seen_ = alerts_.size();
+        } else if (h.value == 1) {
+            clear_alerts();
+            alerts_open_ = false;
+        } else if (h.value == 2) {
+            alerts_open_ = false;
+            open(App::Health);
+        } else if (h.value >= 100 && h.value < 999) {
+            dismiss_alert(h.value - 100);
+            alerts_seen_ = alerts_.size();
+            if (alerts_.empty())
+                alerts_open_ = false;
+        }
         break;
     case Act::Task: {
         Win* w = find_win(static_cast<App>(h.value));
@@ -1319,6 +1404,20 @@ void Desktop::pointer_button(bool down) {
         return nullptr;
     };
 
+    // The alerts list sits above the tray.
+    if (alerts_open_) {
+        if (const Hot* h = hot_for(-3)) {
+            const Hot copy = *h;
+            click_hot(copy);
+            return;
+        }
+        if (const Hot* h = hot_for(-1); h && h->act == Act::Tray && h->value == 0) {
+            const Hot copy = *h;
+            click_hot(copy);
+            return;
+        }
+        alerts_open_ = false; // a click anywhere else puts it away
+    }
     // The launcher sits on top of everything.
     if (launcher_) {
         if (const Hot* h = hot_for(-2)) {
@@ -1566,6 +1665,10 @@ void Desktop::key(const KeyPress& k) {
         toggle_launcher();
         return;
     }
+    if (alerts_open_ && k.code == KEY_ESC) {
+        alerts_open_ = false;
+        return;
+    }
     if (launcher_) {
         const auto items = launcher_items();
         switch (k.code) {
@@ -1730,6 +1833,8 @@ void Desktop::draw(Frame& screen, const Switcher& sw, const State& st) {
         if (!w->minimized)
             draw_window(screen, *w, sw, st);
     draw_taskbar(screen, st);
+    if (alerts_open_)
+        draw_alerts(screen);
     if (launcher_)
         draw_launcher(screen);
     if (show_pointer)
@@ -3469,18 +3574,74 @@ void Desktop::draw_taskbar(Frame& s, const State& st) {
         bf.draw(s, std::int32_t(tx + tri + tb / 4), mid(bf, y0, tb), start, kText);
     hot_.push_back({sb, -1, Act::Start, 0, "start"});
 
-    // Right side, from the right edge: clock, then status lights.
+    // Right side, from the right edge: the clock, alerts, the load meters,
+    // then the status lights.
     std::int32_t right = std::int32_t(W_) - std::int32_t(tb / 3);
     if (text) {
-        char clock[32];
         std::time_t now = std::time(nullptr);
         std::tm tm{};
         localtime_r(&now, &tm);
-        std::strftime(clock, sizeof clock, "%H:%M:%S", &tm);
+        const std::string clock = clock_text(tm, set_.clock_24h, set_.clock_seconds);
         const std::uint32_t cw = uf.measure(clock);
         right -= std::int32_t(cw);
         uf.draw(s, right, mid(uf, y0, tb), clock, kText);
+        if (set_.clock_date) {
+            const std::string date = date_text(tm);
+            right -= std::int32_t(sf.measure(date) + tb / 5);
+            sf.draw(s, right, mid(sf, y0, tb), date, kDim);
+        }
         right -= std::int32_t(tb / 2);
+
+        // Alerts: how many there are, coloured by the worst; a click lists them.
+        {
+            bool err = false, warn = false;
+            for (const Alert& al : alerts_) {
+                err |= al.level == "error";
+                warn |= al.level == "warning";
+            }
+            const std::size_t fresh = alerts_.size() > alerts_seen_ ? alerts_.size() - alerts_seen_ : 0;
+            const Colour c = alerts_.empty() ? Colour{50, 54, 66, 255} : err ? kRed : warn ? kAccent : kDim;
+            const std::string label = alerts_.empty() ? "ALERTS" : "ALERTS " + std::to_string(alerts_.size());
+            const std::uint32_t lw = sf.measure(label);
+            const std::uint32_t d = tb / 4;
+            const std::uint32_t bw = lw + d + d / 2 + tb / 3;
+            right -= std::int32_t(bw);
+            const core::Rect ab{std::uint32_t(right), y0 + 1, bw, tb - 1};
+            if (alerts_open_ || inside(ab, px_, py_))
+                gfx::fill_rect_bgra(s, ab, kBtnHover);
+            const std::uint32_t dx = ab.x + tb / 6;
+            gfx::fill_rect_bgra(s, {dx, y0 + (tb - d) / 2, d, d}, c);
+            if (fresh > 0)
+                frame_rect(s, {dx > 2 ? dx - 2 : 0, y0 + (tb - d) / 2 - 2, d + 4, d + 4}, 1, kText);
+            sf.draw(s, std::int32_t(dx + d + d / 2), mid(sf, y0, tb), label, alerts_.empty() ? kFaint : kText);
+            hot_.push_back({ab, -1, Act::Tray, 0, "tray.alerts"});
+            right -= std::int32_t(tb / 3);
+        }
+
+        // CPU and GPU meters: a small bar each, green, then amber, then red.
+        auto meter = [&](const std::string& label, int pct, const std::string& key) {
+            const std::uint32_t bar_w = tb, bar_h = tb / 5;
+            const std::string v = pct < 0 ? "--" : std::to_string(pct) + "%";
+            const std::uint32_t lw = sf.measure(label + " 100%");
+            const std::uint32_t w2 = lw + bar_w + tb / 4;
+            right -= std::int32_t(w2);
+            const core::Rect mr{std::uint32_t(right), y0 + 1, w2, tb - 1};
+            if (inside(mr, px_, py_))
+                gfx::fill_rect_bgra(s, mr, kBtnHover);
+            sf.draw(s, right, mid(sf, y0, tb), label + " " + v, pct < 0 ? kFaint : kText);
+            const std::uint32_t bx = std::uint32_t(right) + lw + tb / 8, by = y0 + (tb - bar_h) / 2;
+            gfx::fill_rect_bgra(s, {bx, by, bar_w, bar_h}, Colour{50, 54, 66, 255});
+            if (pct > 0) {
+                const Colour c = pct >= set_.cpu_alert_pct ? kRed : pct >= 70 ? kAccent : kGreen;
+                gfx::fill_rect_bgra(s, {bx, by, std::max(1u, bar_w * std::uint32_t(std::min(pct, 100)) / 100), bar_h}, c);
+            }
+            hot_.push_back({mr, -1, Act::Tray, 2, key});
+            right -= std::int32_t(tb / 3);
+        };
+        if (load_->gpu() >= 0)
+            meter("GPU", load_->gpu(), "tray.gpu");
+        meter("CPU", load_->cpu(), "tray.cpu");
+        right -= std::int32_t(tb / 6);
         auto light = [&](const std::string& label, Colour dot, bool lit) {
             const std::uint32_t lw = sf.measure(label);
             const std::uint32_t d = tb / 4;
@@ -3532,6 +3693,73 @@ void Desktop::draw_taskbar(Frame& s, const State& st) {
             uf.draw(s, std::int32_t(b.x + is * 2), mid(uf, y0, tb), name, w.minimized ? kDim : kText);
         }
         hot_.push_back({b, -1, Act::Task, std::uint32_t(w.app), "task." + lower(app_name(w.app))});
+    }
+}
+
+void Desktop::draw_alerts(Frame& s) {
+    auto& uf = *f_->ui;
+    auto& sf = *f_->small;
+    auto& bf = *f_->bold;
+    const bool text = uf.ok();
+    const core::Rect a = desktop_area();
+    const std::uint32_t m = std::max(8u, H_ / 100);
+    const std::uint32_t lh = text ? sf.line_height() : 12;
+    const std::uint32_t bh = std::max(26u, H_ / 32);
+    const std::uint32_t row_h = std::max(bh, 2 * lh + m / 2);
+    const std::size_t shown = std::min<std::size_t>(alerts_.size(), 8);
+    const std::uint32_t pw = std::min(W_ - 2 * m, std::max(360u, W_ / 3));
+    const std::uint32_t ph = 3 * m + bh + std::uint32_t(std::max<std::size_t>(shown, 1)) * (row_h + m / 2);
+    const std::uint32_t px = W_ - pw - m, py = a.h > ph + m ? a.h - ph - m / 2 : 0;
+    const core::Rect panel{px, py, pw, ph};
+    gfx::fill_rect_bgra(s, panel, Colour{24, 27, 36, 255});
+    frame_rect(s, panel, 1, kBarLine);
+    hot_.push_back({panel, -3, Act::Tray, 999, "alerts.panel"}); // clicks inside keep it open
+    std::uint32_t y = py + m;
+    if (text)
+        bf.draw(s, std::int32_t(px + m), std::int32_t(y + (bh + bf.ascender()) / 2 - 1), "Alerts", kText);
+    if (!alerts_.empty()) {
+        const std::string clear = "Clear all";
+        const std::uint32_t cw = (text ? uf.measure(clear) : 70) + 2 * m;
+        const core::Rect cb{px + pw - cw - m, y, cw, bh};
+        gfx::fill_rect_bgra(s, cb, inside(cb, px_, py_) ? kBtnHover : kBtn);
+        if (text)
+            uf.draw(s, std::int32_t(cb.x + m), std::int32_t(cb.y + (bh + uf.ascender()) / 2 - 1), clear, kText);
+        hot_.push_back({cb, -3, Act::Tray, 1, "alerts.clear"});
+    }
+    y += bh + m;
+    if (alerts_.empty() && text)
+        sf.draw(s, std::int32_t(px + m), std::int32_t(y + sf.ascender()), "Nothing needs you.", kFaint);
+    // Newest first.
+    for (std::size_t k = 0; k < shown; ++k) {
+        const std::size_t i = alerts_.size() - 1 - k;
+        const Alert& al = alerts_[i];
+        const Colour c = al.level == "error" ? kRed : al.level == "warning" ? kAccent : kDim;
+        gfx::fill_rect_bgra(s, {px + m, y, 4, row_h}, c);
+        const std::uint32_t xw = bh;
+        const core::Rect xb{px + pw - m - xw, y + (row_h - bh) / 2, xw, bh};
+        gfx::fill_rect_bgra(s, xb, inside(xb, px_, py_) ? kBtnHover : kBtn);
+        if (text) {
+            uf.draw(s, std::int32_t(xb.x + (xw - uf.measure("x")) / 2), std::int32_t(xb.y + (bh + uf.ascender()) / 2 - 1),
+                    "x", kText);
+            const std::time_t t = std::time_t(al.at_ms / 1000);
+            std::tm tm{};
+            localtime_r(&t, &tm);
+            const std::string when = clock_text(tm, set_.clock_24h, false);
+            std::string line = al.text;
+            const std::uint32_t room = pw > 4 * m + xw + 4 ? pw - 4 * m - xw - 4 : 0;
+            while (!line.empty() && uf.measure(line) > room) {
+                line.pop_back();
+                while (!line.empty() && (static_cast<unsigned char>(line.back()) & 0xC0) == 0x80)
+                    line.pop_back();
+                if (!line.empty() && (static_cast<unsigned char>(line.back()) & 0xC0) == 0xC0)
+                    line.pop_back();
+            }
+            uf.draw(s, std::int32_t(px + 2 * m), std::int32_t(y + uf.ascender()), line, kText);
+            sf.draw(s, std::int32_t(px + 2 * m), std::int32_t(y + row_h - lh + sf.ascender()),
+                    when + "  " + al.from, kDim);
+        }
+        hot_.push_back({xb, -3, Act::Tray, 100 + std::uint32_t(i), "alerts.dismiss." + std::to_string(k)});
+        y += row_h + m / 2;
     }
 }
 

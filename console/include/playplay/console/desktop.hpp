@@ -14,6 +14,7 @@
 #include "playplay/console/agent.hpp"
 #include "playplay/console/console.hpp"
 #include "playplay/console/settings.hpp"
+#include "playplay/console/tray.hpp"
 #include "playplay/edit/project.hpp"
 #include "playplay/sched/sched.hpp"
 
@@ -194,6 +195,12 @@ class Desktop {
     void alert(const std::string& level, const std::string& text, const std::string& from = "console");
     const std::vector<Alert>& alerts() const noexcept { return alerts_; }
     void clear_alerts();
+    void dismiss_alert(std::size_t i); ///< i counts from the oldest
+    bool alerts_open() const noexcept { return alerts_open_; }
+    /// The tray's meters: percent busy, or -1 when unknown.
+    int cpu_load() const noexcept;
+    int gpu_load() const noexcept;
+    int mem_load() const noexcept;
     /// Called with the new token when the operator makes a new API token in
     /// Settings (main hands it to the web server).
     std::function<void(const std::string&)> on_new_api_token;
@@ -231,6 +238,8 @@ class Desktop {
     void save_settings();
     std::string mesh_conf() const;
     void refresh_settings_view();
+    void watch_load(std::int64_t now_ms); ///< the meters and the CPU and disk alerts
+    void draw_alerts(Frame& s);
 
     void draw_background(Frame& s);
     void draw_window(Frame& s, Win& w, const Switcher& sw, const State& st);
@@ -298,6 +307,13 @@ class Desktop {
     std::shared_ptr<AiRoute> ai_route_;
     struct SetView;                      // what the Settings window shows
     std::unique_ptr<SetView> sv_;
+    std::unique_ptr<LoadMeter> load_;
+    std::int64_t next_load_ms_ = 0, next_disk_ms_ = 0;
+    int cpu_high_s_ = 0;
+    bool cpu_alerted_ = false;
+    std::vector<std::string> disk_alerted_;
+    bool alerts_open_ = false;
+    std::size_t alerts_seen_ = 0; // alerts there were when the list was last opened
 };
 
 } // namespace playplay::console

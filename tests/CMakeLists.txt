@@ -51,6 +51,9 @@ add_test(NAME test_console COMMAND test_console)
 add_executable(test_command test_command.cpp)
 target_link_libraries(test_command PRIVATE playplay::console playplay_warnings)
 add_test(NAME test_command COMMAND test_command)
+add_executable(test_tray test_tray.cpp)
+target_link_libraries(test_tray PRIVATE playplay::console playplay_warnings)
+add_test(NAME test_tray COMMAND test_tray)
 
 # The plugin ABI must stay plain C and load with dlopen.
 add_executable(test_plugin_load test_plugin_load.c)

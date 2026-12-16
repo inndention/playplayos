@@ -238,9 +238,13 @@ void Desktop::register_actions() {
               }
               return R::done(std::move(out));
           });
-    A.add({"system.info", "This box: name, kernel, uptime, load, memory and free disk space.", Risk::Read, {}},
-          [](const json::Value&) {
+    A.add({"system.info", "This box: name, kernel, uptime, load, CPU, GPU and memory use (percent, -1 unknown) "
+                          "and free disk space.", Risk::Read, {}},
+          [this](const json::Value&) {
               json::Value o = json::Value::object();
+              o["cpu_pct"] = std::int64_t(load_->cpu());
+              o["gpu_pct"] = std::int64_t(load_->gpu());
+              o["mem_pct"] = std::int64_t(load_->mem());
               utsname u{};
               if (uname(&u) == 0) {
                   o["host"] = std::string(u.nodename);
