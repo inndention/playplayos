@@ -10,6 +10,8 @@ systemctl enable playplay-tune.service
 systemctl enable playplay-console.service
 # Keeps the console's network outputs on air with filler if it stops.
 systemctl enable playplay-standby.service
+# The show's own PipeWire with its four audio buses, and its link manager.
+systemctl enable playplay-show-audio.service playplay-show-links.service
 # The mesh peer; it waits for its config on the data partition before it starts.
 systemctl enable playplay-meshd.service playplay-meshd.path
 # The console owns the first screen, so no text login starts there, even

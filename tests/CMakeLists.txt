@@ -187,3 +187,7 @@ if(Python3_Interpreter_FOUND)
   add_test(NAME test_selftest_list
            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/test_selftest_list.py ${PROJECT_SOURCE_DIR})
 endif()
+
+add_executable(test_buses test_buses.cpp)
+target_link_libraries(test_buses PRIVATE playplay::show playplay_warnings)
+add_test(NAME test_buses COMMAND test_buses)

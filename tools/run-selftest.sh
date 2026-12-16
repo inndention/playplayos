@@ -14,7 +14,7 @@ fail=0
 if command -v playplay-tune >/dev/null 2>&1; then echo "  info  CPU plan $(playplay-tune plan)"; fi
 # Each test gets a time limit, so one stuck test can't hold up the rest.
 limit=300
-for t in test_time test_pool test_graph test_tiers test_airlink test_cache test_air_path test_gfx test_gfx_gate test_console test_heal test_aircheck test_handover test_onair test_command test_tray test_models test_view test_io test_audio test_out_shape test_net test_cast test_atsc test_statmux test_sched test_playout test_edit test_ai test_spot test_mesh test_mesh_connect test_cg; do
+for t in test_time test_pool test_graph test_tiers test_airlink test_cache test_air_path test_gfx test_gfx_gate test_console test_heal test_aircheck test_handover test_onair test_command test_tray test_models test_view test_io test_audio test_out_shape test_net test_cast test_atsc test_statmux test_sched test_playout test_edit test_ai test_spot test_mesh test_mesh_connect test_cg test_buses; do
     if timeout "$limit" "$dir/$t" >/dev/null 2>"$out/$t.err"; then echo "  pass  $t"; else echo "  FAIL  $t"; head -n 30 "$out/$t.err"; fail=1; fi
 done
 for t in test_mpeg2 test_cast_encode test_atsc_encode test_statmux_encode; do
@@ -101,6 +101,22 @@ if [ -f /etc/modprobe.d/playplay-virtual.conf ]; then
         echo "  pass  virtual cameras ($cams) and virtual microphone"
     else
         echo "  FAIL  virtual devices: $cams PlayPlay cameras, loopback sound card $([ -e /proc/asound/PlayPlay ] && echo found || echo missing)"
+        fail=1
+    fi
+fi
+# The show's audio buses in the show's own PipeWire, on an installed image.
+if [ -f /etc/systemd/system/playplay-show-audio.service ] && command -v pw-cli >/dev/null 2>&1; then
+    found=0
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        found=$(PIPEWIRE_RUNTIME_DIR=/run/playplay-pw timeout 5 pw-cli ls Node 2>/dev/null |
+            grep -c -E 'node.name = "BUS_(TX_MAIN|CALLER_MIXMINUS|TALKBACK_IFB|RADIO_DOWNTHEDIAL)"')
+        [ "$found" -ge 4 ] && break
+        sleep 1
+    done
+    if [ "$found" -ge 4 ]; then
+        echo "  pass  show audio buses in PipeWire"
+    else
+        echo "  FAIL  show audio buses: $found of 4 found in the show's PipeWire"
         fail=1
     fi
 fi

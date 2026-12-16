@@ -15,11 +15,14 @@
 #include "playplay/edit/project.hpp"
 #include "playplay/mesh/mesh.hpp"
 #include "playplay/spot/spot.hpp"
+#include "playplay/show/wav.hpp"
 
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <algorithm>
+#include <chrono>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <sys/stat.h>
@@ -1198,6 +1201,91 @@ int main() {
         mb["box"] = "";
         CHECK(call("playout.mirror", mb).ok);
         CHECK(ConsoleSettings::load(sdir + "/console.conf").playout_mirror.empty());
+        std::filesystem::remove_all(sdir);
+    }
+
+    // The show's audio buses (docs/nhtv.md): play, gain, bleed, live with a
+    // stand-in pw-cat, and a take of stems, all through the actions.
+    {
+        char tmpl[] = "/tmp/pp-show-XXXXXX";
+        CHECK(mkdtemp(tmpl) != nullptr);
+        const std::string sdir = tmpl;
+        {
+            show::WavWriter w;
+            CHECK(w.open(sdir + "/tone.wav", 48000, 2, 0, "test tone"));
+            std::vector<float> s(48000 * 2);
+            for (std::size_t k = 0; k < s.size(); ++k)
+                s[k] = float(std::sin(double(k / 2) * 0.05) * 0.25);
+            CHECK(w.write(s.data(), 48000));
+            CHECK(w.close());
+            std::ofstream(sdir + "/pw-cat") << "#!/bin/sh\nexec cat >/dev/null\n";
+            ::chmod((sdir + "/pw-cat").c_str(), 0755);
+        }
+        DesktopConfig dc;
+        dc.web = false;
+        dc.show_archive = sdir + "/archive";
+        dc.pw_cat = sdir + "/pw-cat";
+        Desktop dk(dc);
+        auto call = [&](const std::string& name, const json::Value& args) {
+            return dk.actions().call(name, args, "operator");
+        };
+        const ActionResult bs = call("bus.status", json::Value::object());
+        CHECK(bs.ok);
+        CHECK_EQ(bs.value["channels"].size(), 5u);
+        CHECK(bs.value["buses"].items()[3].str() == "BUS_RADIO_DOWNTHEDIAL");
+        CHECK(!bs.value["live"].as_bool());
+        json::Value pa = json::Value::object();
+        pa["channel"] = "radio";
+        pa["file"] = sdir + "/tone.wav";
+        pa["loop"] = true;
+        CHECK(call("bus.play", pa).ok);
+        pa["channel"] = "nobody";
+        CHECK(!call("bus.play", pa).ok);
+        pa["channel"] = "gary";
+        pa["file"] = sdir + "/missing.wav";
+        CHECK(!call("bus.play", pa).ok);
+        json::Value bl = json::Value::object();
+        bl["db"] = 3.0;
+        CHECK(!call("bus.bleed", bl).ok); // no louder than the radio itself
+        bl["db"] = -6.0;
+        bl["ramp_ms"] = 200;
+        const ActionResult b1 = call("bus.bleed", bl);
+        CHECK(b1.ok);
+        CHECK(b1.value["bleed_db"].as_number() == -6.0);
+        json::Value ga = json::Value::object();
+        ga["channel"] = "caller";
+        ga["db"] = -200.0;
+        CHECK(call("bus.gain", ga).ok);
+        CHECK(call("bus.status", json::Value::object()).value["channels"].items()[2]["gain_db"].as_number() == -96.0);
+        // A take starts the live clock; the buses go out through pw-cat.
+        json::Value rec = json::Value::object();
+        rec["on"] = true;
+        rec["buses"] = true;
+        const ActionResult r1 = call("bus.record", rec);
+        CHECK(r1.ok);
+        CHECK(r1.value["live"].as_bool());
+        CHECK(r1.value["pipewire"]["sending"].as_bool());
+        CHECK_EQ(r1.value["recording"]["stems"].size(), 9u);
+        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        json::Value mt = json::Value::object();
+        mt["meters"] = true;
+        const ActionResult r2 = call("bus.status", mt);
+        CHECK(r2.value["meters"].items()[0]["peak_db"].as_number() > -30.0); // the bleed reached the program
+        CHECK(r2.value["meters"].items()[2]["peak_db"].as_number() == -96.0); // talkback is silent
+        rec["on"] = false;
+        const ActionResult r3 = call("bus.record", rec);
+        CHECK(r3.ok);
+        CHECK(!r3.value["recording"]["on"].as_bool());
+        const std::string radio_stem = r3.value["recording"]["stems"].items()[4]["path"].str();
+        CHECK(radio_stem.find("/stems/radio_iso.wav") != std::string::npos);
+        CHECK(r3.value["recording"]["stems"].items()[4]["seconds"].as_number() > 0.1);
+        auto clip = show::read_wav(radio_stem);
+        CHECK(clip && clip->frames() > 4800u);
+        CHECK(!call("bus.record", rec).ok); // not recording
+        json::Value off = json::Value::object();
+        off["on"] = false;
+        CHECK(call("bus.live", off).ok);
+        CHECK(!call("bus.status", json::Value::object()).value["live"].as_bool());
         std::filesystem::remove_all(sdir);
     }
 

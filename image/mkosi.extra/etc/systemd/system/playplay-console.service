@@ -6,7 +6,7 @@
 [Unit]
 Description=PlayPlay operator console
 After=systemd-sysusers.service systemd-udevd.service playplay-selftest.service playplay-tune.service playplay-standby.service
-Wants=playplay-selftest.service playplay-standby.service
+Wants=playplay-selftest.service playplay-standby.service playplay-show-audio.service
 Conflicts=getty@tty1.service
 After=plymouth-start.service
 
@@ -27,6 +27,8 @@ RuntimeDirectory=playplay-air
 RuntimeDirectoryMode=0770
 RuntimeDirectoryPreserve=yes
 Environment=HOME=/var/lib/playplay
+# The show's audio buses go to the show's own PipeWire.
+Environment=PIPEWIRE_RUNTIME_DIR=/run/playplay-pw
 Environment=PLAYPLAY_LISTEN=127.0.0.1:8080
 # The media library, shared with the desktop and (when turned on) Windows.
 Environment=PLAYPLAY_MEDIA=/var/lib/playplay/Media

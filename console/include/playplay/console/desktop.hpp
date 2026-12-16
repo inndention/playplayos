@@ -33,6 +33,10 @@
 #include <string>
 #include <vector>
 
+namespace playplay::show {
+class ShowAudio;
+}
+
 namespace playplay::spot {
 class Job;
 }
@@ -72,6 +76,7 @@ class LinkBook;
 class LinkClient;
 class LinkJobs;
 class LinkServer;
+class PwBusOut;
 struct VideoDevice;
 
 namespace detail {
@@ -125,6 +130,12 @@ struct DesktopConfig {
     /// <state_dir>/media-cache, or no cache without a state folder; "off" =
     /// no cache.
     std::string media_cache;
+    /// The show's stem archive; empty = /srv/nhtv/archive when there is one,
+    /// else <state_dir>/nhtv/archive.
+    std::string show_archive;
+    /// The pw-cat that sends the show's buses to PipeWire; empty = the one on
+    /// PATH; "off" = none.
+    std::string pw_cat;
 };
 
 /// Something the operator should know about, shown in the tray.
@@ -592,6 +603,18 @@ class Desktop {
     void share_click();
     json::Value share_json() const;
     sched::RunItem share_item(const json::Value& row, int* missing) const;
+    // The show's audio buses (desktop_show.cpp). The output goes before the
+    // engine, so the engine (and its live thread) stops first.
+    std::unique_ptr<PwBusOut> show_pw_;
+    std::unique_ptr<show::ShowAudio> show_;
+    std::string show_pw_note_, show_alerted_error_;
+    std::uint64_t show_xruns_seen_ = 0;
+    void show_setup();
+    void register_show_actions();
+    void show_tick();
+    std::string show_live(bool on, bool pipewire); ///< "" when done, else why not
+    std::string show_archive() const;
+    json::Value show_json() const;
     std::int64_t next_load_ms_ = 0, next_disk_ms_ = 0;
     int cpu_high_s_ = 0;
     bool cpu_alerted_ = false;
