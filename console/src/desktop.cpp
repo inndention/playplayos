@@ -541,6 +541,7 @@ Desktop::Desktop(DesktopConfig cfg)
     register_render_actions();
     register_cache_actions();
     register_heal_actions();
+    register_aircheck_actions();
     cache_setup();
 }
 
@@ -573,6 +574,7 @@ void Desktop::tick(const State& st) {
     watch_load(now_ms);
     cache_tick(now_ms);
     heal_tick();
+    aircheck_tick(now_ms);
     io_tick();
     render_tick();
     // The assistant may want the time; keep its notes current (a minute at a time).
@@ -4414,6 +4416,7 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
             {"Media cache, next 24 h", cache_ ? cache_report_.summary() : "off"},
             {"Self-healing", heal_summary()},
             {"Standby engine", standby_summary()},
+            {"Aircheck", aircheck_line_},
             {"Kernel", kernel},
         };
         std::uint32_t y = m;

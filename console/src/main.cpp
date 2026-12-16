@@ -349,6 +349,8 @@ int main(int argc, char** argv) {
     if (!dcfg.state_dir.empty()) {
         io_opt.conf = dcfg.state_dir + "/io.conf";
         io_opt.recordings = (media.empty() ? dcfg.state_dir : media) + "/Recordings";
+        // Kept out of the media library, so library sync never copies it.
+        io_opt.aircheck = dcfg.state_dir + "/aircheck";
     }
     if (!snapshot.empty()) {
         // A picture must not depend on what is plugged in, or open anything.
@@ -520,6 +522,7 @@ int main(int argc, char** argv) {
     }
 
     io.start();
+    desk.start_aircheck();
     CastHub hub(cast_opt);
     std::fprintf(stderr, "playplay-console: %s\n", [&] {
         State s;

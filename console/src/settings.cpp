@@ -410,6 +410,7 @@ ConsoleSettings ConsoleSettings::load(const std::string& path) {
         const std::string k = trim(t.substr(0, eq)), v = trim(t.substr(eq + 1));
         const bool yes = v == "yes" || v == "true" || v == "1" || v == "on";
         const int n = std::atoi(v.c_str());
+        const double d = std::strtod(v.c_str(), nullptr);
         if (k == "clock_24h") s.clock_24h = yes;
         else if (k == "clock_seconds") s.clock_seconds = yes;
         else if (k == "clock_date") s.clock_date = yes;
@@ -428,6 +429,12 @@ ConsoleSettings ConsoleSettings::load(const std::string& path) {
         else if (k == "heal_freeze_s" && n >= 0 && n <= 3600) s.heal_freeze_s = n;
         else if (k == "heal_recover_s" && n >= 1 && n <= 60) s.heal_recover_s = n;
         else if (k == "heal_text" && v.size() <= 80) s.heal_text = v;
+        else if (k == "aircheck") s.aircheck = yes;
+        else if (k == "aircheck_keep_h" && n >= 1 && n <= 2160) s.aircheck_keep_h = n;
+        else if (k == "aircheck_segment_s" && n >= 10 && n <= 600) s.aircheck_segment_s = n;
+        else if (k == "aircheck_max_gb" && d >= 0.1 && d <= 100000) s.aircheck_max_gb = d;
+        else if (k == "aircheck_min_free_gb" && d >= 0 && d <= 1000) s.aircheck_min_free_gb = d;
+        else if (k == "aircheck_kbps" && n >= 500 && n <= 50000) s.aircheck_kbps = n;
     }
     return s;
 }
@@ -453,6 +460,17 @@ bool ConsoleSettings::save(const std::string& path, std::string* error) const {
     t += "heal_freeze_s = " + std::to_string(heal_freeze_s) + "\n";
     t += "heal_recover_s = " + std::to_string(heal_recover_s) + "\n";
     t += "heal_text = " + heal_text + "\n";
+    auto num = [](double x) {
+        char b[32];
+        std::snprintf(b, sizeof b, "%g", x);
+        return std::string(b);
+    };
+    t += std::string("aircheck = ") + yn(aircheck) + "\n";
+    t += "aircheck_keep_h = " + std::to_string(aircheck_keep_h) + "\n";
+    t += "aircheck_segment_s = " + std::to_string(aircheck_segment_s) + "\n";
+    t += "aircheck_max_gb = " + num(aircheck_max_gb) + "\n";
+    t += "aircheck_min_free_gb = " + num(aircheck_min_free_gb) + "\n";
+    t += "aircheck_kbps = " + std::to_string(aircheck_kbps) + "\n";
     return write_private(path, t, error);
 }
 

@@ -69,6 +69,15 @@ struct ConsoleSettings {
     int heal_freeze_s = 0;
     int heal_recover_s = 3;
     std::string heal_text = "We'll be right back";
+    /// The aircheck: a rolling recording of program, kept aircheck_keep_h
+    /// hours, held under aircheck_max_gb and keeping aircheck_min_free_gb
+    /// free on its disk.
+    bool aircheck = true;
+    int aircheck_keep_h = 24;
+    int aircheck_segment_s = 60;
+    double aircheck_max_gb = 50;
+    double aircheck_min_free_gb = 2;
+    int aircheck_kbps = 4000;
 
     static ConsoleSettings load(const std::string& path);
     bool save(const std::string& path, std::string* error = nullptr) const;

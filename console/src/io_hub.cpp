@@ -202,6 +202,24 @@ struct IoHub::Impl {
 #endif
     std::atomic<int> in_offer{0};
 
+    // The aircheck. Its thread reads the shared feed like an output does.
+    std::mutex air_m; // the ring and its settings
+    std::unique_ptr<AircheckRing> ring;
+    AircheckConfig air_cfg{};
+    std::thread air_th, save_th;
+    std::atomic<bool> air_stop{false}, saving{false};
+    std::string air_state = "off"; // under m
+    std::string save_name;         // under m
+
+    void say(std::string level, std::string text) {
+        std::lock_guard<std::mutex> l(m);
+        alert(std::move(level), std::move(text));
+    }
+    void set_air_state(std::string st) {
+        std::lock_guard<std::mutex> l(m);
+        air_state = std::move(st);
+    }
+
     void alert(std::string level, std::string text) {
         alerts.emplace_back(std::move(level), std::move(text));
         if (alerts.size() > 50)
@@ -758,6 +776,108 @@ struct IoHub::Impl {
             std::fclose(file);
     }
 
+    void run_aircheck() {
+        cast::LiveStream* s;
+        {
+            std::lock_guard<std::mutex> l(feed_m);
+            s = stream.get();
+        }
+        if (!s) {
+            set_air_state("failed: the encoder isn't running");
+            return;
+        }
+        const int reader = s->open_reader();
+        set_air_state("recording");
+        std::vector<std::uint8_t> buf;
+        std::int64_t next_prune = 0;
+        bool failing = false, warned_space = false;
+        while (!air_stop.load()) {
+            buf.clear();
+            if (!s->read(reader, buf, 250))
+                break;
+            const std::int64_t now = static_cast<std::int64_t>(std::time(nullptr));
+            if (!buf.empty()) {
+                std::string err;
+                bool ok;
+                {
+                    std::lock_guard<std::mutex> l(air_m);
+                    ok = ring->write(buf, now, &err);
+                }
+                if (!ok && !failing) {
+                    failing = true;
+                    next_prune = 0; // make room now, if room is the trouble
+                    set_air_state("failed: " + err);
+                    say("error", "The aircheck stopped writing: " + err);
+                } else if (ok && failing) {
+                    failing = false;
+                    set_air_state("recording");
+                    say("info", "The aircheck is recording again");
+                }
+            }
+            if (now >= next_prune) {
+                next_prune = now + 30;
+                std::size_t space = 0;
+                {
+                    std::lock_guard<std::mutex> l(air_m);
+                    ring->prune(now, &space);
+                }
+                if (space > 0 && !warned_space) {
+                    warned_space = true;
+                    say("warning", "The aircheck deleted its oldest recordings early, to stay under its size "
+                                   "limit and keep the disk from filling");
+                }
+            }
+        }
+        s->close_reader(reader);
+        {
+            std::lock_guard<std::mutex> l(air_m);
+            ring->close();
+        }
+        if (air_stop.load())
+            set_air_state("off");
+        else {
+            set_air_state("failed: the encoder stopped");
+            say("error", "The aircheck stopped: the encoder stopped");
+        }
+    }
+
+    bool start_aircheck(std::string* error) {
+        if (air_th.joinable())
+            return true;
+        int kbps;
+        {
+            std::lock_guard<std::mutex> l(air_m);
+            kbps = air_cfg.kbps;
+        }
+        if (!ensure_feed(kbps, error))
+            return false;
+        air_stop = false;
+        set_air_state("recording");
+        air_th = std::thread([this] {
+            playplay::core::set_thread_tier(playplay::core::Tier::Work);
+            run_aircheck();
+        });
+        return true;
+    }
+
+    /// Something still reads the shared feed.
+    bool feed_in_use() {
+        std::lock_guard<std::mutex> l(m);
+        for (auto& y : outs)
+            if (y->th.joinable() && y->cfg.kind != "ndi")
+                return true;
+        return air_th.joinable();
+    }
+
+    void stop_aircheck() {
+        air_stop = true;
+        if (air_th.joinable())
+            air_th.join();
+        set_air_state("off");
+        if (!feed_in_use())
+            retire_feed();
+    }
+
     void run_ndi_output(Out* x) {
         auto set_state = [&](std::string st) {
             std::lock_guard<std::mutex> l(m);
@@ -842,13 +962,7 @@ struct IoHub::Impl {
             std::lock_guard<std::mutex> l(m);
             x->state = "off";
         }
-        bool any = false;
-        {
-            std::lock_guard<std::mutex> l(m);
-            for (auto& y : outs)
-                any = any || (y->th.joinable() && y->cfg.kind != "ndi");
-        }
-        if (!any)
+        if (!feed_in_use())
             retire_feed();
     }
 };
@@ -909,6 +1023,11 @@ void IoHub::stop() {
         if (x->th.joinable())
             x->th.join();
     }
+    i.air_stop = true;
+    if (i.air_th.joinable())
+        i.air_th.join();
+    if (i.save_th.joinable())
+        i.save_th.join();
     i.retire_feed();
     i.started = false;
 }
@@ -1271,6 +1390,143 @@ bool IoHub::remove_output(const std::string& name) {
     std::lock_guard<std::mutex> l(i.m);
     i.outs.erase(std::remove_if(i.outs.begin(), i.outs.end(), [&](const auto& y) { return y.get() == x; }), i.outs.end());
     i.save();
+    return true;
+}
+
+// ------------------------------------------------------------ aircheck
+
+bool IoHub::set_aircheck(const AircheckConfig& want, std::string* error) {
+    Impl& i = *impl_;
+    AircheckConfig c = want;
+    c.keep_h = std::clamp(c.keep_h, 1, 2160);
+    c.segment_s = std::clamp(c.segment_s, 10, 600);
+    c.max_gb = std::clamp(c.max_gb, 0.1, 100000.0);
+    c.min_free_gb = std::clamp(c.min_free_gb, 0.0, 1000.0);
+    c.kbps = std::clamp(c.kbps, 500, 50000);
+    if (i.o.aircheck.empty()) {
+        {
+            std::lock_guard<std::mutex> l(i.air_m);
+            i.air_cfg = c;
+        }
+        if (c.on && error)
+            *error = "this box has no aircheck folder";
+        return !c.on;
+    }
+    {
+        std::lock_guard<std::mutex> l(i.air_m);
+        if (!i.ring)
+            i.ring = std::make_unique<AircheckRing>(i.o.aircheck);
+        i.ring->configure(c.segment_s, c.keep_h, static_cast<std::uint64_t>(c.max_gb * 1e9),
+                          static_cast<std::uint64_t>(c.min_free_gb * 1e9));
+        i.air_cfg = c;
+    }
+    if (!c.on) {
+        i.stop_aircheck();
+        return true;
+    }
+    std::string err;
+    if (!encoder())
+        err = "this build has no H.264 encoder";
+    else if (i.start_aircheck(&err))
+        return true;
+    i.set_air_state("failed: " + err);
+    if (error)
+        *error = err;
+    return false;
+}
+
+IoHub::AircheckStatus IoHub::aircheck() const {
+    Impl& i = *impl_;
+    AircheckStatus st;
+    {
+        std::lock_guard<std::mutex> l(i.m);
+        st.state = i.air_state;
+        st.saving = i.save_name;
+    }
+    std::vector<AircheckPiece> all;
+    {
+        std::lock_guard<std::mutex> l(i.air_m);
+        st.cfg = i.air_cfg;
+        st.on = i.air_cfg.on && i.ring != nullptr;
+        if (i.ring) {
+            all = i.ring->pieces();
+            st.disk_free = i.ring->disk_free();
+        }
+    }
+    st.pieces = all.size();
+    for (const auto& p : all)
+        st.bytes += p.bytes;
+    if (!all.empty()) {
+        st.from = all.front().start;
+        for (const auto& p : all)
+            st.to = std::max(st.to, p.end);
+    }
+    return st;
+}
+
+bool IoHub::save_aircheck(std::int64_t from, std::int64_t to, std::string* name, std::string* error) {
+    Impl& i = *impl_;
+    auto fail = [&](std::string why) {
+        if (error)
+            *error = std::move(why);
+        return false;
+    };
+    if (i.o.recordings.empty())
+        return fail("there is no recordings folder");
+    if (to <= from)
+        return fail("the end is before the start");
+    std::vector<AircheckPiece> all;
+    {
+        std::lock_guard<std::mutex> l(i.air_m);
+        if (!i.ring)
+            return fail("the aircheck is off");
+        all = i.ring->pieces();
+    }
+    bool covered = false;
+    for (const auto& p : all)
+        covered = covered || (p.start < to && p.end > from);
+    if (!covered)
+        return fail("the aircheck has nothing from that time");
+    if (i.saving.exchange(true))
+        return fail("a clip is already being saved");
+    if (i.save_th.joinable())
+        i.save_th.join();
+
+    // aircheck-20261216-0130-0145.ts, in local time.
+    auto stamp = [](std::int64_t t, const char* fmt) {
+        const std::time_t tt = static_cast<std::time_t>(t);
+        std::tm tm{};
+        localtime_r(&tt, &tm);
+        char b[32];
+        std::strftime(b, sizeof b, fmt, &tm);
+        return std::string(b);
+    };
+    const std::string base = "aircheck-" + stamp(from, "%Y%m%d-%H%M") + "-" + stamp(to, "%H%M");
+    std::string file = base + ".ts";
+    std::error_code ec;
+    for (int n = 2; fs::exists(fs::path(i.o.recordings) / file, ec) && n < 100; ++n)
+        file = base + "-" + std::to_string(n) + ".ts";
+    const std::string dest = (fs::path(i.o.recordings) / file).string();
+    {
+        std::lock_guard<std::mutex> l(i.m);
+        i.save_name = file;
+    }
+    if (name)
+        *name = file;
+    i.save_th = std::thread([&i, all = std::move(all), from, to, dest, file] {
+        playplay::core::set_thread_tier(playplay::core::Tier::Background);
+        std::string why;
+        const bool ok = AircheckRing::join(all, from, to, dest, &why);
+        {
+            std::lock_guard<std::mutex> l(i.m);
+            i.save_name.clear();
+            if (ok)
+                i.alert("info", "The aircheck clip " + file + " is saved in Recordings");
+            else
+                i.alert("error", "The aircheck clip " + file + " wasn't saved: " + why);
+        }
+        i.saving = false;
+    });
     return true;
 }
 

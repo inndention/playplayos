@@ -231,6 +231,8 @@ class Desktop {
     /// Self-healing: the console program's healer and its air link with the
     /// standby engine (either may be null). Applies the saved settings.
     void attach_heal(Healer* h, core::AirLink* link);
+    /// The aircheck (needs attach_io): starts it with the saved settings.
+    void start_aircheck();
     const std::vector<Alert>& alerts() const noexcept { return alerts_; }
     void clear_alerts();
     void dismiss_alert(std::size_t i); ///< i counts from the oldest
@@ -319,6 +321,8 @@ class Desktop {
     void heal_tick();                      ///< desktop_heal.cpp: alerts from the healer
     std::string heal_summary() const;      ///< desktop_heal.cpp: for System health
     std::string standby_summary() const;   ///< desktop_heal.cpp
+    void register_aircheck_actions();      ///< desktop_aircheck.cpp: aircheck.*
+    void aircheck_tick(std::int64_t now_ms); ///< desktop_aircheck.cpp: its System health line
     void register_cache_actions();         ///< desktop_cache.cpp: cache.*
     void cache_setup();                    ///< desktop_cache.cpp
     void cache_tick(std::int64_t now_ms);  ///< desktop_cache.cpp: what airs soon, alerts
@@ -359,6 +363,8 @@ class Desktop {
     std::unique_ptr<detail::RenderQueue> rq_;
     Healer* heal_ = nullptr;                     // null: no self-healing (snapshots)
     core::AirLink* air_ = nullptr;               // null: no standby engine link
+    std::string aircheck_line_ = "off";          // System health, refreshed every 5 s
+    std::int64_t next_aircheck_ms_ = 0;
     std::unique_ptr<sched::MediaCache> cache_;   // null: no cache
     std::int64_t next_cache_ms_ = 0, next_cache_report_ms_ = 0;
     std::uint64_t cache_version_ = 0;            // the schedule change it last saw

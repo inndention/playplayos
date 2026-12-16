@@ -112,6 +112,8 @@ An output sends the programme out. Built now:
 
 - **udp**: MPEG-TS over UDP to `host:port` (unicast or multicast).
 - **file**: a recording in the Recordings folder of the media library.
+  (The aircheck records program all the time on its own; see
+  `aircheck.md`.)
 
 - **ndi**: the programme as an NDI source, uncompressed UYVY at the
   programme size and rate. The target is the NDI name (empty: "PlayPlay" and

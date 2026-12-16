@@ -18,6 +18,7 @@
 // takes the newest camera picture, without waiting.
 #pragma once
 
+#include "playplay/console/aircheck.hpp"
 #include "playplay/core/frame_pool.hpp"
 #include "playplay/core/graph.hpp"
 #include "playplay/core/mpmc_queue.hpp"
@@ -241,6 +242,7 @@ class IoHub {
         bool hardware = true;   ///< read control devices (false: tests drive inject())
         std::string conf;       ///< io.conf; empty = nothing is saved
         std::string recordings; ///< where file outputs write; empty = no file outputs
+        std::string aircheck;   ///< the aircheck's own folder; empty = no aircheck
         int scan_ms = 1500;
         GrabberFactory grabber; ///< empty = V4L2, or the stream reader for network cameras
         /// The address the stream reader opens for a network camera (with
@@ -298,6 +300,24 @@ class IoHub {
     bool remove_output(const std::string& name);
     /// The encoder is built (outputs need it).
     static bool encoder() noexcept;
+
+    // The aircheck: a rolling recording of program (see aircheck.hpp).
+    struct AircheckStatus {
+        bool on = false;
+        std::string state = "off"; ///< "off", "recording", "waiting for the encoder", "failed: why"
+        AircheckConfig cfg;
+        std::size_t pieces = 0;
+        std::int64_t from = 0, to = 0; ///< Unix seconds covered (0 when empty)
+        std::uint64_t bytes = 0, disk_free = 0;
+        std::string saving; ///< the clip being saved now, or empty
+    };
+    /// Applies the settings; starts or stops recording. False (with the
+    /// reason) when it can't record: no folder, or no encoder in this build.
+    bool set_aircheck(const AircheckConfig& c, std::string* error = nullptr);
+    AircheckStatus aircheck() const;
+    /// Saves [from, to) (Unix seconds) as one file in Recordings, in the
+    /// background; *name gets the file's name. An alert says when it's done.
+    bool save_aircheck(std::int64_t from, std::int64_t to, std::string* name, std::string* error = nullptr);
 
     /// Things the operator should hear about: {level, text}.
     std::vector<std::pair<std::string, std::string>> take_alerts();
