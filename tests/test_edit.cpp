@@ -16,6 +16,7 @@
 #include "playplay/edit/json.hpp"
 #include "playplay/edit/probe.hpp"
 #include "playplay/edit/project.hpp"
+#include "playplay/edit/srt.hpp"
 #include "playplay/edit/zip.hpp"
 
 #include <cstdio>
@@ -306,6 +307,50 @@ void files() {
 }
 
 // Lengths from file headers, without decoding anything.
+void captions() {
+    using namespace playplay::edit;
+    const std::string srt = "\xEF\xBB\xBF" "1\r\n00:00:01,000 --> 00:00:02,500\r\n<i>Good morning</i>\r\nand welcome\r\n\r\n"
+                            "2\n00:00:04.2 --> 00:00:05,000 X1:10\n{\\an8}Weather next\n\n"
+                            "3\n00:00:09,000 --> 00:00:08,000\nbackwards\n\n"
+                            "4\nnot a time\nnothing\n\n"
+                            "5\n00:00:07,000 --> 00:00:07,500\n\n";
+    const auto cues = parse_srt(srt);
+    CHECK_EQ(cues.size(), 2u);
+    if (cues.size() == 2) {
+        CHECK_EQ(cues[0].start, kSecond);
+        CHECK_EQ(cues[0].end, 2'500'000);
+        CHECK(cues[0].text == "Good morning and welcome");
+        CHECK_EQ(cues[1].start, 4'200'000);
+        CHECK(cues[1].text == "Weather next");
+    }
+    CHECK(parse_srt("").empty());
+    CHECK(parse_srt("00:00:01,000 --> 00:61:00,000\nx\n").empty());
+
+    Editor ed;
+    const std::size_t tracks = ed.project().tracks.size();
+    CHECK_EQ(ed.add_captions(cues, 10 * kSecond), 2);
+    CHECK_EQ(ed.project().tracks.size(), tracks + 1);
+    const Track& t = ed.project().tracks.back();
+    CHECK(t.name == "Captions");
+    CHECK_EQ(t.clips.size(), 2u);
+    if (t.clips.size() == 2) {
+        CHECK_EQ(t.clips[0].start, ed.project().format.to_frame(11 * kSecond));
+        CHECK(t.clips[0].card && t.clips[0].card->style == "caption");
+        CHECK(t.clips[1].card->text == "Weather next");
+    }
+    // A second batch goes on the same track; one undo takes it back.
+    CHECK_EQ(ed.add_captions({{0, kSecond, "Hello"}}, 0), 1);
+    CHECK_EQ(ed.project().tracks.size(), tracks + 1);
+    CHECK_EQ(ed.project().tracks.back().clips.size(), 3u);
+    CHECK(ed.undo());
+    CHECK_EQ(ed.project().tracks.back().clips.size(), 2u);
+    // Nothing usable: no change, no undo step.
+    CHECK(ed.undo());
+    CHECK_EQ(ed.project().tracks.size(), tracks);
+    CHECK_EQ(ed.add_captions({{0, kSecond, ""}}, -5 * kSecond), 0);
+    CHECK_EQ(ed.project().tracks.size(), tracks);
+}
+
 void probing() {
     char dir[] = "/tmp/pp-probe-XXXXXX";
     CHECK(mkdtemp(dir) != nullptr);
@@ -397,5 +442,6 @@ int main() {
     speed_and_transitions();
     files();
     probing();
+    captions();
     CHECK_DONE();
 }

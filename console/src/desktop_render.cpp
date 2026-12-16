@@ -13,10 +13,13 @@
 #include "playplay/console/models.hpp"
 #include "render_queue.hpp"
 #include "star_edit.hpp"
+#include "playplay/edit/srt.hpp"
 
 #include <algorithm>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
+#include <sstream>
 #include <system_error>
 
 namespace playplay::console {
@@ -113,6 +116,74 @@ std::string Desktop::render_captions(const std::string& path, std::uint64_t* id)
     return got ? std::string() : err;
 }
 
+namespace {
+/// Star Edit media by id, or by name with or without its ending.
+const playplay::edit::Media* find_edit_media(const playplay::edit::Project& p, const std::string& want) {
+    const playplay::edit::Media* m = p.find_media(want);
+    for (const auto& x : p.media)
+        if (!m && !want.empty() && (x.name == want || std::filesystem::path(x.name).stem().string() == want))
+            m = &x;
+    return m;
+}
+} // namespace
+
+std::string Desktop::edit_captions(const std::string& media_id, std::uint64_t* id) {
+    const edit::Media* m = find_edit_media(se_->editor.project(), media_id);
+    if (!m)
+        return "Star Edit has no media " + media_id;
+    std::uint64_t got = 0;
+    const std::string err = render_captions(m->path, &got);
+    if (!err.empty())
+        return err;
+    caption_jobs_[got] = m->id;
+    if (id)
+        *id = got;
+    return {};
+}
+
+int Desktop::edit_import_captions(const std::string& srt, const std::string& media_id, std::string* note) {
+    auto say = [&](std::string s) {
+        se_->status = s;
+        if (note)
+            *note = std::move(s);
+    };
+    std::error_code ec;
+    const auto size = fs::file_size(srt, ec);
+    if (ec || size > 8u * 1024 * 1024) {
+        say(ec ? "Can't read " + fs::path(srt).filename().string() : "That captions file is too big");
+        return 0;
+    }
+    std::ifstream f(srt, std::ios::binary);
+    std::stringstream ss;
+    ss << f.rdbuf();
+    const auto cues = edit::parse_srt(ss.str());
+    if (cues.empty()) {
+        say("No captions in " + fs::path(srt).filename().string());
+        return 0;
+    }
+    const edit::Project& p = se_->editor.project();
+    edit::Us offset = se_->playhead;
+    bool lined_up = false;
+    const edit::Media* md = find_edit_media(p, media_id);
+    if (md) {
+        edit::Us best = -1;
+        for (const auto& t : p.tracks)
+            for (const auto& c : t.clips)
+                if (c.media == md->id && (best < 0 || c.start < best)) {
+                    best = c.start;
+                    offset = c.start - c.in;
+                    lined_up = true;
+                }
+    }
+    const int n = se_->editor.add_captions(cues, offset);
+    if (n == 0)
+        say("The Captions track is locked");
+    else
+        say(std::to_string(n) + (n == 1 ? " caption" : " captions") + " on the Captions track" +
+            (lined_up ? ", lined up with the clip" : ", from the playhead"));
+    return n;
+}
+
 void Desktop::set_render_scaler(const std::string& name) {
     set_.render_scaler = name;
     rq_->set_scaler(name);
@@ -121,6 +192,13 @@ void Desktop::set_render_scaler(const std::string& name) {
 void Desktop::render_tick() {
     for (const auto& j : rq_->take_ended()) {
         json::Value d = job_json(j);
+        const auto cj = caption_jobs_.find(j.id);
+        if (cj != caption_jobs_.end()) {
+            const std::string media = cj->second;
+            caption_jobs_.erase(cj);
+            if (j.state == detail::RenderJob::State::Done && !j.out.empty())
+                edit_import_captions(j.out, media);
+        }
         if (j.state == detail::RenderJob::State::Done) {
             alert("info", "Render finished: " + fs::path(j.out).filename().string(), "render");
             act_->emit("render.done", std::move(d));
@@ -233,6 +311,34 @@ void Desktop::register_render_actions() {
               json::Value o = json::Value::object();
               o["id"] = std::int64_t(id);
               o["folder"] = render_folder();
+              return Res::done(std::move(o));
+          });
+    A.add({"edit.captions",
+           "Make captions for a clip in Star Edit's media bin with Whisper. When they're done they go on the "
+           "timeline's Captions track, lined up with the clip. Needs a Whisper model (models.list).",
+           Risk::Change, {P("media", "string", "the media id or name (edit.status lists them)", true)}},
+          [this](const json::Value& a) {
+              std::uint64_t id = 0;
+              const std::string err = edit_captions(a["media"].str(), &id);
+              if (!err.empty())
+                  return Res::fail(err);
+              json::Value o = json::Value::object();
+              o["id"] = std::int64_t(id);
+              return Res::done(std::move(o));
+          });
+    A.add({"edit.import_captions",
+           "Put a .srt captions file on Star Edit's Captions track, lined up with a media clip on the timeline "
+           "(or from the playhead). One undo step.",
+           Risk::Change,
+           {P("path", "string", "the .srt file", true), P("media", "string", "the media id or name to line up with", false)}},
+          [this](const json::Value& a) {
+              std::string note;
+              const int n = edit_import_captions(a["path"].str(), a["media"].str(), &note);
+              if (n == 0)
+                  return Res::fail(note);
+              json::Value o = json::Value::object();
+              o["added"] = std::int64_t(n);
+              o["note"] = note;
               return Res::done(std::move(o));
           });
     A.add({"render.scalers", "The resize filters renders can use, and the one in use.", Risk::Read, {}},

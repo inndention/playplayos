@@ -1247,6 +1247,18 @@ void Desktop::click_hot(const Hot& h) {
             E.status = err.empty() ? "Rendering to " + render_folder() : "Can't render: " + err;
             break;
         }
+        case 15: {
+            const auto& P = E.editor.project();
+            if (E.picked_media >= P.media.size()) {
+                E.status = "Pick a clip in the media bin to make captions for";
+                break;
+            }
+            const std::string err = edit_captions(P.media[E.picked_media].id);
+            E.status = err.empty() ? "Making captions for " + P.media[E.picked_media].name +
+                                         "; they go on the Captions track when done"
+                                   : "Can't make captions: " + err;
+            break;
+        }
         case 20: E.set_transition(edit::TransitionKind::Cut); break;
         case 21: E.set_transition(edit::TransitionKind::Dissolve); break;
         case 22: E.set_transition(edit::TransitionKind::Dip); break;
@@ -2745,7 +2757,7 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
         };
         const Tool tools[] = {
             {E.rate == 0 ? "Play" : "Stop", 12, "play"}, {"Save", 0, "save"},        {"Render", 13, "render"},
-            {"Render for air", 14, "render_air"},        {"Undo", 1, "undo"},
+            {"Render for air", 14, "render_air"},        {"Captions", 15, "captions"}, {"Undo", 1, "undo"},
             {"Redo", 2, "redo"},                          {"Split", 3, "split"},      {"Cut all", 4, "razor"},
             {"Delete", 5, "delete"},                      {"Ripple delete", 6, "ripple"}, {"Title", 7, "title"},
             {"Lower third", 8, "lower"},                  {"Marker", 9, "marker"},
@@ -5636,6 +5648,11 @@ void Desktop::build_menu(std::int32_t x, std::int32_t y) {
         se_->picked_media = h->value;
         mu.title = "Media";
         add("Add to the timeline at the playhead", call("edit.do", obj1("what", json::Value("add_picked_media"))));
+        if (h->value < se_->editor.project().media.size()) {
+            const edit::Media& md = se_->editor.project().media[h->value];
+            if (md.kind != edit::MediaKind::Image)
+                add("Make captions (Whisper)", call("edit.captions", obj1("media", json::Value(md.id))), true);
+        }
     } else if (h && (h->act == Act::PreviewSrc || h->act == Act::ProgramSrc)) {
         const std::uint32_t src = h->value;
         mu.title = "Source " + std::to_string(src + 1);

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The PlayPlay OS authors
 #include "playplay/edit/project.hpp"
+#include "playplay/edit/srt.hpp"
 
 #include "playplay/edit/zip.hpp"
 
@@ -383,6 +384,35 @@ std::uint64_t Editor::add_card(int track, Card card, Us at, Us length, Place how
     c.label = card.text.empty() ? card.style : card.text;
     c.card = std::move(card);
     return add(track, std::move(c), how);
+}
+
+int Editor::add_captions(const std::vector<Cue>& cues, Us offset) {
+    Project q = p_;
+    int track = -1;
+    for (std::size_t i = 0; i < q.tracks.size(); ++i)
+        if (q.tracks[i].kind == TrackKind::Overlay && q.tracks[i].name == "Captions") track = int(i);
+    if (track < 0) {
+        q.tracks.push_back({"Captions", TrackKind::Overlay, false, false, {}});
+        track = int(q.tracks.size()) - 1;
+    } else if (q.tracks[std::size_t(track)].locked) {
+        return 0;
+    }
+    int n = 0;
+    for (const Cue& cue : cues) {
+        const Us a = q.format.to_frame(cue.start + offset);
+        const Us b = q.format.to_frame(cue.end + offset);
+        if (a < 0 || b <= a || cue.text.empty()) continue;
+        Clip c;
+        c.id = q.next_id++;
+        c.start = a;
+        c.length = b - a;
+        c.label = cue.text;
+        c.card = Card{"caption", cue.text, {}, 0};
+        if (place(q, track, std::move(c), Place::Overwrite)) ++n;
+    }
+    if (n == 0) return 0;
+    commit(std::move(q));
+    return n;
 }
 
 bool Editor::move(std::uint64_t id, int track, Us at, Place how) {

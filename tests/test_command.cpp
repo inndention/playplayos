@@ -523,6 +523,17 @@ int main() {
             CHECK(a.call("edit.place", obj(R"({"media":"clip","at_us":0,"length_us":2000000})"), "test").ok);
             CHECK(!a.call("edit.place", obj(R"({"media":"nothing"})"), "test").ok);
             CHECK(a.call("edit.in_out", obj(R"({"in_us":500000,"out_us":1500000})"), "test").ok);
+            // Captions: a .srt onto the Captions track, lined up with the clip.
+            { std::ofstream(rdir + "/clip.srt") << "1\n00:00:00,500 --> 00:00:01,200\nHello\n\n2\n00:00:01,500 --> 00:00:02,000\nThere\n"; }
+            const auto ic = a.call("edit.import_captions", obj(R"({"path":")" + rdir + R"(/clip.srt","media":"clip"})"), "test");
+            CHECK(ic.ok && ic.value["added"].as_int() == 2);
+            CHECK(has(ic.value["note"].str(), "lined up"));
+            CHECK(!a.call("edit.import_captions", obj(R"({"path":"/no/such.srt"})"), "test").ok);
+            CHECK(!a.call("edit.import_captions", obj(R"({"path":"/etc/hostname"})"), "test").ok);
+            const auto ec = a.call("edit.captions", obj(R"({"media":"clip"})"), "test");
+            CHECK(!ec.ok && has(ec.error, "Whisper"));
+            CHECK(!a.call("edit.captions", obj(R"({"media":"nothing"})"), "test").ok);
+            CHECK(a.call("edit.do", obj(R"({"what":"undo"})"), "test").ok);
             const auto r = a.call("render.timeline", obj(R"({"preset":"h264-proxy","name":"News open"})"), "test");
             CHECK(r.ok);
             // The same name again gets its own file.

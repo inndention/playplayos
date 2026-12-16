@@ -93,6 +93,20 @@ Keys while Star Edit is in front:
 
 A project with no file yet saves to `~/StarEdit/<title>.starproj`.
 
+## Captions
+
+Pick a clip in the media bin and press **Captions** (or right-click it and
+pick **Make captions (Whisper)**). Whisper, built into the disk's FFmpeg,
+listens on the box, writes a .srt to the Renders folder, and the captions go
+onto a **Captions** track, lined up with where that clip sits on the
+timeline (from the playhead when it isn't on the timeline yet). Each one is a
+caption card, drawn in the preview and burned in when the timeline renders.
+Adding them is one undo step.
+
+It needs a Whisper model: Settings, Speech and rendering, downloads one
+(`models.get` does the same). `edit.captions` makes captions for a clip and
+`edit.import_captions` puts any .srt on the Captions track.
+
 ## The .starproj file
 
 A ZIP holding `project.json` (and room for a poster picture and media later).
@@ -173,8 +187,9 @@ These are the next Star Edit steps, in order:
    presets for the web, proxies, ProRes and MPEG-2 for air, in a render queue
    (see [rendering](render.md)). Next: MPEG-2 through the patched x262 and
    the transport stream muxer PlayPlay OS already has.
-3. **Captions** with whisper.cpp, run on the box.
-4. **Voices** for script-to-voice (local, OpenAI-style and ElevenLabs).
+3. **Captions**: built. See "Captions" above.
+4. **Voices** for script-to-voice: the local Kokoro voice is built (Spot Lab
+   speaks with it); OpenAI-style and ElevenLabs voices are next.
 5. **Beat, scene and silence detection**, and script to timeline.
 6. **Picture generation** through ComfyUI workflows on a render machine.
 7. **The command registry**: partly built. Opening, placing media and cards,

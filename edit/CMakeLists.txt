@@ -5,7 +5,7 @@
 # the model harness (OpenRouter, the Anthropic API, the Gemini command line
 # and a local model, with failover). https needs OpenSSL.
 find_package(ZLIB REQUIRED)
-add_library(playplay_edit src/json.cpp src/zip.cpp src/project.cpp src/http.cpp src/ai.cpp src/probe.cpp src/render.cpp)
+add_library(playplay_edit src/json.cpp src/zip.cpp src/project.cpp src/http.cpp src/ai.cpp src/probe.cpp src/render.cpp src/srt.cpp)
 add_library(playplay::edit ALIAS playplay_edit)
 target_include_directories(playplay_edit PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)

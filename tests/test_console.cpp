@@ -559,6 +559,9 @@ int main() {
         draw();
         CHECK(click(dk, "star edit.btn.place"));
         CHECK_EQ(P.tracks[0].clips.size(), 1u);
+        // Captions need a Whisper model; the button says so.
+        CHECK(click(dk, "star edit.btn.captions"));
+        CHECK(dk.star_status().find("Whisper") != std::string::npos);
         CHECK_EQ(dk.star_playhead(), 10 * edit::kSecond);
         dk.star_seek(4 * edit::kSecond);
         press(dk, KEY_S); // split

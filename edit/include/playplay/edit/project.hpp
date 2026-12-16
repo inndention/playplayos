@@ -140,6 +140,8 @@ struct Project {
 
 // --- edits -------------------------------------------------------------------------
 
+struct Cue; // srt.hpp
+
 /// How a new or moved clip meets the clips already there.
 enum class Place {
     Overwrite, ///< covers what is under it
@@ -165,6 +167,10 @@ class Editor {
     std::uint64_t add_media(int track, const std::string& media_id, Us at, Us length = 0,
                             Place how = Place::Overwrite);
     std::uint64_t add_card(int track, Card c, Us at, Us length, Place how = Place::Overwrite);
+    /// Puts captions on the Captions track (made when the project has none),
+    /// each cue moved by `offset` and snapped to frames; one undo step. Returns
+    /// how many went on (0, and nothing changes, when none could).
+    int add_captions(const std::vector<Cue>& cues, Us offset);
 
     bool move(std::uint64_t id, int track, Us at, Place how = Place::Overwrite);
     /// Moves the clip's start by `delta` (the end stays). Ripple moves the

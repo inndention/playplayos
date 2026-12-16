@@ -377,6 +377,13 @@ class Desktop {
     void register_model_actions();         ///< desktop_render.cpp: models.*
     /// Queues captions for one file with the chosen Whisper model; "" when queued, or why not.
     std::string render_captions(const std::string& path, std::uint64_t* id = nullptr);
+    /// Captions for a clip in Star Edit's media bin: queued like render_captions,
+    /// and put on the timeline's Captions track, lined up with the clip, when done.
+    std::string edit_captions(const std::string& media_id, std::uint64_t* id = nullptr);
+    /// Reads a .srt onto the Captions track, lined up with `media_id`'s first
+    /// clip on the timeline (at the playhead when it has none, or no media is
+    /// named). Returns how many captions went on; `note` says what happened.
+    int edit_import_captions(const std::string& srt, const std::string& media_id, std::string* note = nullptr);
     void set_render_scaler(const std::string& name);
     std::string render_folder() const;
     std::vector<std::string> render_script_dirs() const;
@@ -419,6 +426,7 @@ class Desktop {
     std::unique_ptr<detail::RenderQueue> rq_;
     std::unique_ptr<ModelStore> models_;   ///< Whisper and Kokoro downloads
     std::size_t model_pick_ = 0;           ///< the model Settings' picker shows
+    std::map<std::uint64_t, std::string> caption_jobs_; ///< render job -> Star Edit media id
     Healer* heal_ = nullptr;                     // null: no self-healing (snapshots)
     core::AirLink* air_ = nullptr;               // null: no standby engine link
     std::string aircheck_line_ = "off";          // System health, refreshed every 5 s
