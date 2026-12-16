@@ -149,8 +149,11 @@ std::vector<std::string> validate(const Brief& b) {
         std::any_of(b.points.begin(), b.points.end(), long_text))
         out.push_back("a field is longer than 400 characters");
     const std::string& e = b.voice.engine;
-    if (e != "auto" && e != "piper" && e != "espeak" && e != "none")
-        out.push_back("voice engine must be auto, piper, espeak or none");
+    if (e != "auto" && e != "kokoro" && e != "piper" && e != "espeak" && e != "none")
+        out.push_back("voice engine must be auto, kokoro, piper, espeak or none");
+    if (e == "kokoro" && !b.voice.name.empty() &&
+        (b.voice.name.size() > 3 || b.voice.name.find_first_not_of("0123456789") != std::string::npos))
+        out.push_back("a Kokoro voice is a speaker number");
     if (e == "piper" && b.voice.model.empty()) out.push_back("piper needs a voice model file");
     if (b.voice.speed < Limits::speed_min || b.voice.speed > Limits::speed_max)
         out.push_back("voice speed must be 0.5 to 1.6");

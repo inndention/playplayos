@@ -54,10 +54,14 @@ inline constexpr std::array<std::string_view, 4> kAspects{"16:9", "9:16", "1:1",
 inline constexpr std::array<std::string_view, 3> kLayouts{"standard", "center", "lower"};
 inline constexpr std::array<std::string_view, 4> kDucks{"off", "light", "normal", "strong"};
 
+/// Where Settings puts the Kokoro voice files: model.onnx, voices.bin,
+/// tokens.txt, espeak-ng-data/ and, for Kokoro 1.0, lexicon-*.txt.
+inline constexpr std::string_view kKokoroDir = "/var/lib/playplay/models/kokoro";
+
 struct Voice {
-    std::string engine = "auto"; ///< auto, piper, espeak, none
-    std::string name;            ///< espeak voice ("en-us"); empty = the engine's default
-    std::string model;           ///< piper: path to the .onnx voice
+    std::string engine = "auto"; ///< auto, kokoro, piper, espeak, none
+    std::string name;            ///< espeak voice ("en-us"), or the Kokoro speaker number; empty = default
+    std::string model;           ///< piper: the .onnx voice; kokoro: its folder (empty = kKokoroDir)
     double speed = 1.0;
 };
 
@@ -184,9 +188,17 @@ struct Spoken {
 };
 
 /// Speaks `text` (already speakable()) with the brief's voice settings. Text
-/// goes to the engine on its standard input, never on a command line.
+/// goes to piper and espeak-ng on their standard input. sherpa-onnx (Kokoro)
+/// only takes it as its one argument, so it goes there after "--", where it
+/// can't be read as an option. "auto" uses piper when a model is given, then
+/// Kokoro when its voice files are in place, then espeak-ng.
 Spoken speak(const std::string& text, const Voice& v,
              const edit::ai::Runner& run = edit::ai::run_command);
+
+/// The sherpa-onnx command line that speaks `text` with the Kokoro voice
+/// files in `dir` into `wav`, or empty when `dir` lacks a file it needs.
+std::vector<std::string> kokoro_argv(const std::string& dir, const Voice& v, const std::string& text,
+                                     const std::string& wav);
 
 /// The bed at its level, dipped under the voice, with the voice on top.
 /// `voice` holds one clip per scene, starting at `starts`.

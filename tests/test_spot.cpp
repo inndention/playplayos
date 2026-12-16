@@ -17,6 +17,7 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <unistd.h>
 
 #define CHECK_STR(a, b)                                                                            \
     do {                                                                                           \
@@ -117,6 +118,12 @@ void scripts() {
     bad.seconds = 500;
     bad.mood = "loud";
     CHECK(validate(bad).size() == 3);
+    Brief kb = sample_brief();
+    kb.voice.engine = "kokoro";
+    kb.voice.name = "12";
+    CHECK(validate(kb).empty());
+    kb.voice.name = "af_heart";
+    CHECK(validate(kb).size() == 1);
 }
 
 void model_writer() {
@@ -240,6 +247,15 @@ struct FakeVoice {
                 if (err) *err = "command not found";
                 return std::nullopt;
             }
+            if (argv[0] == "sherpa-onnx-offline-tts") {
+                // the words are its last argument; it writes the WAV it is told to
+                std::string out;
+                for (const auto& a : argv)
+                    if (a.rfind("--output-filename=", 0) == 0) out = a.substr(18);
+                Audio a = tone(24000, 1, 0.3 * count_words(argv.back()), 240);
+                std::ofstream(out, std::ios::binary) << wav_bytes(a);
+                return std::string("sample=1, progress=1\n");
+            }
             double secs = 0.3 * count_words(in);
             if (argv[0] == "piper") {
                 Audio a = tone(22050, 1, secs, 200);
@@ -277,6 +293,47 @@ void voices() {
     CHECK(!sp.ok && sp.error.find("espeak-ng") != std::string::npos);
     e.engine = "none";
     CHECK(!speak("Hello.", e, none.runner()).ok);
+
+    // Kokoro: its voice files in a folder, the words after "--"
+    namespace fs = std::filesystem;
+    fs::path kd = fs::temp_directory_path() / ("test-kokoro-" + std::to_string(::getpid()));
+    fs::create_directories(kd / "espeak-ng-data");
+    Voice k;
+    k.engine = "kokoro";
+    k.model = kd.string();
+    sp = speak("Hello there.", k, fv.runner());
+    CHECK(!sp.ok && sp.error.find("Kokoro voice files") != std::string::npos);
+    for (const char* f : {"model.onnx", "voices.bin", "tokens.txt"}) std::ofstream(kd / f) << "x";
+    k.name = "3";
+    k.speed = 1.25;
+    sp = speak("Hello there, neighbours.", k, fv.runner());
+    CHECK(sp.ok && sp.engine == "kokoro");
+    CHECK(std::abs(sp.audio.seconds() - 0.9) < 0.02);
+    const auto& ka = fv.argvs.back();
+    CHECK(ka[0] == "sherpa-onnx-offline-tts");
+    CHECK(ka[ka.size() - 2] == "--" && ka.back() == "Hello there, neighbours.");
+    CHECK(std::find(ka.begin(), ka.end(), "--sid=3") != ka.end());
+    CHECK(std::find(ka.begin(), ka.end(), "--kokoro-length-scale=0.800") != ka.end());
+    CHECK(std::none_of(ka.begin(), ka.end(), [](const std::string& a) { return a.rfind("--kokoro-lexicon", 0) == 0; }));
+    // words that look like an option still come after "--"
+    auto odd = kokoro_argv(kd.string(), k, "--help me", "/tmp/x.wav");
+    CHECK(odd.size() > 2 && odd[odd.size() - 2] == "--");
+    // the temporary WAV is gone afterwards
+    std::string wav;
+    for (const auto& a : ka)
+        if (a.rfind("--output-filename=", 0) == 0) wav = a.substr(18);
+    CHECK(!wav.empty() && !fs::exists(fs::path(wav).parent_path()));
+    // Kokoro 1.0 gets its lexicon; a speaker that isn't a number is refused
+    std::ofstream(kd / "lexicon-us-en.txt") << "x";
+    auto lx = kokoro_argv(kd.string(), k, "Hi.", "/tmp/x.wav");
+    CHECK(std::any_of(lx.begin(), lx.end(), [](const std::string& a) { return a.rfind("--kokoro-lexicon=", 0) == 0; }));
+    k.name = "af_heart";
+    CHECK(kokoro_argv(kd.string(), k, "Hi.", "/tmp/x.wav").empty());
+    // a missing engine fails on its own, without falling back
+    k.name.clear();
+    sp = speak("Hello.", k, none.runner());
+    CHECK(!sp.ok && sp.error.find("kokoro") == 0);
+    fs::remove_all(kd);
 }
 
 void mixing() {

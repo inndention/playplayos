@@ -29,7 +29,7 @@ It is in three parts:
 | aspect | 16:9, 9:16, 1:1 or 4:5 |
 | mood | calm, warm, bright, news, urgent, sports, upbeat, solemn, cinematic, steady, quirky or night |
 | writer | rules, or model (through the Star Edit model harness) |
-| voice | auto, piper, espeak or none, with a speed |
+| voice | auto, kokoro, piper, espeak or none, with a speed (Kokoro takes a speaker number) |
 | music | composed, a WAV file, or none; its level and how far it dips under the voice |
 | look | layout (standard, center, lower), two background colours and an accent, an optional photo, dip or cut |
 
@@ -62,7 +62,9 @@ person would say it: money, clock times, phone numbers digit by digit, years,
 percents, ordinals, web addresses, and common street, day, month and state
 abbreviations.
 
-**Voice.** A piper voice when one is set up, otherwise espeak-ng (in the
+**Voice.** A piper voice when one is set up, then a Kokoro voice when its
+files are in `/var/lib/playplay/models/kokoro` (the speech engine is in the
+image, the voice files come from Settings), otherwise espeak-ng (in the
 image). With `auto` and no engine at all, the spot is made without narration
 and says so. A named engine that is missing is an error.
 

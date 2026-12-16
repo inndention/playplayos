@@ -169,6 +169,37 @@ void file_plan() {
     CHECK(!R::plan_file("", 10 * S, *R::find_preset("h264"), "/o.mp4", fake_tools()).ok());
 }
 
+void scaling_and_captions() {
+    // the scalers: bicubic is ffmpeg's own default, the rest name themselves
+    CHECK(R::scale_filter("-2", "540", "bicubic") == "scale=-2:540");
+    CHECK(R::scale_filter("-2", "540", "lanczos") == "scale=-2:540:flags=lanczos");
+    CHECK(R::scale_filter("-2", "540", "zscale") == "zscale=w=-2:h=540:f=spline36");
+    CHECK(R::scale_filter("1920", "1080", "zscale", "force_original_aspect_ratio=decrease") ==
+          "scale=1920:1080:force_original_aspect_ratio=decrease:flags=spline");
+    CHECK(R::scale_filter("-2", "540", "nonsense") == "scale=-2:540");
+    CHECK(R::known_scaler("spline") && !R::known_scaler("nearest-ish"));
+    R::Tools t = fake_tools();
+    t.scaler = "lanczos";
+    const R::Plan p = R::plan_file("/m/in.mxf", 10 * S, *R::find_preset("h264-proxy"), "/o/p.mp4", t);
+    CHECK(after(p.argv, "-vf") == "scale=-2:540:flags=lanczos");
+
+    // both escaping levels: the option's, then the graph's
+    CHECK(R::filter_value("/a/b.bin") == "/a/b.bin");
+    CHECK(R::filter_value("/x, y's [1];z:w") == "/x\\, y\\\\\\'s \\[1\\]\\;z\\\\:w");
+
+    const R::Plan c = R::plan_captions("/m/talk.mp4", 90 * S, "/models/ggml-base.en.bin", "/o/.t.srt", fake_tools());
+    CHECK(c.ok() && c.feed.empty());
+    CHECK(after(c.argv, "-i") == "/m/talk.mp4" && after(c.argv, "-map") == "0:a:0");
+    const std::string af = after(c.argv, "-af");
+    CHECK(af.find("aresample=16000,whisper=model=/models/ggml-base.en.bin:language=en:") == 0);
+    CHECK(af.find(":destination=/o/.t.srt:format=srt") != std::string::npos);
+    CHECK(after(c.argv, "-f") == "null" && c.argv.back() == "-");
+    CHECK_EQ(c.duration, 90 * S);
+    const R::Plan m = R::plan_captions("/m/talk.mp4", 90 * S, "/models/ggml-small.bin", "/o/t.srt", fake_tools());
+    CHECK(after(m.argv, "-af").find(":language=auto:") != std::string::npos);
+    CHECK(!R::plan_captions("/m/talk.mp4", 90 * S, "", "/o/t.srt", fake_tools()).ok());
+}
+
 int run(const std::vector<std::string>& argv) {
     const pid_t pid = fork();
     if (pid == 0) {
@@ -261,6 +292,7 @@ int main() {
     small_helpers();
     timeline_plan();
     file_plan();
+    scaling_and_captions();
     live_render();
     CHECK_DONE();
 }

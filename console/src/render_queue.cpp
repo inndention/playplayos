@@ -280,6 +280,7 @@ std::uint64_t RenderQueue::add_timeline(const edit::Project& p, const std::strin
     it.job.source = "timeline";
     it.job.added_ms = wall_ms();
     std::lock_guard lk(mu_);
+    it.scaler = scaler_;
     it.job.id = next_++;
     const std::uint64_t id = it.job.id;
     items_.push_back(std::move(it));
@@ -310,11 +311,45 @@ std::uint64_t RenderQueue::add_file(const std::string& path, const std::string& 
     it.job.script = script;
     it.job.added_ms = wall_ms();
     std::lock_guard lk(mu_);
+    it.scaler = scaler_;
     it.job.id = next_++;
     const std::uint64_t id = it.job.id;
     items_.push_back(std::move(it));
     cv_.notify_all();
     return id;
+}
+
+std::uint64_t RenderQueue::add_captions(const std::string& path, const std::string& model, const std::string& out_dir,
+                                        std::string* error) {
+    auto fail = [&](const std::string& e) {
+        if (error)
+            *error = e;
+        return std::uint64_t(0);
+    };
+    std::error_code ec;
+    if (!fs::is_regular_file(path, ec))
+        return fail("there is no file at " + path);
+    if (model.empty() || !fs::is_regular_file(model, ec))
+        return fail("no Whisper model is installed (Settings, Speech models)");
+    Item it;
+    it.out_dir = out_dir;
+    it.model = model;
+    it.job.name = safe_name(base_name(path) + " (captions)");
+    it.job.preset = "captions";
+    it.job.source = path;
+    it.job.added_ms = wall_ms();
+    std::lock_guard lk(mu_);
+    it.scaler = scaler_;
+    it.job.id = next_++;
+    const std::uint64_t id = it.job.id;
+    items_.push_back(std::move(it));
+    cv_.notify_all();
+    return id;
+}
+
+void RenderQueue::set_scaler(const std::string& name) {
+    std::lock_guard lk(mu_);
+    scaler_ = R::known_scaler(name) ? name : "bicubic";
 }
 
 std::vector<RenderJob> RenderQueue::jobs() const {
@@ -439,7 +474,9 @@ void RenderQueue::run(Item& it) {
         return;
     }
     const std::string probe = find_program("ffprobe");
-    const R::Preset* pr = R::find_preset(it.job.preset);
+    const bool captions = it.job.preset == "captions";
+    const R::Preset* pr = R::find_preset(captions ? "wav" : it.job.preset);
+    const std::string ext = captions ? std::string(".srt") : pr ? pr->ext : std::string();
     if (!pr) {
         set(RenderJob::State::Failed, "no render preset called " + it.job.preset);
         return;
@@ -458,6 +495,7 @@ void RenderQueue::run(Item& it) {
 
     R::Tools tools;
     tools.ffmpeg = ff;
+    tools.scaler = it.scaler;
     tools.has_audio = [&](const std::string& p) { return probe_has_audio(probe, p); };
     tools.card_picture = [&](const edit::Card& c, const edit::Format& f) -> std::string {
         if (scratch.empty())
@@ -467,9 +505,11 @@ void RenderQueue::run(Item& it) {
     };
 
     const std::string temp = it.out_dir + "/.rendering-" + std::to_string(::getpid()) + "-" +
-                             std::to_string(it.job.id) + pr->ext;
+                             std::to_string(it.job.id) + ext;
     R::Plan plan;
-    if (it.project) {
+    if (captions) {
+        plan = R::plan_captions(it.job.source, probe_length(probe, it.job.source), it.model, temp, tools);
+    } else if (it.project) {
         plan = R::plan_timeline(*it.project, *pr, temp, tools);
     } else {
         std::string script;
@@ -624,6 +664,8 @@ void RenderQueue::run(Item& it) {
             set(RenderJob::State::Cancelled, "cancelled");
         } else {
             std::string why = !started ? "couldn't start ffmpeg" : last_line(log);
+            if (captions && ff_ok && feed_ok && why.empty())
+                why = "no speech was heard";
             if (why.empty())
                 why = !feed_ok ? "the VapourSynth script failed" : "ffmpeg failed";
             set(RenderJob::State::Failed, why);
@@ -633,7 +675,7 @@ void RenderQueue::run(Item& it) {
     // The finished name: never over a file that is there (link refuses).
     std::string final_path;
     for (int tries = 0; tries < 50 && final_path.empty(); ++tries) {
-        const std::string want = free_name(it.out_dir, it.job.name, pr->ext);
+        const std::string want = free_name(it.out_dir, it.job.name, ext);
         if (want.empty())
             break;
         if (::link(temp.c_str(), want.c_str()) == 0) {

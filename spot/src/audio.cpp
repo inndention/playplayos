@@ -8,7 +8,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <numbers>
 #include <sstream>
@@ -458,6 +460,73 @@ Audio louder(Audio a) {
 
 } // namespace
 
+std::vector<std::string> kokoro_argv(const std::string& dir, const Voice& v, const std::string& text,
+                                     const std::string& wav) {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    const fs::path d(dir);
+    for (const char* f : {"model.onnx", "voices.bin", "tokens.txt"})
+        if (!fs::is_regular_file(d / f, ec)) return {};
+    if (!fs::is_directory(d / "espeak-ng-data", ec)) return {};
+    int sid = 0;
+    if (!v.name.empty()) {
+        if (v.name.size() > 3 || v.name.find_first_not_of("0123456789") != std::string::npos) return {};
+        sid = std::stoi(v.name);
+    }
+    char ls[32];
+    std::snprintf(ls, sizeof ls, "%.3f", 1.0 / std::clamp(v.speed, Limits::speed_min, Limits::speed_max));
+    std::vector<std::string> argv = {"sherpa-onnx-offline-tts",
+                                     "--kokoro-model=" + (d / "model.onnx").string(),
+                                     "--kokoro-voices=" + (d / "voices.bin").string(),
+                                     "--kokoro-tokens=" + (d / "tokens.txt").string(),
+                                     "--kokoro-data-dir=" + (d / "espeak-ng-data").string(),
+                                     "--kokoro-length-scale=" + std::string(ls),
+                                     "--num-threads=2",
+                                     "--sid=" + std::to_string(sid),
+                                     "--output-filename=" + wav};
+    // Kokoro 1.0 reads words through its lexicons
+    std::string lex;
+    for (const char* f : {"lexicon-us-en.txt", "lexicon-gb-en.txt"})
+        if (fs::is_regular_file(d / f, ec)) lex += (lex.empty() ? "" : ",") + (d / f).string();
+    if (!lex.empty()) argv.push_back("--kokoro-lexicon=" + lex);
+    argv.push_back("--");
+    argv.push_back(text);
+    return argv;
+}
+
+namespace {
+
+/// Speaks with Kokoro into a private temporary file and reads it back.
+std::optional<Audio> kokoro_speak(const std::string& dir, const Voice& v, const std::string& text,
+                                  const edit::ai::Runner& run, std::string* err) {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    fs::path base = fs::temp_directory_path(ec);
+    if (ec) base = "/tmp";
+    std::string tmpl = (base / "playplay-kokoro-XXXXXX").string();
+    if (!::mkdtemp(tmpl.data())) {
+        if (err) *err = "can't make a temporary folder";
+        return std::nullopt;
+    }
+    const fs::path wav = fs::path(tmpl) / "voice.wav";
+    auto argv = kokoro_argv(dir, v, text, wav.string());
+    std::optional<Audio> out;
+    if (argv.empty()) {
+        if (err) *err = "the Kokoro voice files are not in " + dir;
+    } else if (run(argv, {}, {}, 120000, err)) {
+        std::ifstream f(wav, std::ios::binary);
+        std::stringstream ss;
+        ss << f.rdbuf();
+        std::string perr;
+        if (auto a = parse_wav(ss.str(), &perr); a && !a->samples.empty()) out = std::move(*a);
+        else if (err) *err = "unreadable output: " + perr;
+    }
+    fs::remove_all(tmpl, ec);
+    return out;
+}
+
+} // namespace
+
 Spoken speak(const std::string& text, const Voice& v, const edit::ai::Runner& run) {
     Spoken out;
     if (v.engine == "none") {
@@ -487,6 +556,30 @@ Spoken speak(const std::string& text, const Voice& v, const edit::ai::Runner& ru
         if (v.engine == "piper") {
             out.error = tried.back();
             return out;
+        }
+    }
+    {
+        const std::string dir = v.engine == "kokoro" && !v.model.empty() ? v.model : std::string(kKokoroDir);
+        std::error_code ec;
+        const bool want_kokoro = v.engine == "kokoro" ||
+                                 (v.engine == "auto" && v.model.empty() &&
+                                  std::filesystem::is_regular_file(std::filesystem::path(dir) / "model.onnx", ec));
+        if (want_kokoro) {
+            // an espeak voice name means nothing to Kokoro: use its first speaker
+            Voice kv = v;
+            if (v.engine == "auto") kv.name.clear();
+            std::string err;
+            if (auto a = kokoro_speak(dir, kv, text, run, &err)) {
+                out.ok = true;
+                out.engine = "kokoro";
+                out.audio = louder(convert(*a));
+                return out;
+            }
+            tried.push_back("kokoro: " + err);
+            if (v.engine == "kokoro") {
+                out.error = tried.back();
+                return out;
+            }
         }
     }
     {

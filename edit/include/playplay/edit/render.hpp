@@ -45,6 +45,8 @@ struct Plan {
 struct Tools {
     std::string ffmpeg = "ffmpeg";
     std::string vspipe = "vspipe";
+    /// How pictures are resized: one of scalers().
+    std::string scaler = "bicubic";
     /// Whether a file has sound (an ffprobe in the console; tests fake it).
     std::function<bool(const std::string& path)> has_audio;
     /// A title card drawn to a picture the size of the frame, with its
@@ -60,6 +62,29 @@ Plan plan_timeline(const Project& p, const Preset& preset, const std::string& ou
 /// from the file as it is). `length` is the file's length, for progress.
 Plan plan_file(const std::string& in, Us length, const Preset& preset, const std::string& out, const Tools& tools,
                const std::string& vpy = {});
+
+/// Speech in `in` written out as SubRip captions (`out`, a .srt) by FFmpeg's
+/// whisper filter with the whisper.cpp model file `model`. An English-only
+/// model (".en") is told the language; any other works it out.
+Plan plan_captions(const std::string& in, Us length, const std::string& model, const std::string& out,
+                   const Tools& tools);
+
+/// The ways a picture can be resized: bicubic (the default), bilinear
+/// (quickest), lanczos and spline (sharpest), and zscale (zimg's spline36,
+/// with careful colour handling).
+const std::vector<std::string>& scalers();
+bool known_scaler(const std::string& name);
+
+/// The filter that resizes to `w` x `h` (ffmpeg expressions, -2 keeps the
+/// shape) with `scaler`. `extra` is more scale options ("force_original_
+/// aspect_ratio=decrease"); zscale can't take those, so it falls back to
+/// scale's spline there.
+std::string scale_filter(const std::string& w, const std::string& h, const std::string& scaler,
+                         const std::string& extra = {});
+
+/// A value (a path, some words) escaped to sit in a filter's option inside
+/// a filtergraph: both of FFmpeg's escaping levels.
+std::string filter_value(std::string_view v);
 
 /// A line of ffmpeg's -progress output: the time reached, or nullopt.
 /// `ended` is set on "progress=end".

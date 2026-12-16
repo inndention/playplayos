@@ -67,6 +67,44 @@ const std::vector<Preset>& presets() {
     return p;
 }
 
+const std::vector<std::string>& scalers() {
+    static const std::vector<std::string> s = {"bicubic", "bilinear", "lanczos", "spline", "zscale"};
+    return s;
+}
+
+bool known_scaler(const std::string& name) {
+    const auto& s = scalers();
+    return std::find(s.begin(), s.end(), name) != s.end();
+}
+
+std::string scale_filter(const std::string& w, const std::string& h, const std::string& scaler,
+                         const std::string& extra) {
+    const std::string sc = known_scaler(scaler) ? scaler : "bicubic";
+    if (sc == "zscale" && extra.empty())
+        return "zscale=w=" + w + ":h=" + h + ":f=spline36";
+    std::string f = "scale=" + w + ":" + h;
+    if (!extra.empty())
+        f += ":" + extra;
+    if (sc != "bicubic")
+        f += ":flags=" + (sc == "zscale" ? std::string("spline") : sc);
+    return f;
+}
+
+std::string filter_value(std::string_view v) {
+    std::string one, two;
+    for (char c : v) {
+        if (c == '\\' || c == '\'' || c == ':')
+            one += '\\';
+        one += c;
+    }
+    for (char c : one) {
+        if (c == '\\' || c == '\'' || c == '[' || c == ']' || c == ',' || c == ';')
+            two += '\\';
+        two += c;
+    }
+    return two;
+}
+
 const Preset* find_preset(const std::string& name) {
     for (const Preset& p : presets())
         if (p.name == name)
@@ -94,6 +132,28 @@ std::string curve_expr(const std::vector<Key>& keys, double scale) {
         e = "if(lt(t," + at(i) + ")," + lerp + "," + e + ")";
     }
     return "if(lt(t," + at(0) + ")," + val(0) + "," + e + ")";
+}
+
+Plan plan_captions(const std::string& in, Us length, const std::string& model, const std::string& out,
+                   const Tools& tools) {
+    Plan plan;
+    plan.duration = length;
+    if (in.empty() || out.empty()) {
+        plan.error = "no file to transcribe";
+        return plan;
+    }
+    if (model.empty()) {
+        plan.error = "no Whisper model is installed (Settings, Speech models)";
+        return plan;
+    }
+    const std::string name = model.substr(model.find_last_of('/') + 1);
+    const bool english = name.size() > 7 && name.compare(name.size() - 7, 7, ".en.bin") == 0;
+    const std::string af = "aresample=16000,whisper=model=" + filter_value(model) +
+                           ":language=" + (english ? "en" : "auto") + ":destination=" + filter_value(out) +
+                           ":format=srt";
+    plan.argv = {tools.ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-i", in, "-map", "0:a:0",
+                 "-vn", "-af", af, "-progress", "pipe:1", "-nostats", "-f", "null", "-"};
+    return plan;
 }
 
 std::optional<Us> progress_line(const std::string& line, bool& ended) {
@@ -205,7 +265,7 @@ Plan plan_timeline(const Project& p, const Preset& preset, const std::string& ou
                 std::string ch = "[" + k + ":v]setpts=PTS-STARTPTS";
                 if (!still && std::abs(speed - 1) > 1e-9)
                     ch += ",setpts=PTS/" + num(speed);
-                ch += ",scale=" + W + ":" + H + ":force_original_aspect_ratio=decrease,pad=" + W + ":" + H +
+                ch += "," + scale_filter(W, H, tools.scaler, "force_original_aspect_ratio=decrease") + ",pad=" + W + ":" + H +
                       ":(ow-iw)/2:(oh-ih)/2:color=black@0,fps=" + fps + ",format=yuva420p";
                 if (!c.opacity.empty()) {
                     double lo = 1, hi = 0;
@@ -251,7 +311,7 @@ Plan plan_timeline(const Project& p, const Preset& preset, const std::string& ou
     if (want_v) {
         std::string ch = "[" + cur + "]trim" + cut + ",setpts=PTS-STARTPTS";
         if (preset.height > 0)
-            ch += ",scale=-2:" + std::to_string(preset.height);
+            ch += "," + scale_filter("-2", std::to_string(preset.height), tools.scaler);
         ch += "[vout]";
         graph.push_back(ch);
     }
@@ -309,7 +369,7 @@ Plan plan_file(const std::string& in, Us length, const Preset& preset, const std
             plan.argv.insert(plan.argv.end(), {"-map", "0:a:0?"});
     }
     if (want_v && preset.height > 0)
-        plan.argv.insert(plan.argv.end(), {"-vf", "scale=-2:" + std::to_string(preset.height)});
+        plan.argv.insert(plan.argv.end(), {"-vf", scale_filter("-2", std::to_string(preset.height), tools.scaler)});
     plan.argv.insert(plan.argv.end(), preset.video.begin(), preset.video.end());
     plan.argv.insert(plan.argv.end(), preset.audio.begin(), preset.audio.end());
     plan.argv.insert(plan.argv.end(), preset.mux.begin(), preset.mux.end());

@@ -85,7 +85,7 @@ install(FILES console/share/vapoursynth/_source.py console/share/vapoursynth/tem
   console/share/vapoursynth/upscale-1080.vpy console/share/vapoursynth/deinterlace-bob.vpy
   DESTINATION ${CMAKE_INSTALL_DATADIR}/playplay/vapoursynth)
 if(PLAYPLAY_BUILD_TESTS)
-  install(TARGETS test_console test_heal test_aircheck test_handover test_onair test_command test_tray test_io test_net test_cast test_atsc test_statmux test_sched test_playout test_edit test_ai test_spot test_mesh test_mesh_connect test_cg RUNTIME DESTINATION ${PLAYPLAY_LIBEXEC})
+  install(TARGETS test_console test_heal test_aircheck test_handover test_onair test_command test_tray test_models test_io test_net test_cast test_atsc test_statmux test_sched test_playout test_edit test_ai test_spot test_mesh test_mesh_connect test_cg RUNTIME DESTINATION ${PLAYPLAY_LIBEXEC})
 endif()
 if(PLAYPLAY_BUILD_BENCH)
   install(TARGETS bench_graph bench_gfx RUNTIME DESTINATION ${PLAYPLAY_LIBEXEC})

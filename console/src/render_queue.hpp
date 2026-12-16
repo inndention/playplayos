@@ -61,6 +61,12 @@ class RenderQueue {
     std::uint64_t add_file(const std::string& path, const std::string& preset, const std::string& out_dir,
                            const std::string& script, std::string* error);
 
+    /// Queues captions for one file: its speech to a .srt beside the other
+    /// renders, by Whisper with the model file `model`.
+    std::uint64_t add_captions(const std::string& path, const std::string& model, const std::string& out_dir,
+                               std::string* error);
+    /// How later jobs resize pictures (one of edit::render::scalers()).
+    void set_scaler(const std::string& name);
     std::vector<RenderJob> jobs() const;
     std::optional<RenderJob> job(std::uint64_t id) const;
     /// Stops a queued or running job (its half-made file is removed).
@@ -81,6 +87,8 @@ class RenderQueue {
         RenderJob job;
         std::optional<edit::Project> project;
         std::string out_dir;
+        std::string model;   ///< captions: the Whisper model file
+        std::string scaler;  ///< as set when the job was queued
         bool cancel = false;
         int pid = 0, feed_pid = 0;
     };
@@ -94,6 +102,7 @@ class RenderQueue {
     std::list<Item> items_; ///< oldest first (a list: a running job stays put while others go)
     std::vector<RenderJob> ended_;
     std::uint64_t next_ = 1;
+    std::string scaler_ = "bicubic";
     bool busy_ = false;
     bool stop_ = false;
     std::thread thread_;
