@@ -149,7 +149,9 @@ void plays_a_file() {
     gone.file = (dir / "nothing-here.mkv").string();
     CHECK(po.add(gone, true));
     CHECK(po.take());
-    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    // (Closing the playing clip can take a moment on a busy box.)
+    for (int i = 0; i < 100 && po.view().player != "the file isn't on this box yet"; ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
     CHECK(po.view().player == "the file isn't on this box yet");
     CHECK(!po.view().current->ready);
     po.stop();
