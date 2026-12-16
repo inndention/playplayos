@@ -173,6 +173,8 @@ void Multiviewer::draw(Frame& screen, const Switcher& sw, const State& st) {
             lab += "   " + st.sources[w.src];
         if (std::strcmp(w.label, "PROGRAM") == 0 && st.in_transition)
             lab += "   (in transition)";
+        if (std::strcmp(w.label, "PROGRAM") == 0 && st.filler)
+            lab += "   FILLER ON AIR";
         put(*f_->label, w.x + m / 2, wy + (lh - (text ? f_->label->line_height() : 0)) / 2, lab, kText);
         const core::Rect area{w.x, wy + lh, ww, wh};
         if (w.f)

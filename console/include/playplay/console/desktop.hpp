@@ -13,6 +13,8 @@
 #include "playplay/console/actions.hpp"
 #include "playplay/console/agent.hpp"
 #include "playplay/console/console.hpp"
+#include "playplay/console/heal.hpp"
+#include "playplay/core/airlink.hpp"
 #include "playplay/console/settings.hpp"
 #include "playplay/console/tray.hpp"
 #include "playplay/edit/project.hpp"
@@ -226,6 +228,9 @@ class Desktop {
     void tick(const State& st);
     const State& last_state() const noexcept { return st_; }
     void alert(const std::string& level, const std::string& text, const std::string& from = "console");
+    /// Self-healing: the console program's healer and its air link with the
+    /// standby engine (either may be null). Applies the saved settings.
+    void attach_heal(Healer* h, core::AirLink* link);
     const std::vector<Alert>& alerts() const noexcept { return alerts_; }
     void clear_alerts();
     void dismiss_alert(std::size_t i); ///< i counts from the oldest
@@ -310,6 +315,10 @@ class Desktop {
     void cg_fields();                      ///< the text boxes from the graphic and its picked element
     void register_agent_actions();         ///< desktop_agent.cpp: agent.* and ui.show
     void register_render_actions();        ///< desktop_render.cpp: render.*
+    void register_heal_actions();          ///< desktop_heal.cpp: heal.*
+    void heal_tick();                      ///< desktop_heal.cpp: alerts from the healer
+    std::string heal_summary() const;      ///< desktop_heal.cpp: for System health
+    std::string standby_summary() const;   ///< desktop_heal.cpp
     void register_cache_actions();         ///< desktop_cache.cpp: cache.*
     void cache_setup();                    ///< desktop_cache.cpp
     void cache_tick(std::int64_t now_ms);  ///< desktop_cache.cpp: what airs soon, alerts
@@ -348,6 +357,8 @@ class Desktop {
     std::unique_ptr<detail::Files> fm_;
     std::unique_ptr<detail::CgEdit> cg_;
     std::unique_ptr<detail::RenderQueue> rq_;
+    Healer* heal_ = nullptr;                     // null: no self-healing (snapshots)
+    core::AirLink* air_ = nullptr;               // null: no standby engine link
     std::unique_ptr<sched::MediaCache> cache_;   // null: no cache
     std::int64_t next_cache_ms_ = 0, next_cache_report_ms_ = 0;
     std::uint64_t cache_version_ = 0;            // the schedule change it last saw

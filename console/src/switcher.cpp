@@ -41,7 +41,8 @@ Router::Router(std::string name, std::size_t inputs, core::FramePool& pool)
 }
 
 void Router::process(const core::Tick&, const FrameRef* in, std::size_t n, FrameRef& out) noexcept {
-    if (sel_ < n && in[sel_])
+    live_ = sel_ < n && in[sel_];
+    if (live_)
         out = in[sel_];
     else
         out = slate_;
@@ -255,6 +256,25 @@ void Switcher::poll() {
 const FrameRef& Switcher::source(std::size_t i) const noexcept { return g_.output(sources_[i]); }
 const FrameRef& Switcher::program() const noexcept { return g_.output(dsk3_); }
 const FrameRef& Switcher::preview() const noexcept { return g_.output(bus_[preview_bus()]); }
+
+std::uint32_t Switcher::program_index() const noexcept {
+    if (names_.empty())
+        return 0;
+    auto& g = const_cast<core::Graph&>(g_);
+    return static_cast<Router&>(g.node(bus_[preview_bus() ^ 1u])).selected();
+}
+
+bool Switcher::program_live() const noexcept {
+    if (names_.empty())
+        return false;
+    auto& g = const_cast<core::Graph&>(g_);
+    return static_cast<Router&>(g.node(bus_[preview_bus() ^ 1u])).live();
+}
+
+const std::string& Switcher::source_name(std::size_t i) const noexcept {
+    static const std::string none;
+    return i < names_.size() ? names_[i] : none;
+}
 
 State Switcher::state() const {
     State s;

@@ -7,7 +7,8 @@ add_library(playplay_core
   src/graph.cpp
   src/nodes.cpp
   src/rational_time.cpp
-  src/tiers.cpp)
+  src/tiers.cpp
+  src/airlink.cpp)
 add_library(playplay::core ALIAS playplay_core)
 target_include_directories(playplay_core PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>

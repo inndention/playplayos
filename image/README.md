@@ -15,6 +15,7 @@ sudo mkosi -f --profile pilot-vm build    # VM pilot: console autologin, SSH
 | Disk layout: ESP, system slot A, empty slot B | `mkosi.repart/` |
 | Data partition on `/var`, built in at 2 GB and grown over the disk on first boot | `mkosi.repart/30-data.conf`, `mkosi.extra/etc/fstab`, `mkosi.extra/usr/lib/repart.d/50-data.conf` |
 | CPU plan at boot (`playplay-tune.service`, `playplay-air.slice`, `playplay-bg.slice`) | `mkosi.extra/etc/systemd/system/` |
+| Standby engine and the console's watchdog (`playplay-standby.service`, `WatchdogSec=` on the console) | `mkosi.extra/etc/systemd/system/` |
 | Self-test on boot, kernel tuning; root-grow service masked (the system slots are fixed-size and read-only) | `mkosi.extra/etc/` |
 | A/B update transfers (phase 3, not installed yet) | `sysupdate.d/` |
 

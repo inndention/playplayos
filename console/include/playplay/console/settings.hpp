@@ -60,6 +60,15 @@ struct ConsoleSettings {
     /// Alerts: warn when the CPU stays above this, or a disk has less free.
     int cpu_alert_pct = 90;
     int disk_alert_pct = 92;
+    /// Self-healing: filler goes to air when program has no signal, is
+    /// black or is frozen for this many seconds (0 = don't watch for it),
+    /// and comes off after program is clean for heal_recover_s.
+    bool heal = true;
+    int heal_nosignal_s = 2;
+    int heal_black_s = 8;
+    int heal_freeze_s = 0;
+    int heal_recover_s = 3;
+    std::string heal_text = "We'll be right back";
 
     static ConsoleSettings load(const std::string& path);
     bool save(const std::string& path, std::string* error = nullptr) const;

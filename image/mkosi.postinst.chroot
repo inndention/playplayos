@@ -8,6 +8,8 @@ systemctl enable playplay-selftest.service
 systemctl enable playplay-tune.service
 # The operator console takes the machine's screen instead of the text login.
 systemctl enable playplay-console.service
+# Keeps the console's network outputs on air with filler if it stops.
+systemctl enable playplay-standby.service
 # The mesh peer; it waits for its config on the data partition before it starts.
 systemctl enable playplay-meshd.service playplay-meshd.path
 # The console owns the first screen, so no text login starts there, even

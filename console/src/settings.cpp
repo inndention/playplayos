@@ -422,6 +422,12 @@ ConsoleSettings ConsoleSettings::load(const std::string& path) {
         else if (k == "remote_fps" && n >= 1 && n <= 60) s.remote_fps = n;
         else if (k == "cpu_alert_pct" && n >= 10 && n <= 100) s.cpu_alert_pct = n;
         else if (k == "disk_alert_pct" && n >= 10 && n <= 100) s.disk_alert_pct = n;
+        else if (k == "heal") s.heal = yes;
+        else if (k == "heal_nosignal_s" && n >= 0 && n <= 600) s.heal_nosignal_s = n;
+        else if (k == "heal_black_s" && n >= 0 && n <= 600) s.heal_black_s = n;
+        else if (k == "heal_freeze_s" && n >= 0 && n <= 3600) s.heal_freeze_s = n;
+        else if (k == "heal_recover_s" && n >= 1 && n <= 60) s.heal_recover_s = n;
+        else if (k == "heal_text" && v.size() <= 80) s.heal_text = v;
     }
     return s;
 }
@@ -441,6 +447,12 @@ bool ConsoleSettings::save(const std::string& path, std::string* error) const {
     t += "remote_fps = " + std::to_string(remote_fps) + "\n";
     t += "cpu_alert_pct = " + std::to_string(cpu_alert_pct) + "\n";
     t += "disk_alert_pct = " + std::to_string(disk_alert_pct) + "\n";
+    t += std::string("heal = ") + yn(heal) + "\n";
+    t += "heal_nosignal_s = " + std::to_string(heal_nosignal_s) + "\n";
+    t += "heal_black_s = " + std::to_string(heal_black_s) + "\n";
+    t += "heal_freeze_s = " + std::to_string(heal_freeze_s) + "\n";
+    t += "heal_recover_s = " + std::to_string(heal_recover_s) + "\n";
+    t += "heal_text = " + heal_text + "\n";
     return write_private(path, t, error);
 }
 

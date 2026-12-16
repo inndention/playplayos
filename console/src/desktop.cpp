@@ -540,6 +540,7 @@ Desktop::Desktop(DesktopConfig cfg)
     }());
     register_render_actions();
     register_cache_actions();
+    register_heal_actions();
     cache_setup();
 }
 
@@ -571,6 +572,7 @@ void Desktop::tick(const State& st) {
     auto_->tick(now_ms);
     watch_load(now_ms);
     cache_tick(now_ms);
+    heal_tick();
     io_tick();
     render_tick();
     // The assistant may want the time; keep its notes current (a minute at a time).
@@ -4410,6 +4412,8 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
             {"Memory", memory},
             {"CPUs", cpu_plan_line.empty() ? "shared, not planned" : cpu_plan_line},
             {"Media cache, next 24 h", cache_ ? cache_report_.summary() : "off"},
+            {"Self-healing", heal_summary()},
+            {"Standby engine", standby_summary()},
             {"Kernel", kernel},
         };
         std::uint32_t y = m;
@@ -4836,6 +4840,8 @@ void Desktop::draw_taskbar(Frame& s, const State& st) {
         light("L3", kAccent, st.lower_third);
         light("PVW " + (st.preview < st.sources.size() ? st.sources[st.preview] : std::string("?")), kGreen, true);
         light("PGM " + (st.program < st.sources.size() ? st.sources[st.program] : std::string("?")), kRed, true);
+        if (st.filler)
+            light("FILLER ON AIR", kRed, true);
     }
 
     // One button per window, in the order they were opened.

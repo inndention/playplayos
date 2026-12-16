@@ -43,9 +43,12 @@ class Router final : public core::Node {
     void process(const core::Tick& t, const FrameRef* in, std::size_t n, FrameRef& out) noexcept override;
     void select(std::uint32_t i) noexcept { sel_ = i; }
     std::uint32_t selected() const noexcept { return sel_; }
+    /// The selected input sent a picture on the last tick (false: the slate).
+    bool live() const noexcept { return live_; }
 
   private:
     std::uint32_t sel_ = 0;
+    bool live_ = true;
     FrameRef slate_;
 };
 
@@ -113,6 +116,7 @@ struct State {
     std::string selftest;  ///< "passed", "FAILED" or empty
     std::uint64_t frames = 0, late = 0;
     std::int64_t tick_us = 0; ///< last tick's work time
+    bool filler = false;      ///< self-healing has filler on air in program's place
     // Casting (filled by the program, not the switcher).
     std::vector<CastScreen> screens;
     std::string cast;          ///< where the stream is, or why casting is off
@@ -139,6 +143,11 @@ class Switcher {
     const FrameRef& source(std::size_t i) const noexcept;
     const FrameRef& program() const noexcept;
     const FrameRef& preview() const noexcept;
+    /// The source on program sent a picture on the last tick.
+    bool program_live() const noexcept;
+    /// The source on program: its index and name.
+    std::uint32_t program_index() const noexcept;
+    const std::string& source_name(std::size_t i) const noexcept;
     const SwitcherConfig& config() const noexcept { return cfg_; }
     /// The program picture format (UYVY).
     const core::FrameDesc& video_desc() const noexcept { return video_; }

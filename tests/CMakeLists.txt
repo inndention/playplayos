@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 The PlayPlay OS authors
-foreach(t test_time test_pool test_graph test_tiers)
+foreach(t test_time test_pool test_graph test_tiers test_airlink)
   add_executable(${t} ${t}.cpp)
   target_link_libraries(${t} PRIVATE playplay::core playplay_warnings)
   add_test(NAME ${t} COMMAND ${t})
@@ -55,6 +55,11 @@ add_test(NAME test_cg COMMAND test_cg)
 add_executable(test_console test_console.cpp)
 target_link_libraries(test_console PRIVATE playplay::console playplay_warnings)
 add_test(NAME test_console COMMAND test_console)
+add_executable(test_heal test_heal.cpp)
+target_link_libraries(test_heal PRIVATE playplay::console playplay_warnings)
+add_test(NAME test_heal COMMAND test_heal)
+# The standby engine program end to end (it needs loopback for its UDP).
+add_test(NAME test_heal_standby COMMAND test_heal --standby $<TARGET_FILE:playplay-standby>)
 add_executable(test_command test_command.cpp)
 target_link_libraries(test_command PRIVATE playplay::console playplay_warnings)
 add_test(NAME test_command COMMAND test_command)

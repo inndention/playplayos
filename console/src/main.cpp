@@ -5,11 +5,13 @@
 // clock, draws the multiviewer on the machine's screen, takes keys from the
 // keyboard and commands from the web control page.
 #include "devices.hpp"
+#include "playplay/core/airlink.hpp"
 #include "playplay/core/tiers.hpp"
 #include "playplay/cast/discover.hpp"
 #include "playplay/console/cast_hub.hpp"
 #include "playplay/console/console.hpp"
 #include "playplay/console/desktop.hpp"
+#include "playplay/console/heal.hpp"
 #include "playplay/console/io.hpp"
 #include "playplay/console/net.hpp"
 #include "playplay/console/remote.hpp"
@@ -611,6 +613,22 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "playplay-console: CPUs %s%s%s\n", desk.cpu_plan_line.c_str(),
                      air.note.empty() ? "" : " (", air.note.empty() ? "" : (air.note + ")").c_str());
     }
+    // Self-healing: filler in program's place when it goes dead, and the
+    // air link the standby engine watches in case this program stops.
+    Healer healer(sw.video_desc());
+    core::AirLink air;
+    {
+        std::string why;
+        if (!air.open(core::default_air_link_path(), &why))
+            std::fprintf(stderr, "playplay-console: no standby engine link (%s)\n", why.c_str());
+    }
+    desk.attach_heal(&healer, air.ok() ? &air : nullptr);
+    air.console_format(sw.video_desc().width, sw.video_desc().height, std::uint32_t(cfg.rate.num),
+                       std::uint32_t(cfg.rate.den));
+    std::uint32_t net_outputs = 0; // network outputs on air, for the standby engine
+    bool held = false;
+    core::systemd_notify("READY=1");
+
     const std::int64_t period = 1'000'000'000LL * cfg.rate.den / cfg.rate.num;
     const std::int64_t start = now_ns();
     std::int64_t index = 0;
@@ -657,13 +675,34 @@ int main(int argc, char** argv) {
         const std::int64_t t0 = now_ns();
         sw.tick(index);
         sw.tick_us = (now_ns() - t0) / 1000;
-        hub.offer(sw.program());
-        io.offer(sw.program());
+        const std::int64_t t1 = now_ns();
+        const std::uint32_t pgm = sw.program_index();
+        const FrameRef& out = healer.pass(sw.program(), {pgm, sw.source_name(pgm), sw.program_live()}, t1 / 1'000'000);
+        hub.offer(out);
+        // While the standby engine is still sending filler (this program has
+        // just started again), hold the outputs so the two never send at once.
+        const bool hold = air.hold_outputs(t1);
+        if (hold != held) {
+            held = hold;
+            std::fprintf(stderr, "playplay-console: %s\n",
+                         hold ? "the standby engine has the outputs; holding ours" : "outputs back from the standby engine");
+        }
+        if (!hold)
+            io.offer(out);
+        if (index % 30 == 0) {
+            net_outputs = 0;
+            for (const OutputInfo& o : io.outputs())
+                net_outputs += o.cfg.on && o.cfg.kind == "udp";
+        }
+        air.console_beat(net_outputs, t1);
+        if (index % 15 == 0)
+            core::systemd_notify("WATCHDOG=1");
         if (index % 15 == 0) {
             sw.poll();
             sw.selftest = read_selftest(selftest_file);
         }
         State st = sw.state();
+        st.filler = healer.filler_on();
         hub.fill(st);
         // Actions queued by the API, the assistant's turns and automations.
         desk.tick(st);
