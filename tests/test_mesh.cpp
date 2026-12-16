@@ -5,6 +5,7 @@
 // a real socket, uploads, transfers, direct copies with resume, and what
 // the agent sends to the bridge and the hub.
 #include "check.hpp"
+#include "loopback.hpp"
 #include "playplay/edit/http.hpp"
 #include "playplay/mesh/mesh.hpp"
 
@@ -175,190 +176,194 @@ int main() {
     cfg.token = kToken;
     cfg.shares = {{"media", media.string(), true}, {"library", ro.string(), false}};
     cfg.spool = spool.string();
-    mesh::Peer peer(cfg);
-    std::vector<std::string> arrived;
-    peer.on_arrival([&](const std::string& p) { arrived.push_back(p); });
-    std::string err;
-    CHECK(peer.start(&err));
-    const std::string base = "http://127.0.0.1:" + std::to_string(peer.port());
+    if (playplay::check::loopback_ok()) {
+        mesh::Peer peer(cfg);
+        std::vector<std::string> arrived;
+        peer.on_arrival([&](const std::string& p) { arrived.push_back(p); });
+        std::string err;
+        CHECK(peer.start(&err));
+        const std::string base = "http://127.0.0.1:" + std::to_string(peer.port());
 
-    {
-        CHECK(call("GET", base + "/", "", {}).status == 200);
-        CHECK(call("GET", base + "/api/browse", "", {}).status == 401);
-        CHECK(call("GET", base + "/api/browse", "", {{"x-agent-auth", kToken + "x"}}).status == 401);
-        CHECK(call("GET", base + "/api/browse?auth=" + kToken).status == 200); // the query form works too
-        CHECK(peer.stats().refused >= 2);
+        {
+            CHECK(call("GET", base + "/", "", {}).status == 200);
+            CHECK(call("GET", base + "/api/browse", "", {}).status == 401);
+            CHECK(call("GET", base + "/api/browse", "", {{"x-agent-auth", kToken + "x"}}).status == 401);
+            CHECK(call("GET", base + "/api/browse?auth=" + kToken).status == 200); // the query form works too
+            CHECK(peer.stats().refused >= 2);
 
-        auto b = as_json(call("GET", base + "/api/browse?path=" + mesh::url_encode(media.string())));
-        const auto& items = b["items"].items();
-        CHECK(!items.empty() && items.front()["isDirectory"].as_bool()); // folders first
-        bool hidden = false, promo = false;
-        for (const auto& it : items) {
-            hidden |= it["name"].as_string() == ".hidden";
-            if (it["name"].as_string() == "promo.mp4")
-                promo = it["size"].as_int() == 300000 && it["ext"].as_string() == ".mp4" &&
-                        it["mtime"].as_string().size() == 24;
+            auto b = as_json(call("GET", base + "/api/browse?path=" + mesh::url_encode(media.string())));
+            const auto& items = b["items"].items();
+            CHECK(!items.empty() && items.front()["isDirectory"].as_bool()); // folders first
+            bool hidden = false, promo = false;
+            for (const auto& it : items) {
+                hidden |= it["name"].as_string() == ".hidden";
+                if (it["name"].as_string() == "promo.mp4")
+                    promo = it["size"].as_int() == 300000 && it["ext"].as_string() == ".mp4" &&
+                            it["mtime"].as_string().size() == 24;
+            }
+            CHECK(!hidden && promo);
+            CHECK(b["writable"].as_bool());
+            CHECK(b["share"].as_string() == "media");
+
+            auto pick = as_json(call("GET", base + "/api/browse-pick?path=" + mesh::url_encode(media.string())));
+            for (const auto& it : pick["items"].items())
+                CHECK(it["isDirectory"].as_bool());
+
+            CHECK(call("GET", base + "/api/browse?path=" + mesh::url_encode(outside.string())).status == 404);
+            CHECK(call("GET", base + "/api/download?path=" + mesh::url_encode((media / "escape" / "secret.txt").string()))
+                      .status == 404);
+            CHECK(call("GET", base + "/api/download?path=%2Fetc%2Fpasswd").status == 404);
+
+            auto t = as_json(call("GET", base + "/api/preview-text?path=" + mesh::url_encode((media / "notes.txt").string())));
+            CHECK(t["content"].as_string().find("top of the hour") != std::string::npos);
+            CHECK(!t["truncated"].as_bool());
+
+            auto d = as_json(call("GET", base + "/api/drives"));
+            auto d2 = mesh::drives(base, kToken, &err);
+            CHECK(d2 && (*d2)["drives"].size() == 2);
+            CHECK(d["drives"].size() == 2);
+            CHECK(call("POST", base + "/api/exec", "{\"command\":\"id\"}").status == 403);
+            CHECK(!as_json(call("GET", base + "/api/exec/status"))["enabled"].as_bool(true));
+            CHECK(call("POST", base + "/api/config", "{}").status == 403);
+            CHECK(call("POST", base + "/api/shares", "{}").status == 403);
+
+            auto w = as_json(call("GET", base + "/api/walk?path=media"));
+            CHECK(w["isDir"].as_bool());
+            CHECK(w["fileCount"].as_int() == 3); // promo, notes, News/story; nothing through the link
+            bool rel = false;
+            for (const auto& f : w["files"].items())
+                rel |= f["rel"].as_string() == "News/story.mov";
+            CHECK(rel);
+
+            auto s = as_json(call("GET", base + "/api/setup"));
+            CHECK(s["name"].as_string() == "test-box");
+            CHECK(!s["exec"].as_bool(true));
         }
-        CHECK(!hidden && promo);
-        CHECK(b["writable"].as_bool());
-        CHECK(b["share"].as_string() == "media");
 
-        auto pick = as_json(call("GET", base + "/api/browse-pick?path=" + mesh::url_encode(media.string())));
-        for (const auto& it : pick["items"].items())
-            CHECK(it["isDirectory"].as_bool());
+        // Ranged downloads and a copy that picks up where it stopped.
+        {
+            std::string body = read_file(media / "promo.mp4");
+            std::string hdr = "GET /api/download?path=media%2Fpromo.mp4 HTTP/1.1\r\nHost: x\r\nx-agent-auth: " + kToken +
+                              "\r\nRange: bytes=100-199\r\n\r\n";
+            std::string ans = raw(peer.port(), hdr);
+            CHECK(ans.rfind("HTTP/1.1 206", 0) == 0);
+            CHECK(ans.find("Content-Range: bytes 100-199/300000") != std::string::npos);
+            CHECK(ans.size() >= 100 && ans.substr(ans.size() - 100) == body.substr(100, 100));
+            std::string past = raw(peer.port(), "GET /api/download?path=media%2Fpromo.mp4 HTTP/1.1\r\nx-agent-auth: " +
+                                                     kToken + "\r\nRange: bytes=999999-\r\n\r\n");
+            CHECK(past.rfind("HTTP/1.1 416", 0) == 0);
 
-        CHECK(call("GET", base + "/api/browse?path=" + mesh::url_encode(outside.string())).status == 404);
-        CHECK(call("GET", base + "/api/download?path=" + mesh::url_encode((media / "escape" / "secret.txt").string()))
-                  .status == 404);
-        CHECK(call("GET", base + "/api/download?path=%2Fetc%2Fpasswd").status == 404);
+            fs::path local = root / "copy.mp4";
+            CHECK(mesh::pull(base, kToken, "media/promo.mp4", local.string(), {}, &err));
+            CHECK(read_file(local) == body);
+            // Half a copy left behind: the next pull asks only for the rest.
+            fs::path again = root / "again.mp4";
+            write_file(again.string() + ".part", body.substr(0, 123456));
+            std::uint64_t first_seen = 0;
+            CHECK(mesh::pull(base, kToken, "media/promo.mp4", again.string(),
+                             [&](std::uint64_t done, std::uint64_t) {
+                                 if (!first_seen)
+                                     first_seen = done;
+                                 return true;
+                             },
+                             &err));
+            CHECK(read_file(again) == body);
+            CHECK(first_seen >= 123456);
+            CHECK(!fs::exists(again.string() + ".part"));
+            CHECK(!mesh::pull(base, "wrong-token-xxxxxxxx", "media/promo.mp4", (root / "nope").string(), {}, &err));
+            CHECK(err.find("token") != std::string::npos);
+        }
 
-        auto t = as_json(call("GET", base + "/api/preview-text?path=" + mesh::url_encode((media / "notes.txt").string())));
-        CHECK(t["content"].as_string().find("top of the hour") != std::string::npos);
-        CHECK(!t["truncated"].as_bool());
+        // Uploads in chunks.
+        {
+            auto init = as_json(call("POST", base + "/api/upload/init",
+                                     "{\"name\":\"clip.mp4\",\"targetDir\":\"media/News\",\"fileId\":42}"));
+            std::string id = init["uploadId"].as_string();
+            CHECK(id.size() == 16);
+            CHECK(init["uploadedChunks"].size() == 0);
+            CHECK(call("POST", base + "/api/upload/chunk", "evil",
+                       {{"x-agent-auth", kToken}, {"x-upload-id", "../../../tmp/x"}, {"x-chunk-index", "0"}})
+                      .status == 400);
+            CHECK(call("POST", base + "/api/upload/chunk", "first-",
+                       {{"x-agent-auth", kToken}, {"x-upload-id", id}, {"x-chunk-index", "0"}})
+                      .status == 200);
+            // Asking again shows chunk 0 is already there, so a stopped upload can go on.
+            auto again = as_json(call("POST", base + "/api/upload/init",
+                                      "{\"name\":\"clip.mp4\",\"targetDir\":\"media/News\",\"fileId\":42}"));
+            CHECK(again["uploadId"].as_string() == id && again["uploadedChunks"].size() == 1);
+            CHECK(call("POST", base + "/api/upload/chunk", "second",
+                       {{"x-agent-auth", kToken}, {"x-upload-id", id}, {"x-chunk-index", "1"}})
+                      .status == 200);
+            auto done = as_json(call("POST", base + "/api/upload/complete",
+                                     "{\"uploadId\":\"" + id +
+                                         "\",\"name\":\"clip.mp4\",\"targetDir\":\"media/News\",\"totalChunks\":2}"));
+            CHECK(done["success"].as_bool());
+            CHECK(read_file(media / "News" / "clip.mp4") == "first-second");
+            CHECK(!arrived.empty() && fs::path(arrived.back()).filename() == "clip.mp4");
 
-        auto d = as_json(call("GET", base + "/api/drives"));
-        auto d2 = mesh::drives(base, kToken, &err);
-        CHECK(d2 && (*d2)["drives"].size() == 2);
-        CHECK(d["drives"].size() == 2);
-        CHECK(call("POST", base + "/api/exec", "{\"command\":\"id\"}").status == 403);
-        CHECK(!as_json(call("GET", base + "/api/exec/status"))["enabled"].as_bool(true));
-        CHECK(call("POST", base + "/api/config", "{}").status == 403);
-        CHECK(call("POST", base + "/api/shares", "{}").status == 403);
+            // The same name again does not overwrite.
+            auto init2 = as_json(call("POST", base + "/api/upload/init",
+                                      "{\"name\":\"clip.mp4\",\"targetDir\":\"media/News\",\"fileId\":43}"));
+            std::string id2 = init2["uploadId"].as_string();
+            call("POST", base + "/api/upload/chunk", "v2", {{"x-agent-auth", kToken}, {"x-upload-id", id2}, {"x-chunk-index", "0"}});
+            auto done2 = as_json(call("POST", base + "/api/upload/complete",
+                                      "{\"uploadId\":\"" + id2 +
+                                          "\",\"name\":\"clip.mp4\",\"targetDir\":\"media/News\",\"totalChunks\":1}"));
+            CHECK(fs::path(done2["path"].as_string()).filename() == "clip (1).mp4");
+            CHECK(read_file(media / "News" / "clip.mp4") == "first-second");
 
-        auto w = as_json(call("GET", base + "/api/walk?path=media"));
-        CHECK(w["isDir"].as_bool());
-        CHECK(w["fileCount"].as_int() == 3); // promo, notes, News/story; nothing through the link
-        bool rel = false;
-        for (const auto& f : w["files"].items())
-            rel |= f["rel"].as_string() == "News/story.mov";
-        CHECK(rel);
+            // A missing chunk, a read-only share, and a name with a slash are refused.
+            auto init3 = as_json(call("POST", base + "/api/upload/init",
+                                      "{\"name\":\"gap.mp4\",\"targetDir\":\"media\",\"fileId\":44}"));
+            CHECK(call("POST", base + "/api/upload/complete",
+                       "{\"uploadId\":\"" + init3["uploadId"].as_string() +
+                           "\",\"name\":\"gap.mp4\",\"targetDir\":\"media\",\"totalChunks\":1}")
+                      .status == 409);
+            CHECK(call("POST", base + "/api/upload/init", "{\"name\":\"x.png\",\"targetDir\":\"library\",\"fileId\":1}")
+                      .status == 403);
+            CHECK(call("POST", base + "/api/upload/init", "{\"name\":\"../x\",\"targetDir\":\"media\",\"fileId\":1}")
+                      .status == 403);
 
-        auto s = as_json(call("GET", base + "/api/setup"));
-        CHECK(s["name"].as_string() == "test-box");
-        CHECK(!s["exec"].as_bool(true));
+            auto folder = as_json(call("POST", base + "/api/create-folder", "{\"parentPath\":\"media\",\"name\":\"Ingest\"}"));
+            CHECK(folder["success"].as_bool() && fs::is_directory(media / "Ingest"));
+            CHECK(call("POST", base + "/api/create-folder", "{\"parentPath\":\"media\",\"name\":\"..\"}").status == 403);
+        }
+
+        // Transfers in: a chunked body, a plain one, conflicts, and folders.
+        {
+            std::string chunked = "POST /api/transfer-receive?dstDir=media&fileName=wire.txt&relPath=Day1%2Fwire.txt "
+                                  "HTTP/1.1\r\nx-agent-auth: " +
+                                  kToken + "\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n6\r\n world\r\n0\r\n\r\n";
+            std::string ans = raw(peer.port(), chunked);
+            CHECK(ans.rfind("HTTP/1.1 200", 0) == 0);
+            CHECK(read_file(media / "Day1" / "wire.txt") == "hello world");
+            std::string sneaky = "POST /api/transfer-receive?dstDir=media&fileName=x.txt&relPath=..%2F..%2Fx.txt "
+                                 "HTTP/1.1\r\nx-agent-auth: " +
+                                 kToken + "\r\nContent-Length: 2\r\n\r\nhi";
+            CHECK(raw(peer.port(), sneaky).rfind("HTTP/1.1 200", 0) == 0);
+            CHECK(fs::exists(media / "x.txt"));     // .. was dropped, so it stayed in the share
+            CHECK(!fs::exists(root / "x.txt"));
+
+            fs::path local = root / "send-me.txt";
+            write_file(local, "pushed");
+            auto where = mesh::push(base, kToken, local.string(), "media", "rename", {}, &err);
+            CHECK(where && fs::path(*where).filename() == "send-me.txt");
+            auto second = mesh::push(base, kToken, local.string(), "media", "rename", {}, &err);
+            CHECK(second && fs::path(*second).filename() == "send-me (1).txt");
+            auto skipped = mesh::push(base, kToken, local.string(), "media", "skip", {}, &err);
+            CHECK(skipped && skipped->empty());
+            write_file(local, "newer");
+            auto over = mesh::push(base, kToken, local.string(), "media", "overwrite", {}, &err);
+            CHECK(over && read_file(media / "send-me.txt") == "newer");
+            CHECK(!mesh::push(base, kToken, local.string(), "library", "rename", {}, &err));
+            // No half-written files are left lying around.
+            for (const auto& e : fs::directory_iterator(media))
+                CHECK(e.path().filename().string().find(".part-") == std::string::npos);
+        }
+        peer.stop();
+    } else {
+        std::printf("skip: loopback is down here, so the peer checks did not run\n");
     }
-
-    // Ranged downloads and a copy that picks up where it stopped.
-    {
-        std::string body = read_file(media / "promo.mp4");
-        std::string hdr = "GET /api/download?path=media%2Fpromo.mp4 HTTP/1.1\r\nHost: x\r\nx-agent-auth: " + kToken +
-                          "\r\nRange: bytes=100-199\r\n\r\n";
-        std::string ans = raw(peer.port(), hdr);
-        CHECK(ans.rfind("HTTP/1.1 206", 0) == 0);
-        CHECK(ans.find("Content-Range: bytes 100-199/300000") != std::string::npos);
-        CHECK(ans.size() >= 100 && ans.substr(ans.size() - 100) == body.substr(100, 100));
-        std::string past = raw(peer.port(), "GET /api/download?path=media%2Fpromo.mp4 HTTP/1.1\r\nx-agent-auth: " +
-                                                 kToken + "\r\nRange: bytes=999999-\r\n\r\n");
-        CHECK(past.rfind("HTTP/1.1 416", 0) == 0);
-
-        fs::path local = root / "copy.mp4";
-        CHECK(mesh::pull(base, kToken, "media/promo.mp4", local.string(), {}, &err));
-        CHECK(read_file(local) == body);
-        // Half a copy left behind: the next pull asks only for the rest.
-        fs::path again = root / "again.mp4";
-        write_file(again.string() + ".part", body.substr(0, 123456));
-        std::uint64_t first_seen = 0;
-        CHECK(mesh::pull(base, kToken, "media/promo.mp4", again.string(),
-                         [&](std::uint64_t done, std::uint64_t) {
-                             if (!first_seen)
-                                 first_seen = done;
-                             return true;
-                         },
-                         &err));
-        CHECK(read_file(again) == body);
-        CHECK(first_seen >= 123456);
-        CHECK(!fs::exists(again.string() + ".part"));
-        CHECK(!mesh::pull(base, "wrong-token-xxxxxxxx", "media/promo.mp4", (root / "nope").string(), {}, &err));
-        CHECK(err.find("token") != std::string::npos);
-    }
-
-    // Uploads in chunks.
-    {
-        auto init = as_json(call("POST", base + "/api/upload/init",
-                                 "{\"name\":\"clip.mp4\",\"targetDir\":\"media/News\",\"fileId\":42}"));
-        std::string id = init["uploadId"].as_string();
-        CHECK(id.size() == 16);
-        CHECK(init["uploadedChunks"].size() == 0);
-        CHECK(call("POST", base + "/api/upload/chunk", "evil",
-                   {{"x-agent-auth", kToken}, {"x-upload-id", "../../../tmp/x"}, {"x-chunk-index", "0"}})
-                  .status == 400);
-        CHECK(call("POST", base + "/api/upload/chunk", "first-",
-                   {{"x-agent-auth", kToken}, {"x-upload-id", id}, {"x-chunk-index", "0"}})
-                  .status == 200);
-        // Asking again shows chunk 0 is already there, so a stopped upload can go on.
-        auto again = as_json(call("POST", base + "/api/upload/init",
-                                  "{\"name\":\"clip.mp4\",\"targetDir\":\"media/News\",\"fileId\":42}"));
-        CHECK(again["uploadId"].as_string() == id && again["uploadedChunks"].size() == 1);
-        CHECK(call("POST", base + "/api/upload/chunk", "second",
-                   {{"x-agent-auth", kToken}, {"x-upload-id", id}, {"x-chunk-index", "1"}})
-                  .status == 200);
-        auto done = as_json(call("POST", base + "/api/upload/complete",
-                                 "{\"uploadId\":\"" + id +
-                                     "\",\"name\":\"clip.mp4\",\"targetDir\":\"media/News\",\"totalChunks\":2}"));
-        CHECK(done["success"].as_bool());
-        CHECK(read_file(media / "News" / "clip.mp4") == "first-second");
-        CHECK(!arrived.empty() && fs::path(arrived.back()).filename() == "clip.mp4");
-
-        // The same name again does not overwrite.
-        auto init2 = as_json(call("POST", base + "/api/upload/init",
-                                  "{\"name\":\"clip.mp4\",\"targetDir\":\"media/News\",\"fileId\":43}"));
-        std::string id2 = init2["uploadId"].as_string();
-        call("POST", base + "/api/upload/chunk", "v2", {{"x-agent-auth", kToken}, {"x-upload-id", id2}, {"x-chunk-index", "0"}});
-        auto done2 = as_json(call("POST", base + "/api/upload/complete",
-                                  "{\"uploadId\":\"" + id2 +
-                                      "\",\"name\":\"clip.mp4\",\"targetDir\":\"media/News\",\"totalChunks\":1}"));
-        CHECK(fs::path(done2["path"].as_string()).filename() == "clip (1).mp4");
-        CHECK(read_file(media / "News" / "clip.mp4") == "first-second");
-
-        // A missing chunk, a read-only share, and a name with a slash are refused.
-        auto init3 = as_json(call("POST", base + "/api/upload/init",
-                                  "{\"name\":\"gap.mp4\",\"targetDir\":\"media\",\"fileId\":44}"));
-        CHECK(call("POST", base + "/api/upload/complete",
-                   "{\"uploadId\":\"" + init3["uploadId"].as_string() +
-                       "\",\"name\":\"gap.mp4\",\"targetDir\":\"media\",\"totalChunks\":1}")
-                  .status == 409);
-        CHECK(call("POST", base + "/api/upload/init", "{\"name\":\"x.png\",\"targetDir\":\"library\",\"fileId\":1}")
-                  .status == 403);
-        CHECK(call("POST", base + "/api/upload/init", "{\"name\":\"../x\",\"targetDir\":\"media\",\"fileId\":1}")
-                  .status == 403);
-
-        auto folder = as_json(call("POST", base + "/api/create-folder", "{\"parentPath\":\"media\",\"name\":\"Ingest\"}"));
-        CHECK(folder["success"].as_bool() && fs::is_directory(media / "Ingest"));
-        CHECK(call("POST", base + "/api/create-folder", "{\"parentPath\":\"media\",\"name\":\"..\"}").status == 403);
-    }
-
-    // Transfers in: a chunked body, a plain one, conflicts, and folders.
-    {
-        std::string chunked = "POST /api/transfer-receive?dstDir=media&fileName=wire.txt&relPath=Day1%2Fwire.txt "
-                              "HTTP/1.1\r\nx-agent-auth: " +
-                              kToken + "\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n6\r\n world\r\n0\r\n\r\n";
-        std::string ans = raw(peer.port(), chunked);
-        CHECK(ans.rfind("HTTP/1.1 200", 0) == 0);
-        CHECK(read_file(media / "Day1" / "wire.txt") == "hello world");
-        std::string sneaky = "POST /api/transfer-receive?dstDir=media&fileName=x.txt&relPath=..%2F..%2Fx.txt "
-                             "HTTP/1.1\r\nx-agent-auth: " +
-                             kToken + "\r\nContent-Length: 2\r\n\r\nhi";
-        CHECK(raw(peer.port(), sneaky).rfind("HTTP/1.1 200", 0) == 0);
-        CHECK(fs::exists(media / "x.txt"));     // .. was dropped, so it stayed in the share
-        CHECK(!fs::exists(root / "x.txt"));
-
-        fs::path local = root / "send-me.txt";
-        write_file(local, "pushed");
-        auto where = mesh::push(base, kToken, local.string(), "media", "rename", {}, &err);
-        CHECK(where && fs::path(*where).filename() == "send-me.txt");
-        auto second = mesh::push(base, kToken, local.string(), "media", "rename", {}, &err);
-        CHECK(second && fs::path(*second).filename() == "send-me (1).txt");
-        auto skipped = mesh::push(base, kToken, local.string(), "media", "skip", {}, &err);
-        CHECK(skipped && skipped->empty());
-        write_file(local, "newer");
-        auto over = mesh::push(base, kToken, local.string(), "media", "overwrite", {}, &err);
-        CHECK(over && read_file(media / "send-me.txt") == "newer");
-        CHECK(!mesh::push(base, kToken, local.string(), "library", "rename", {}, &err));
-        // No half-written files are left lying around.
-        for (const auto& e : fs::directory_iterator(media))
-            CHECK(e.path().filename().string().find(".part-") == std::string::npos);
-    }
-    peer.stop();
 
     // --- the agent ---------------------------------------------------------------------
     {

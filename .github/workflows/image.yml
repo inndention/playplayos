@@ -23,6 +23,8 @@ permissions:
 jobs:
   image:
     runs-on: ubuntu-24.04
+    # A normal build takes under half an hour; a stuck one stops here.
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with:

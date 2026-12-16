@@ -7,6 +7,7 @@
 // and errors, the key file, the command runner and the HTTP client against
 // a server on this machine.
 #include "check.hpp"
+#include "loopback.hpp"
 #include "playplay/edit/ai.hpp"
 #include "playplay/edit/http.hpp"
 
@@ -285,6 +286,10 @@ void client() {
     CHECK(!http::parse_url("http://user@host/"));
     CHECK(!http::parse_url("http://host:99999/"));
     CHECK(!http::parse_url("http://host/a b"));
+    if (!playplay::check::loopback_ok()) {
+        std::printf("skip: loopback is down here, so the HTTP client checks did not run\n");
+        return;
+    }
 
     int ls = socket(AF_INET, SOCK_STREAM, 0);
     sockaddr_in a{};

@@ -4,6 +4,7 @@
 // The operator console without a screen: switching, tally, scaling, keys and
 // the web control's request handling.
 #include "check.hpp"
+#include "loopback.hpp"
 #include "playplay/cast/discover.hpp"
 #include "playplay/console/cast_hub.hpp"
 #include "playplay/console/console.hpp"
@@ -668,7 +669,9 @@ int main() {
         other.spool = (dir / "spool").string();
         mesh::Peer peer(other);
         std::string perr;
-        CHECK(peer.start(&perr));
+        const bool tcp = playplay::check::loopback_ok();
+        if (tcp)
+            CHECK(peer.start(&perr));
         const fs::path conf = dir / "mesh.conf";
         {
             std::ofstream mc(conf);
@@ -747,36 +750,40 @@ int main() {
         press(dk, KEY_ENTER);
         CHECK(fs::is_directory(inbox / "Promos"));
 
-        // Send the sound file to Studio B; it lands in its drop box.
-        draw();
-        CHECK(click(dk, "files.row.Morning Tone.wav"));
-        draw();
-        CHECK(click(dk, "files.send"));
-        dk.files_wait();
-        CHECK(fs::exists(far / "Morning Tone.wav") && fs::file_size(far / "Morning Tone.wav") == wav.size());
+        if (!tcp) {
+            std::printf("skip: loopback is down here, so the Files mesh checks did not run\n");
+        } else {
+            // Send the sound file to Studio B; it lands in its drop box.
+            draw();
+            CHECK(click(dk, "files.row.Morning Tone.wav"));
+            draw();
+            CHECK(click(dk, "files.send"));
+            dk.files_wait();
+            CHECK(fs::exists(far / "Morning Tone.wav") && fs::file_size(far / "Morning Tone.wav") == wav.size());
 
-        // Open Studio B: its shares, then the share's files; copy one here.
-        draw();
-        CHECK(click(dk, "files.place.Studio B"));
-        dk.files_wait();
-        names = dk.files_names();
-        CHECK_EQ(names.size(), 1u);
-        draw();
-        CHECK(!names.empty() && click(dk, "files.row." + names[0]));
-        draw();
-        CHECK(!names.empty() && click(dk, "files.row." + names[0])); // a picked folder opens
-        dk.files_wait();
-        names = dk.files_names();
-        CHECK(std::find(names.begin(), names.end(), "from-studio.wav") != names.end());
-        draw();
-        CHECK(click(dk, "files.row.from-studio.wav"));
-        draw();
-        CHECK(click(dk, "files.copyhere"));
-        dk.files_wait();
-        CHECK(fs::exists(media / "from-studio.wav") && fs::file_size(media / "from-studio.wav") == wav.size());
-        draw();
-        CHECK(click(dk, "files.trash")); // files on other nodes are never removed from here
-        CHECK(fs::exists(far / "from-studio.wav"));
+            // Open Studio B: its shares, then the share's files; copy one here.
+            draw();
+            CHECK(click(dk, "files.place.Studio B"));
+            dk.files_wait();
+            names = dk.files_names();
+            CHECK_EQ(names.size(), 1u);
+            draw();
+            CHECK(!names.empty() && click(dk, "files.row." + names[0]));
+            draw();
+            CHECK(!names.empty() && click(dk, "files.row." + names[0])); // a picked folder opens
+            dk.files_wait();
+            names = dk.files_names();
+            CHECK(std::find(names.begin(), names.end(), "from-studio.wav") != names.end());
+            draw();
+            CHECK(click(dk, "files.row.from-studio.wav"));
+            draw();
+            CHECK(click(dk, "files.copyhere"));
+            dk.files_wait();
+            CHECK(fs::exists(media / "from-studio.wav") && fs::file_size(media / "from-studio.wav") == wav.size());
+            draw();
+            CHECK(click(dk, "files.trash")); // files on other nodes are never removed from here
+            CHECK(fs::exists(far / "from-studio.wav"));
+        }
         peer.stop();
         fs::remove_all(dir);
     }

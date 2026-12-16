@@ -15,5 +15,6 @@ cmake -S "$SRCDIR/playplay" -B "$build" -G Ninja \
     -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX=/usr -DPLAYPLAY_WERROR=ON \
     -DPLAYPLAY_BROWSER_WPE=ON -DPLAYPLAY_X262_PREFIX="$x262"
 cmake --build "$build"
-ctest --test-dir "$build" --output-on-failure
+# A test that hangs fails after ten minutes instead of holding the build.
+ctest --test-dir "$build" --output-on-failure --timeout 600
 DESTDIR="$DESTDIR" cmake --install "$build"
