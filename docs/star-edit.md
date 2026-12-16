@@ -169,14 +169,17 @@ These are the next Star Edit steps, in order:
 1. **Media reader and real lengths**: decoding video, sound and pictures for
    the preview and for true clip lengths (libavformat, added to the build and
    the disk). Until then, media comes in at ten seconds and can be trimmed.
-2. **Render and export**: the timeline to a file through the encoders
-   PlayPlay OS already has (MPEG-2 through the patched x262, AC-3, the
-   transport stream muxer), plus H.264 presets, with a render queue.
+2. **Render and export**: built: the timeline renders through ffmpeg with
+   presets for the web, proxies, ProRes and MPEG-2 for air, in a render queue
+   (see [rendering](render.md)). Next: MPEG-2 through the patched x262 and
+   the transport stream muxer PlayPlay OS already has.
 3. **Captions** with whisper.cpp, run on the box.
 4. **Voices** for script-to-voice (local, OpenAI-style and ElevenLabs).
 5. **Beat, scene and silence detection**, and script to timeline.
 6. **Picture generation** through ComfyUI workflows on a render machine.
-7. **The command registry**: every edit as a named command for scripts, the
-   web control and the model, so the model can make edits you approve.
+7. **The command registry**: partly built. Opening, placing media and cards,
+   in and out, the edit buttons and rendering are actions (`edit.*`,
+   `render.*`) for `pp`, the HTTP API and the Assistant. Next: every trim,
+   move and key.
 8. **Opening Windows Star Edit projects** (the same ZIP and `project.json`
    idea, mapped key by key).

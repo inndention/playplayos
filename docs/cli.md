@@ -60,7 +60,7 @@ with what it is about and buttons:
 | Preview / Program | the picture, live, and what else is up | Cut to air, Dissolve / Open multiviewer |
 | Graphic | the graphic, drawn and animated, and whether it is on air | Edit, Take in, Take out |
 | Transfers | the last copies and sends with progress bars | Open Files |
-| Render | render jobs with progress | Open Star Edit |
+| Render | render jobs with progress (see [rendering](render.md)) | Open Star Edit, Stop render |
 
 Cards are live: progress bars move and the on-air line changes while you
 watch. The buttons are made by the console, never by the model, and pressing

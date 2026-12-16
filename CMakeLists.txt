@@ -77,6 +77,9 @@ if(PLAYPLAY_HAVE_CONSOLE)
 endif()
 install(TARGETS playplay-staredit playplay-spot playplay-mesh playplayctl pp RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES console/share/clock.html DESTINATION ${CMAKE_INSTALL_DATADIR}/playplay/console)
+install(FILES console/share/vapoursynth/_source.py console/share/vapoursynth/template.vpy
+  console/share/vapoursynth/upscale-1080.vpy console/share/vapoursynth/deinterlace-bob.vpy
+  DESTINATION ${CMAKE_INSTALL_DATADIR}/playplay/vapoursynth)
 if(PLAYPLAY_BUILD_TESTS)
   install(TARGETS test_console test_command test_tray test_io test_net test_cast test_atsc test_statmux test_sched test_edit test_ai test_spot test_mesh test_mesh_connect test_cg RUNTIME DESTINATION ${PLAYPLAY_LIBEXEC})
 endif()

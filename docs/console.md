@@ -34,7 +34,7 @@ The tools:
 | Week grid | The hourly grid: paint recipes onto hours of the week (see [scheduling](scheduling.md)) |
 | Hour log | What the picked hour will play, with time left and warnings |
 | Recipes | Edit the hour recipes: turns and parts |
-| Star Edit | Cut video: media list, preview, timeline, titles, and a model to ask (see [Star Edit](star-edit.md)) |
+| Star Edit | Cut video: media list, preview, timeline, titles, a model to ask, and Render / Render for air (see [Star Edit](star-edit.md) and [rendering](render.md)) |
 | Spot Lab | Make an ad, promo or PSA from a short brief (see [the spot generator](spot-generator.md)) |
 | Files | Files on this box and on the mesh: sort, filter, copy, send to a node, ingest into the schedule (see [Files](files.md)) |
 | Assistant | Ask in plain words; what it does comes back as live cards with buttons (schedule, week, preview, graphic, transfers, render). The same chat runs in a terminal with `pp` (see [pp](cli.md)) |

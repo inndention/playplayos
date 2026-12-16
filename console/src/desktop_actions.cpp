@@ -16,6 +16,7 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <filesystem>
 #include <cctype>
 #include <cstdio>
 #include <fstream>
@@ -665,6 +666,108 @@ void Desktop::register_actions() {
                   return R::fail("no clip " + std::to_string(id));
               se_->selected = id;
               se_->track = t;
+              return R::done();
+          });
+    // Precise building, for the assistant and pp: put a piece of media or a
+    // card at a time on a track, and mark the part to render.
+    auto track_of = [this](const json::Value& v, bool audio) -> int {
+        auto lower = [](std::string x) {
+            for (char& ch : x)
+                ch = char(std::tolower(static_cast<unsigned char>(ch)));
+            return x;
+        };
+        const auto& tracks = se_->editor.project().tracks;
+        if (v.is_number()) {
+            const auto i = v.as_int(-1);
+            return i >= 0 && std::size_t(i) < tracks.size() ? int(i) : -1;
+        }
+        const std::string want = lower(v.str());
+        for (std::size_t i = 0; i < tracks.size(); ++i)
+            if (want.empty() ? (audio ? tracks[i].kind == edit::TrackKind::Music
+                                      : tracks[i].kind == edit::TrackKind::Video)
+                             : lower(tracks[i].name) == want)
+                return int(i);
+        return -1;
+    };
+    A.add({"edit.place",
+           "Put a piece of the project's media on a Star Edit track at a time (overwriting what is there).",
+           Risk::Change,
+           {P("media", "string", "the media's id or name (edit.status lists them)", true),
+            P("track", "any", "the track's name (V1, V2, Voice, Music, FX) or number; V1 or Music when left out"),
+            P("at_us", "integer", "where on the timeline, microseconds; the playhead when left out"),
+            P("length_us", "integer", "how long; all of it when left out"),
+            P("insert", "boolean", "push later clips right instead of covering them")}},
+          [this, track_of](const json::Value& a) {
+              const auto& p = se_->editor.project();
+              const std::string want = a["media"].str();
+              const edit::Media* m = p.find_media(want);
+              for (const auto& x : p.media) // by name, with or without its ending
+                  if (!m && (x.name == want || std::filesystem::path(x.name).stem().string() == want))
+                      m = &x;
+              if (!m)
+                  return R::fail("no media " + want + " in the project (edit.open adds a file)");
+              const int t = track_of(a["track"], m->kind == edit::MediaKind::Audio);
+              if (t < 0)
+                  return R::fail("no such track");
+              const edit::Us at = a.find("at_us") ? std::max<std::int64_t>(0, a["at_us"].as_int(0)) : se_->playhead;
+              const std::string id = m->id;
+              const std::uint64_t c = se_->editor.add_media(t, id, p.format.to_frame(at), a["length_us"].as_int(0),
+                                                            a["insert"].as_bool() ? edit::Place::Insert
+                                                                                  : edit::Place::Overwrite);
+              if (!c)
+                  return R::fail("that track can't take it there (locked, or the wrong kind of track)");
+              se_->selected = c;
+              se_->status = "Placed " + m->name;
+              return R::done(json::Value(std::int64_t(c)));
+          });
+    A.add({"edit.card", "Put a title, lower third, colour card or caption on Star Edit's graphics track.",
+           Risk::Change,
+           {P("text", "string", "the main words", true), P("sub", "string", "the second line"),
+            P("style", "string", "", false, {"title", "lower-third", "colour", "caption"}),
+            P("colour", "string", "the background, #rrggbb"),
+            P("track", "any", "the track's name or number; CG when left out"),
+            P("at_us", "integer", "where; the playhead when left out"),
+            P("length_us", "integer", "how long; five seconds when left out")}},
+          [this, track_of](const json::Value& a) {
+              const auto& p = se_->editor.project();
+              edit::Card c;
+              c.text = a["text"].str();
+              c.sub = a["sub"].str();
+              if (a.find("style"))
+                  c.style = a["style"].str();
+              if (const std::string col = a["colour"].str(); !col.empty()) {
+                  if (col.size() != 7 || col[0] != '#' ||
+                      col.find_first_not_of("0123456789abcdefABCDEF", 1) != std::string::npos)
+                      return R::fail("colour is #rrggbb");
+                  c.colour = std::uint32_t(std::strtoul(col.c_str() + 1, nullptr, 16));
+              }
+              int t = -1;
+              if (a.find("track"))
+                  t = track_of(a["track"], false);
+              else
+                  for (std::size_t i = 0; i < p.tracks.size() && t < 0; ++i)
+                      if (p.tracks[i].kind == edit::TrackKind::Overlay)
+                          t = int(i);
+              if (t < 0 || edit::is_audio(p.tracks[std::size_t(t)].kind))
+                  return R::fail("no picture track like that");
+              const edit::Us at = a.find("at_us") ? std::max<std::int64_t>(0, a["at_us"].as_int(0)) : se_->playhead;
+              const edit::Us len = a["length_us"].as_int(5 * edit::kSecond);
+              if (len <= 0)
+                  return R::fail("length_us must be more than 0");
+              const std::uint64_t id = se_->editor.add_card(t, c, p.format.to_frame(at), len);
+              if (!id)
+                  return R::fail("something is already on that track there");
+              se_->selected = id;
+              se_->status = "Card added";
+              return R::done(json::Value(std::int64_t(id)));
+          });
+    A.add({"edit.in_out", "Mark the part of Star Edit's timeline to render (-1 clears a mark).", Risk::Change,
+           {P("in_us", "integer", "", true), P("out_us", "integer", "", true)}},
+          [this](const json::Value& a) {
+              const auto in = a["in_us"].as_int(-1), out = a["out_us"].as_int(-1);
+              if (in >= 0 && out >= 0 && out <= in)
+                  return R::fail("out must come after in");
+              se_->editor.set_in_out(in, out);
               return R::done();
           });
     A.add({"edit.ask", "Give Star Edit's own model a job on the project (it plans and makes the edit).",

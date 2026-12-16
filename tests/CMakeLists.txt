@@ -122,3 +122,7 @@ if(PLAYPLAY_HAVE_MPEG2)
   target_link_libraries(test_statmux_encode PRIVATE playplay::atsc playplay::encode playplay_warnings)
   add_test(NAME test_statmux_encode COMMAND test_statmux_encode)
 endif()
+
+add_executable(test_render test_render.cpp)
+target_link_libraries(test_render PRIVATE playplay::edit playplay_warnings)
+add_test(NAME test_render COMMAND test_render)

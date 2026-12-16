@@ -11,6 +11,7 @@
 #include "desktop_parts.hpp"
 #include "files.hpp"
 #include "spot_lab.hpp"
+#include "render_queue.hpp"
 #include "star_edit.hpp"
 #include "playplay/gfx/pixels.hpp"
 #include "playplay/edit/ai.hpp"
@@ -489,6 +490,13 @@ Desktop::Desktop(DesktopConfig cfg)
     register_io_actions();
     register_cg_actions();
     register_agent_actions();
+    rq_ = std::make_unique<detail::RenderQueue>([&] {
+        if (!cfg_.state_dir.empty())
+            return cfg_.state_dir + "/render-logs";
+        const char* h = std::getenv("HOME");
+        return std::string(h && *h ? h : "/tmp") + "/.cache/playplay/render-logs";
+    }());
+    register_render_actions();
 }
 
 Desktop::~Desktop() = default;
@@ -519,6 +527,7 @@ void Desktop::tick(const State& st) {
     auto_->tick(now_ms);
     watch_load(now_ms);
     io_tick();
+    render_tick();
     // The assistant may want the time; keep its notes current (a minute at a time).
     if (now_ms / 60000 != clock_min_) {
         clock_min_ = now_ms / 60000;
@@ -1142,6 +1151,12 @@ void Desktop::click_hot(const Hot& h) {
         case 10: E.snap = !E.snap; E.status = E.snap ? "Snapping on" : "Snapping off"; break;
         case 11: E.fit(edit_width_); break;
         case 12: E.play(E.rate == 0 ? 1 : 0); break;
+        case 13:
+        case 14: {
+            const std::string err = render_timeline(h.value == 13 ? "h264" : "mpeg2-air", {});
+            E.status = err.empty() ? "Rendering to " + render_folder() : "Can't render: " + err;
+            break;
+        }
         case 20: E.set_transition(edit::TransitionKind::Cut); break;
         case 21: E.set_transition(edit::TransitionKind::Dissolve); break;
         case 22: E.set_transition(edit::TransitionKind::Dip); break;
@@ -2582,7 +2597,8 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
             const char* key;
         };
         const Tool tools[] = {
-            {E.rate == 0 ? "Play" : "Stop", 12, "play"}, {"Save", 0, "save"},        {"Undo", 1, "undo"},
+            {E.rate == 0 ? "Play" : "Stop", 12, "play"}, {"Save", 0, "save"},        {"Render", 13, "render"},
+            {"Render for air", 14, "render_air"},        {"Undo", 1, "undo"},
             {"Redo", 2, "redo"},                          {"Split", 3, "split"},      {"Cut all", 4, "razor"},
             {"Delete", 5, "delete"},                      {"Ripple delete", 6, "ripple"}, {"Title", 7, "title"},
             {"Lower third", 8, "lower"},                  {"Marker", 9, "marker"},
@@ -2891,10 +2907,29 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
                 gfx::fill_rect_bgra(v, {std::uint32_t(phx), tl_y, 2, ruler_h + lane_h * std::uint32_t(lanes)}, kRed);
         }
 
-        // Status line.
+        // Status line, with the newest render on the right.
+        std::uint32_t status_w = VW - 2 * m;
+        {
+            const auto jobs = rq_->jobs();
+            if (!jobs.empty() && text) {
+                const detail::RenderJob& j = jobs.back();
+                std::string rs = "Render " + j.name + ": " + detail::to_string(j.state);
+                if (j.state == detail::RenderJob::State::Running)
+                    rs += " " + std::to_string(int(j.progress * 100 + 0.5)) + "%";
+                else if (!j.note.empty() && j.state != detail::RenderJob::State::Done)
+                    rs += " (" + j.note + ")";
+                rs = clip_text(sf, rs, (VW - 2 * m) / 2);
+                const std::uint32_t rw2 = sf.measure(rs);
+                const Colour rc = j.state == detail::RenderJob::State::Failed ? kRed
+                                  : j.state == detail::RenderJob::State::Done ? kGreen
+                                                                              : kAccent;
+                put(sf, VW - m - rw2, VH - status_h + m / 2, rs, rc);
+                status_w = VW - 2 * m > rw2 + 2 * m ? VW - 2 * m - rw2 - 2 * m : 0;
+            }
+        }
         put(sf, m, VH - status_h + m / 2, clip_text(sf, E.status + "     Keys: Space J K L play, S split, C cut all, Q W trim, "
                                                            "M marker, I O in out, T title, Del delete, Ctrl+Z undo",
-                                               VW - 2 * m),
+                                               status_w),
             kDim);
         break;
     }
@@ -4211,7 +4246,7 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
                 c = kRed;
                 done = total = 1;
             }
-            if (total)
+            if (total && bar_w * done / total > 0) // 0 wide would mean the whole window
                 gfx::fill_rect_bgra(v, {m, ty + 2, std::uint32_t(std::min<std::uint64_t>(bar_w, bar_w * done / total)), lh - 2},
                                     c);
             std::string line = t.what;
@@ -4331,7 +4366,9 @@ std::uint32_t Desktop::draw_widget(Frame& v, const json::Value& c, std::uint32_t
         return s;
     };
     auto fill = [&](core::Rect r, Colour col) {
-        if (!measure && r.x < VW && r.y < VH)
+        // An empty rectangle means "all of it" to fill_rect_bgra: skip it here
+        // (a progress bar at 0% would paint the whole screen).
+        if (!measure && r.w > 0 && r.h > 0 && r.x < VW && r.y < VH)
             gfx::fill_rect_bgra(v, {r.x, r.y, std::min(r.w, VW - r.x), std::min(r.h, VH - r.y)}, col);
     };
     const std::string kind = c["kind"].str();
@@ -4518,6 +4555,14 @@ std::uint32_t Desktop::draw_widget(Frame& v, const json::Value& c, std::uint32_t
         json::Value a = json::Value::object();
         a["app"] = kind == "render" ? "star_edit" : "files";
         btns.push_back({kind == "render" ? "Open Star Edit" : "Open Files", "window.open", a});
+        if (kind == "render")
+            for (const auto& t : items.items())
+                if (t["state"].str() == "running" || t["state"].str() == "queued") {
+                    json::Value stop = json::Value::object();
+                    stop["id"] = t["id"];
+                    btns.push_back({"Stop render", "render.cancel", stop});
+                    break;
+                }
     } else {
         put(sf, x + m, cy, "A card of a kind this console doesn't know", kFaint);
         cy += lh;

@@ -98,7 +98,7 @@ Triggers:
 - `every 15m`, `every 2h`, `every 30s` (ten seconds at least),
 - `at 06:00`, each day at that local time,
 - `on EVENT`, when an event happens: `files.ingested`, `alert`,
-  `action.done`, `automation.ran`.
+  `action.done`, `automation.ran`, `render.done`, `render.failed`.
 
 Make them in the Automations window, or with the `automation.add` action.
 They are kept in `automations.json` in the state folder (mode 600). An `on`

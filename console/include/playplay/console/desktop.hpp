@@ -64,6 +64,7 @@ class StarEdit;
 class SpotLab;
 class Files;
 class CgEdit;
+class RenderQueue;
 }
 
 /// The app's name as the launcher and taskbar show it.
@@ -98,6 +99,8 @@ struct DesktopConfig {
     /// The CG editor's graphics library; empty = <state_dir>/graphics, or
     /// ~/PlayPlay/Graphics without a state folder.
     std::string graphics_folder;
+    /// Where renders go; empty = the media folder's Renders folder.
+    std::string render_folder;
     /// Where the console keeps its settings, automations and API token; empty
     /// = nothing is saved (tests and snapshots).
     std::string state_dir;
@@ -192,6 +195,8 @@ class Desktop {
     const std::string& files_status() const;
     const std::string& files_media() const;
     void files_wait();
+    /// Waits for the render queue to empty (tests and scripted snapshots).
+    void render_wait();
 
     /// The command layer: every function above is also an action (see
     /// actions.hpp), for the HTTP API, MCP, the assistant and automations.
@@ -284,6 +289,14 @@ class Desktop {
     void cg_submit(int field);
     void cg_fields();                      ///< the text boxes from the graphic and its picked element
     void register_agent_actions();         ///< desktop_agent.cpp: agent.* and ui.show
+    void register_render_actions();        ///< desktop_render.cpp: render.*
+    void render_tick();                    ///< alerts and events for renders that ended
+    std::string render_folder() const;
+    std::vector<std::string> render_script_dirs() const;
+    /// A VapourSynth script in the console's script folders, by name; "" if none.
+    std::string render_script(const std::string& name) const;
+    /// Queues Star Edit's timeline; "" when queued, or why not.
+    std::string render_timeline(const std::string& preset, const std::string& name, std::uint64_t* id = nullptr);
     void setup_chat(Assistant& a);         ///< permissions, cards and notes for a conversation
     /// The card (if any) for an action the assistant ran.
     json::Value widget_for(const std::string& action, const json::Value& args, const json::Value& value);
@@ -311,6 +324,7 @@ class Desktop {
     std::unique_ptr<detail::SpotLab> sl_;
     std::unique_ptr<detail::Files> fm_;
     std::unique_ptr<detail::CgEdit> cg_;
+    std::unique_ptr<detail::RenderQueue> rq_;
     std::string files_cat_ = "program"; // what ingest files things as
     std::size_t files_node_ = 0;        // which node Send goes to
     std::size_t files_top_ = 0;         // first row shown

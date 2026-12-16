@@ -438,6 +438,112 @@ int main() {
         CHECK(has(off.handle("GET /api/v1/actions HTTP/1.1\r\n" + auth + "\r\n"), " 404 "));
     }
 
+    // --- the render queue: Star Edit's timeline and single files to finished files ---
+    {
+        const std::string rdir = dir + "/render";
+        ::mkdir(rdir.c_str(), 0755);
+        ::mkdir((rdir + "/state").c_str(), 0755);
+        ::mkdir((rdir + "/state/vapoursynth").c_str(), 0755);
+        ::mkdir((rdir + "/bin").c_str(), 0755);
+        DesktopConfig dc;
+        dc.web = false;
+        dc.state_dir = rdir + "/state";
+        dc.ai_key_file = rdir + "/no-keys";
+        dc.files_home = rdir;
+        dc.media_folder = rdir + "/media";
+        Desktop dk(dc);
+        Actions& a = dk.actions();
+        for (const char* n : {"render.presets", "render.scripts", "render.timeline", "render.file", "render.jobs",
+                              "render.cancel", "render.clear", "edit.place", "edit.card", "edit.in_out"})
+            CHECK(a.has(n));
+        CHECK(a.call("render.presets", obj("{}"), "test").value.size() >= 5);
+        // Nothing on the timeline yet.
+        CHECK(!a.call("render.timeline", obj("{}"), "test").ok);
+        CHECK(!a.call("render.timeline", obj(R"({"preset":"gif"})"), "test").ok);
+        // Scripts only by name, from the console's own folders.
+        CHECK(!a.call("render.file", obj(R"({"path":"/etc/hostname","preset":"h264","script":"../x"})"), "test").ok);
+        CHECK(!a.call("render.file", obj(R"({"path":"/etc/hostname","preset":"h264","script":"nope"})"), "test").ok);
+        CHECK(!a.call("render.file", obj(R"({"path":"/no/such/file","preset":"h264"})"), "test").ok);
+        { std::ofstream(rdir + "/state/vapoursynth/upscale.vpy") << "# test\n"; }
+        const json::Value scripts = a.call("render.scripts", obj("{}"), "test").value;
+        CHECK(has(json::dump(scripts), "\"upscale\""));
+
+        // A card and a marked part.
+        CHECK(a.call("edit.card", obj(R"({"text":"Hello","sub":"World","style":"lower-third","at_us":0,"length_us":2000000})"), "test").ok);
+        CHECK(!a.call("edit.card", obj(R"({"text":"x","colour":"red"})"), "test").ok);
+        CHECK(!a.call("edit.in_out", obj(R"({"in_us":5,"out_us":2})"), "test").ok);
+
+        const bool ff = std::system("ffmpeg -version >/dev/null 2>&1") == 0;
+        if (ff) {
+            const std::string clip = rdir + "/clip.mp4";
+            CHECK(std::system(("ffmpeg -nostdin -loglevel error -f lavfi -i testsrc=s=320x240:r=25:d=3 -f lavfi -i "
+                               "sine=d=3 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest '" + clip + "'").c_str()) == 0);
+            CHECK(a.call("edit.open", obj(R"({"path":")" + clip + R"("})"), "test").ok);
+            CHECK(a.call("edit.place", obj(R"({"media":"clip","at_us":0,"length_us":2000000})"), "test").ok);
+            CHECK(!a.call("edit.place", obj(R"({"media":"nothing"})"), "test").ok);
+            CHECK(a.call("edit.in_out", obj(R"({"in_us":500000,"out_us":1500000})"), "test").ok);
+            const auto r = a.call("render.timeline", obj(R"({"preset":"h264-proxy","name":"News open"})"), "test");
+            CHECK(r.ok);
+            // The same name again gets its own file.
+            CHECK(a.call("render.timeline", obj(R"({"preset":"h264-proxy","name":"News open"})"), "test").ok);
+            dk.render_wait();
+            const json::Value jobs = a.call("render.jobs", obj("{}"), "test").value;
+            CHECK(jobs.size() == 2);
+            for (const auto& j : jobs.items()) {
+                CHECK(j["state"].str() == "done");
+                CHECK(::access(j["out"].str().c_str(), R_OK) == 0);
+            }
+            if (jobs.size() == 2) {
+                CHECK(has(jobs.items()[0]["out"].str(), "/media/Renders/News open.mp4"));
+                CHECK(has(jobs.items()[1]["out"].str(), "/media/Renders/News open (2).mp4"));
+            }
+            bool alerted = false;
+            for (const auto& al : dk.alerts())
+                alerted |= has(al.text, "Render finished");
+            CHECK(alerted);
+            bool event = false;
+            for (const auto& e : a.events_since(0))
+                event |= e.name == "render.done";
+            CHECK(event);
+            // A chat card shows the jobs.
+            CHECK(dk.call_to_chat("render.jobs", obj("{}")).ok);
+
+            // A file through a VapourSynth script, with a stand-in vspipe.
+            {
+                std::ofstream f(rdir + "/bin/vspipe");
+                f << "#!/bin/sh\nexec ffmpeg -nostdin -loglevel error -f lavfi -i testsrc=s=320x240:r=25:d=2 "
+                     "-f yuv4mpegpipe -pix_fmt yuv420p -\n";
+            }
+            ::chmod((rdir + "/bin/vspipe").c_str(), 0755);
+            const std::string old_path = std::getenv("PATH") ? std::getenv("PATH") : "/usr/bin:/bin";
+            ::setenv("PATH", (rdir + "/bin:" + old_path).c_str(), 1);
+            CHECK(a.call("render.file",
+                         obj(R"({"path":")" + clip + R"(","preset":"prores","script":"upscale"})"), "test").ok);
+            CHECK(a.call("render.file", obj(R"({"path":")" + clip + R"(","preset":"mpeg2-air"})"), "test").ok);
+            dk.render_wait();
+            ::setenv("PATH", old_path.c_str(), 1);
+            const json::Value more = a.call("render.jobs", obj("{}"), "test").value;
+            CHECK(more.size() == 4);
+            for (const auto& j : more.items()) {
+                if (j["state"].str() != "done")
+                    std::fprintf(stderr, "render %s: %s\n", j["name"].str().c_str(), j["note"].str().c_str());
+                CHECK(j["state"].str() == "done");
+            }
+            CHECK(a.call("render.clear", obj("{}"), "test").value.as_int(0) == 4);
+            CHECK(a.call("render.jobs", obj("{}"), "test").value.size() == 0);
+            // Nothing half-made is left behind.
+            CHECK(std::system(("ls -a '" + rdir + "/media/Renders' | grep -q rendering").c_str()) != 0);
+        } else {
+            // Without ffmpeg the job fails and says why.
+            CHECK(a.call("render.timeline", obj(R"({"preset":"h264"})"), "test").ok);
+            dk.render_wait();
+            const json::Value jobs = a.call("render.jobs", obj("{}"), "test").value;
+            CHECK(jobs.size() == 1 && jobs.items()[0]["state"].str() == "failed");
+            CHECK(jobs.size() == 1 && has(jobs.items()[0]["note"].str(), "ffmpeg"));
+        }
+        CHECK(!a.call("render.cancel", obj(R"({"id":999})"), "test").ok);
+    }
+
     (void)!std::system(("rm -rf '" + dir + "'").c_str());
     CHECK_DONE();
 }
