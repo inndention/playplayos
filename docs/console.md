@@ -22,6 +22,7 @@ The tools:
 
 | Tool | What it does |
 | --- | --- |
+| Inputs and outputs | Plug-and-play cameras, control surfaces and bindings, UDP and file outputs (see [inputs and outputs](io.md)) |
 | Multiviewer | Preview, program and every source |
 | Switcher | Preview and program rows, CUT / AUTO / WIPE, lower third and crawl |
 | Graphics | Edit the lower third and crawl text, show or hide them |

@@ -1,0 +1,1139 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The PlayPlay OS authors
+//
+// The I/O hub: keeps the camera sources fed as devices come and go, reads
+// the control surfaces, runs the outputs and keeps io.conf.
+#include "playplay/console/io.hpp"
+#include "playplay/edit/json.hpp"
+
+#ifdef PLAYPLAY_CAST_HAVE_ENCODER
+#include "playplay/cast/feed.hpp"
+#endif
+#include "playplay/cast/stream.hpp"
+
+#include <algorithm>
+#include <cerrno>
+#include <chrono>
+#include <condition_variable>
+#include <cstdio>
+#include <cstring>
+#include <ctime>
+#include <deque>
+#include <fcntl.h>
+#include <filesystem>
+#include <fstream>
+#include <linux/input.h>
+#include <netdb.h>
+#include <netinet/in.h>
+#include <poll.h>
+#include <sstream>
+#include <sys/ioctl.h>
+#include <sys/socket.h>
+#include <unistd.h>
+
+namespace playplay::console {
+
+namespace fs = std::filesystem;
+
+namespace {
+
+std::int64_t mono_ms() {
+    using namespace std::chrono;
+    return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
+}
+
+std::string trim(std::string s) {
+    while (!s.empty() && std::isspace(static_cast<unsigned char>(s.back())))
+        s.pop_back();
+    std::size_t i = 0;
+    while (i < s.size() && std::isspace(static_cast<unsigned char>(s[i])))
+        ++i;
+    return s.substr(i);
+}
+
+std::vector<std::string> split_bar(const std::string& s, std::size_t parts) {
+    std::vector<std::string> out;
+    std::size_t pos = 0;
+    while (out.size() + 1 < parts) {
+        const auto bar = s.find('|', pos);
+        if (bar == std::string::npos)
+            break;
+        out.push_back(trim(s.substr(pos, bar - pos)));
+        pos = bar + 1;
+    }
+    out.push_back(trim(s.substr(pos)));
+    return out;
+}
+
+bool clean_text(const std::string& s, std::size_t max) {
+    if (s.empty() || s.size() > max)
+        return false;
+    for (char c : s)
+        if (c == '|' || c == '\n' || c == '\r' || static_cast<unsigned char>(c) < 0x20)
+            return false;
+    return true;
+}
+
+bool parse_hostport(const std::string& t, std::string& host, std::string& port) {
+    if (t.empty() || t.size() > 255 || t.find(' ') != std::string::npos)
+        return false;
+    std::string h, p;
+    if (t.front() == '[') {
+        const auto close = t.find(']');
+        if (close == std::string::npos || close + 2 > t.size() || t[close + 1] != ':')
+            return false;
+        h = t.substr(1, close - 1);
+        p = t.substr(close + 2);
+    } else {
+        const auto colon = t.rfind(':');
+        if (colon == std::string::npos || t.find(':') != colon)
+            return false;
+        h = t.substr(0, colon);
+        p = t.substr(colon + 1);
+    }
+    if (h.empty() || p.empty() || p.size() > 5 || !std::all_of(p.begin(), p.end(), ::isdigit))
+        return false;
+    const int n = std::atoi(p.c_str());
+    if (n < 1 || n > 65535)
+        return false;
+    host = h;
+    port = p;
+    return true;
+}
+
+bool reads_as_surface(const InputDevice& d) {
+    switch (d.kind) {
+    case InputKind::Gamepad:
+    case InputKind::Jog:
+    case InputKind::Keypad:
+    case InputKind::Midi:
+    case InputKind::StreamDeck:
+        return true;
+    default:
+        return false;
+    }
+}
+
+} // namespace
+
+bool output_kind_built(const std::string& kind) {
+#ifdef PLAYPLAY_CAST_HAVE_ENCODER
+    return kind == "udp" || kind == "file";
+#else
+    (void)kind;
+    return false;
+#endif
+}
+
+bool IoHub::encoder() noexcept {
+#ifdef PLAYPLAY_CAST_HAVE_ENCODER
+    return true;
+#else
+    return false;
+#endif
+}
+
+struct IoHub::Impl {
+    Options o;
+    mutable std::mutex m;
+    Devices devs;
+    bool scanned = false;
+
+    struct Slot {
+        CameraSource* src = nullptr;
+        std::string name, want = "auto", device, device_name, state = "no camera";
+        std::thread th;
+        std::atomic<bool> stop{false}, running{false};
+        std::atomic<std::uint64_t> frames{0};
+        std::int64_t retry_ms = 0;
+        std::string failed_device;
+    };
+    std::vector<std::unique_ptr<Slot>> slots;
+
+    std::vector<std::string> claims;
+    std::vector<Binding> binds;
+    bool learning = false;
+    std::string learned;
+    std::deque<TriggerEvent> fired;
+    std::map<std::string, int> last_value;
+    std::vector<std::pair<std::string, std::string>> alerts;
+
+    std::uint64_t surf_gen = 1;
+    std::vector<InputDevice> surf_want;
+
+    std::thread scan_th, surf_th;
+    std::atomic<bool> quit{false};
+    std::condition_variable cv;
+    bool started = false;
+
+    struct Out {
+        OutputConfig cfg;
+        std::string state = "off";
+        std::atomic<std::uint64_t> bytes{0};
+        std::thread th;
+        std::atomic<bool> stop{false};
+    };
+    std::vector<std::unique_ptr<Out>> outs;
+    std::mutex feed_m; // makes and retires the feed (never the engine)
+    std::unique_ptr<cast::LiveStream> stream;
+#ifdef PLAYPLAY_CAST_HAVE_ENCODER
+    std::unique_ptr<cast::ProgramFeed> feed;
+    std::atomic<cast::ProgramFeed*> feed_ptr{nullptr};
+#endif
+    std::atomic<int> in_offer{0};
+
+    void alert(std::string level, std::string text) {
+        alerts.emplace_back(std::move(level), std::move(text));
+        if (alerts.size() > 50)
+            alerts.erase(alerts.begin());
+    }
+
+    // ------------------------------------------------------------- conf
+    void load() {
+        if (o.conf.empty())
+            return;
+        std::ifstream f(o.conf);
+        std::string line;
+        while (std::getline(f, line)) {
+            line = trim(line);
+            if (line.empty() || line[0] == '#')
+                continue;
+            const auto eq = line.find('=');
+            if (eq == std::string::npos)
+                continue;
+            const std::string k = trim(line.substr(0, eq)), v = trim(line.substr(eq + 1));
+            if (k.rfind("camera.", 0) == 0) {
+                const int n = std::atoi(k.c_str() + 7);
+                if (n >= 1 && std::size_t(n) <= slots.size() && !v.empty())
+                    slots[std::size_t(n - 1)]->want = v;
+            } else if (k == "claim") {
+                if (!v.empty() && std::find(claims.begin(), claims.end(), v) == claims.end())
+                    claims.push_back(v);
+            } else if (k == "bind") {
+                const auto p = split_bar(v, 4);
+                if (p.size() == 4 && !p[0].empty() && !p[1].empty()) {
+                    Binding b{p[0], p[1], p[3].empty() ? "{}" : p[3], p[2]};
+                    binds.push_back(std::move(b));
+                }
+            } else if (k == "output") {
+                const auto p = split_bar(v, 5);
+                if (p.size() == 5 && !p[0].empty()) {
+                    auto out = std::make_unique<Out>();
+                    out->cfg.name = p[0];
+                    out->cfg.kind = p[1];
+                    out->cfg.target = p[2];
+                    out->cfg.kbps = std::max(500, std::atoi(p[3].c_str()));
+                    out->cfg.on = p[4] == "on";
+                    outs.push_back(std::move(out));
+                }
+            }
+        }
+    }
+
+    void save() { // under m
+        if (o.conf.empty())
+            return;
+        std::ostringstream s;
+        s << "# PlayPlay OS inputs and outputs. The I/O window writes this file.\n";
+        for (std::size_t i = 0; i < slots.size(); ++i)
+            s << "camera." << i + 1 << " = " << slots[i]->want << "\n";
+        for (const auto& c : claims)
+            s << "claim = " << c << "\n";
+        for (const auto& b : binds)
+            s << "bind = " << b.trigger << " | " << b.action << " | " << b.label << " | " << b.args << "\n";
+        for (const auto& out : outs)
+            s << "output = " << out->cfg.name << " | " << out->cfg.kind << " | " << out->cfg.target << " | "
+              << out->cfg.kbps << " | " << (out->cfg.on ? "on" : "off") << "\n";
+        std::error_code ec;
+        fs::create_directories(fs::path(o.conf).parent_path(), ec);
+        const std::string tmp = o.conf + ".tmp";
+        {
+            std::ofstream f(tmp, std::ios::trunc);
+            if (!f)
+                return;
+            f << s.str();
+        }
+        fs::rename(tmp, o.conf, ec);
+    }
+
+    // ---------------------------------------------------------- cameras
+    void run_capture(Slot* s, std::unique_ptr<Grabber> g) {
+        std::string err;
+        const core::FrameDesc& pd = s->src->pool().desc();
+        if (pd.width != o.video.width || pd.height != o.video.height || pd.format != o.video.format)
+            err = "the camera source and the hub disagree on the picture size";
+        if (!err.empty() || !g->open(&err)) {
+            std::lock_guard<std::mutex> l(m);
+            s->state = "failed: " + err;
+            s->retry_ms = mono_ms() + 5000;
+            s->failed_device = s->device;
+            s->running = false;
+            return;
+        }
+        {
+            std::lock_guard<std::mutex> l(m);
+            s->state = "live " + g->describe();
+        }
+        while (!s->stop.load()) {
+            FrameRef f = s->src->pool().acquire();
+            if (!f) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(3));
+                continue;
+            }
+            std::string e;
+            if (g->grab(*f, 200, &e)) {
+                s->frames.fetch_add(1);
+                s->src->publish(std::move(f));
+            } else if (!e.empty()) {
+                std::lock_guard<std::mutex> l(m);
+                s->state = "failed: " + e;
+                s->retry_ms = mono_ms() + 5000;
+                s->failed_device = s->device;
+                break;
+            }
+        }
+        g.reset();
+        s->running = false;
+    }
+
+    void stop_capture(Slot& s) {
+        s.stop = true;
+        if (s.th.joinable())
+            s.th.join();
+        s.stop = false;
+        s.running = false;
+        if (s.src)
+            s.src->clear();
+    }
+
+    void reconcile() {
+        struct Plan {
+            Slot* s;
+            bool stop;
+            std::optional<VideoDevice> start;
+        };
+        std::vector<Plan> plans;
+        {
+            std::lock_guard<std::mutex> l(m);
+            const std::int64_t now = mono_ms();
+            std::vector<const VideoDevice*> cams;
+            for (const auto& d : devs.video)
+                if (d.capture)
+                    cams.push_back(&d);
+            auto find = [&](const std::string& id) -> const VideoDevice* {
+                for (auto* d : cams)
+                    if (d->id == id)
+                        return d;
+                return nullptr;
+            };
+            std::vector<std::string> pinned, used;
+            for (const auto& s : slots)
+                if (s->want != "auto" && s->want != "none")
+                    pinned.push_back(s->want);
+            auto taken = [&](const std::string& id) {
+                return std::find(pinned.begin(), pinned.end(), id) != pinned.end() ||
+                       std::find(used.begin(), used.end(), id) != used.end();
+            };
+            // Slots that keep what they have go first, so a new camera never
+            // moves one that is live.
+            std::vector<std::string> target(slots.size());
+            for (std::size_t i = 0; i < slots.size(); ++i) {
+                Slot& s = *slots[i];
+                if (s.want == "none")
+                    continue;
+                if (s.want != "auto") {
+                    if (find(s.want))
+                        target[i] = s.want;
+                    continue;
+                }
+                if (!s.device.empty() && find(s.device) &&
+                    std::find(pinned.begin(), pinned.end(), s.device) == pinned.end()) {
+                    target[i] = s.device;
+                    used.push_back(s.device);
+                }
+            }
+            for (std::size_t i = 0; i < slots.size(); ++i) {
+                Slot& s = *slots[i];
+                if (s.want != "auto" || !target[i].empty())
+                    continue;
+                for (auto* d : cams)
+                    if (!taken(d->id)) {
+                        target[i] = d->id;
+                        used.push_back(d->id);
+                        break;
+                    }
+            }
+            for (std::size_t i = 0; i < slots.size(); ++i) {
+                Slot& s = *slots[i];
+                const std::string& t = target[i];
+                const bool failed_wait = !t.empty() && t == s.failed_device && now < s.retry_ms;
+                if (t == s.device && (t.empty() || s.running || failed_wait))
+                    continue;
+                Plan p{&s, s.running || s.th.joinable(), std::nullopt};
+                if (t != s.device && !s.device.empty() && !t.empty() && scanned)
+                    alert("info", s.name + ": " + find(t)->name + " is on it now");
+                else if (t.empty() && !s.device.empty() && scanned)
+                    alert("warning", s.name + ": " + (s.device_name.empty() ? s.device : s.device_name) +
+                                         " was unplugged");
+                else if (!t.empty() && s.device.empty() && scanned)
+                    alert("info", s.name + ": " + find(t)->name + " plugged in");
+                if (t.empty()) {
+                    s.device.clear();
+                    s.device_name.clear();
+                    s.state = s.want == "none" ? "off" : s.want == "auto" ? "no camera" : "waiting for " + s.want;
+                } else {
+                    const VideoDevice* d = find(t);
+                    s.device = t;
+                    s.device_name = d->name;
+                    s.state = "starting";
+                    if (t != s.failed_device)
+                        s.retry_ms = 0;
+                    p.start = *d;
+                }
+                plans.push_back(std::move(p));
+            }
+            scanned = true;
+        }
+        for (auto& p : plans) {
+            if (p.stop)
+                stop_capture(*p.s);
+            if (p.start && p.s->src) {
+                std::unique_ptr<Grabber> g = o.grabber ? o.grabber(*p.start, o.video) : v4l2_grabber(*p.start, o.video);
+                if (!g)
+                    continue;
+                p.s->running = true;
+                p.s->th = std::thread([this, s = p.s, gr = std::move(g)]() mutable { run_capture(s, std::move(gr)); });
+            }
+        }
+    }
+
+    // --------------------------------------------------------- scanning
+    void rescan() {
+        Devices d = scan_devices(o.roots, o.query);
+        {
+            std::lock_guard<std::mutex> l(m);
+            devs = std::move(d);
+            update_surfaces();
+        }
+        reconcile();
+    }
+
+    void update_surfaces() { // under m
+        std::vector<InputDevice> want;
+        for (const auto& d : devs.inputs)
+            if (reads_as_surface(d) || std::find(claims.begin(), claims.end(), d.id) != claims.end())
+                want.push_back(d);
+        auto sig = [](const std::vector<InputDevice>& v) {
+            std::string s;
+            for (const auto& d : v)
+                s += d.id + "@" + d.node + ";";
+            return s;
+        };
+        if (sig(want) != sig(surf_want) || claims_changed) {
+            surf_want = std::move(want);
+            ++surf_gen;
+            claims_changed = false;
+        }
+    }
+    bool claims_changed = false;
+
+    void scan_loop(IoHub* hub) {
+        while (!quit.load()) {
+            rescan();
+            hub->scans_.fetch_add(1);
+            std::unique_lock<std::mutex> l(m);
+            cv.wait_for(l, std::chrono::milliseconds(o.scan_ms), [&] { return quit.load(); });
+        }
+    }
+
+    // ------------------------------------------------- control surfaces
+    void fire(TriggerEvent e) {
+        std::lock_guard<std::mutex> l(m);
+        const auto prev = last_value.find(e.trigger);
+        if (e.trigger.find(":cc:") != std::string::npos) {
+            const int before = prev == last_value.end() ? 0 : prev->second;
+            e.press = before < 64 && e.value >= 64;
+        }
+        last_value[e.trigger] = e.value;
+        if (learning) {
+            if (e.press) {
+                learned = e.trigger;
+                learning = false;
+            }
+            return;
+        }
+        for (const auto& b : binds)
+            if (b.trigger == e.trigger) {
+                if (e.press || binding_uses_value(b.args)) {
+                    fired.push_back(e);
+                    if (fired.size() > 256)
+                        fired.pop_front();
+                }
+                break;
+            }
+    }
+
+    void surface_loop() {
+        struct Open {
+            InputDevice d;
+            int fd = -1;
+            MidiParser midi;
+            std::vector<std::uint8_t> deck;
+        };
+        std::vector<Open> open;
+        std::uint64_t gen = 0;
+        auto close_all = [&] {
+            for (auto& x : open)
+                if (x.fd >= 0)
+                    ::close(x.fd);
+            open.clear();
+        };
+        while (!quit.load()) {
+            {
+                std::lock_guard<std::mutex> l(m);
+                if (gen != surf_gen) {
+                    gen = surf_gen;
+                    close_all();
+                    for (const auto& d : surf_want) {
+                        Open x;
+                        x.d = d;
+                        x.fd = ::open(d.node.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+                        if (x.fd < 0)
+                            continue;
+                        const bool claimed = std::find(claims.begin(), claims.end(), d.id) != claims.end();
+                        if (claimed && d.node.find("/input/event") != std::string::npos)
+                            (void)ioctl(x.fd, EVIOCGRAB, 1); // its keys stop typing
+                        open.push_back(std::move(x));
+                    }
+                }
+            }
+            std::vector<pollfd> pf;
+            for (const auto& x : open)
+                pf.push_back({x.fd, POLLIN, 0});
+            if (pf.empty()) {
+                std::unique_lock<std::mutex> l(m);
+                cv.wait_for(l, std::chrono::milliseconds(250), [&] { return quit.load() || gen != surf_gen; });
+                continue;
+            }
+            if (::poll(pf.data(), pf.size(), 250) <= 0)
+                continue;
+            for (std::size_t i = 0; i < pf.size(); ++i) {
+                if (!(pf[i].revents & POLLIN))
+                    continue;
+                Open& x = open[i];
+                const std::string& id = x.d.id;
+                if (x.d.kind == InputKind::Midi) {
+                    std::uint8_t buf[256];
+                    const ssize_t n = ::read(x.fd, buf, sizeof buf);
+                    if (n <= 0)
+                        continue;
+                    for (const auto& ev : x.midi.feed(buf, std::size_t(n))) {
+                        TriggerEvent t;
+                        t.trigger = "midi:" + id + (ev.note ? ":note:" : ":cc:") + std::to_string(ev.channel) + ":" +
+                                    std::to_string(ev.number);
+                        t.device = x.d.name;
+                        t.value = ev.value;
+                        t.press = ev.note;
+                        fire(std::move(t));
+                    }
+                } else if (x.d.kind == InputKind::StreamDeck) {
+                    // Untested on hardware. Key reports start with 1; the
+                    // newer models put three more header bytes first.
+                    std::uint8_t buf[1024];
+                    const ssize_t n = ::read(x.fd, buf, sizeof buf);
+                    if (n < 2 || buf[0] != 0x01)
+                        continue;
+                    const bool v1 = x.d.product == 0x0060 || x.d.product == 0x0063;
+                    const std::size_t off = v1 ? 1 : 4;
+                    if (std::size_t(n) <= off)
+                        continue;
+                    std::vector<std::uint8_t> keys(buf + off, buf + n);
+                    if (x.deck.size() != keys.size())
+                        x.deck.assign(keys.size(), 0);
+                    for (std::size_t k = 0; k < keys.size() && k < 64; ++k) {
+                        if (keys[k] && !x.deck[k]) {
+                            TriggerEvent t;
+                            t.trigger = "deck:" + id + ":" + std::to_string(k + 1);
+                            t.device = x.d.name;
+                            fire(std::move(t));
+                        }
+                    }
+                    x.deck = std::move(keys);
+                } else {
+                    input_event ev[32];
+                    const ssize_t n = ::read(x.fd, ev, sizeof ev);
+                    if (n <= 0)
+                        continue;
+                    for (std::size_t k = 0; k < std::size_t(n) / sizeof(input_event); ++k) {
+                        const input_event& e = ev[k];
+                        TriggerEvent t;
+                        t.device = x.d.name;
+                        if (e.type == EV_KEY && e.value == 1) {
+                            t.trigger = "key:" + id + ":" + std::to_string(e.code);
+                        } else if (e.type == EV_ABS && e.code >= ABS_HAT0X && e.code <= ABS_HAT3Y && e.value != 0) {
+                            t.trigger = "abs:" + id + ":" + std::to_string(e.code) + (e.value > 0 ? ":+" : ":-");
+                        } else if (e.type == EV_REL && e.code != REL_X && e.code != REL_Y && e.value != 0) {
+                            t.trigger = "rel:" + id + ":" + std::to_string(e.code) + (e.value > 0 ? ":+" : ":-");
+                            t.value = e.value;
+                        } else {
+                            continue;
+                        }
+                        fire(std::move(t));
+                    }
+                }
+            }
+        }
+        close_all();
+    }
+
+    // ---------------------------------------------------------- outputs
+    Out* find_out(const std::string& name) {
+        for (auto& x : outs)
+            if (x->cfg.name == name)
+                return x.get();
+        return nullptr;
+    }
+
+    bool ensure_feed(int kbps, std::string* error) {
+#ifdef PLAYPLAY_CAST_HAVE_ENCODER
+        std::lock_guard<std::mutex> l(feed_m);
+        if (feed)
+            return true;
+        if (o.video.width == 0) {
+            if (error)
+                *error = "the program format is not known yet";
+            return false;
+        }
+        stream = std::make_unique<cast::LiveStream>(1.0, 4);
+        core::FrameDesc d = o.video;
+        d.fields = core::FieldOrder::Progressive;
+        feed = std::make_unique<cast::ProgramFeed>(*stream, d, kbps);
+        if (!feed->ok()) {
+            if (error)
+                *error = "the encoder did not start: " + feed->error();
+            feed.reset();
+            stream.reset();
+            return false;
+        }
+        feed_ptr.store(feed.get());
+        return true;
+#else
+        (void)kbps;
+        if (error)
+            *error = "this build has no H.264 encoder";
+        return false;
+#endif
+    }
+
+    void retire_feed() {
+#ifdef PLAYPLAY_CAST_HAVE_ENCODER
+        std::lock_guard<std::mutex> l(feed_m);
+        feed_ptr.store(nullptr);
+        while (in_offer.load() > 0)
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        feed.reset();
+        stream.reset();
+#endif
+    }
+
+    void run_output(Out* x) {
+        cast::LiveStream* s;
+        {
+            std::lock_guard<std::mutex> l(feed_m);
+            s = stream.get();
+        }
+        if (!s)
+            return;
+        const int reader = s->open_reader();
+        int sock = -1;
+        sockaddr_storage to{};
+        socklen_t to_len = 0;
+        std::FILE* file = nullptr;
+        std::string where;
+        auto set_state = [&](std::string st) {
+            std::lock_guard<std::mutex> l(m);
+            x->state = std::move(st);
+        };
+        if (x->cfg.kind == "udp") {
+            std::string host, port;
+            parse_hostport(x->cfg.target, host, port);
+            addrinfo hints{}, *res = nullptr;
+            hints.ai_socktype = SOCK_DGRAM;
+            if (getaddrinfo(host.c_str(), port.c_str(), &hints, &res) != 0 || !res) {
+                set_state("failed: can't find " + host);
+                s->close_reader(reader);
+                return;
+            }
+            std::memcpy(&to, res->ai_addr, res->ai_addrlen);
+            to_len = res->ai_addrlen;
+            sock = ::socket(res->ai_family, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+            freeaddrinfo(res);
+            if (sock < 0) {
+                set_state(std::string("failed: ") + std::strerror(errno));
+                s->close_reader(reader);
+                return;
+            }
+            const int ttl = 8;
+            if (to.ss_family == AF_INET)
+                (void)setsockopt(sock, IPPROTO_IP, IP_MULTICAST_TTL, &ttl, sizeof ttl);
+            else
+                (void)setsockopt(sock, IPPROTO_IPV6, IPV6_MULTICAST_HOPS, &ttl, sizeof ttl);
+            set_state("sending to " + x->cfg.target);
+        } else {
+            std::error_code ec;
+            fs::create_directories(o.recordings, ec);
+            char stamp[32];
+            const std::time_t t = std::time(nullptr);
+            std::tm tm{};
+            localtime_r(&t, &tm);
+            std::strftime(stamp, sizeof stamp, "%Y%m%d-%H%M%S", &tm);
+            where = (fs::path(o.recordings) / (x->cfg.target + "-" + stamp + ".ts")).string();
+            file = std::fopen(where.c_str(), "wb");
+            if (!file) {
+                set_state(std::string("failed: ") + std::strerror(errno));
+                s->close_reader(reader);
+                return;
+            }
+            set_state("recording to " + fs::path(where).filename().string());
+        }
+        std::vector<std::uint8_t> buf;
+        while (!x->stop.load()) {
+            buf.clear();
+            if (!s->read(reader, buf, 250))
+                break;
+            if (buf.empty())
+                continue;
+            if (sock >= 0) {
+                for (std::size_t off = 0; off < buf.size(); off += 1316) {
+                    const std::size_t len = std::min<std::size_t>(1316, buf.size() - off);
+                    if (::sendto(sock, buf.data() + off, len, 0, reinterpret_cast<sockaddr*>(&to), to_len) < 0 &&
+                        errno != EAGAIN && errno != ENOBUFS) {
+                        set_state(std::string("failed: ") + std::strerror(errno));
+                        x->stop = true;
+                        break;
+                    }
+                }
+            } else if (file) {
+                if (std::fwrite(buf.data(), 1, buf.size(), file) != buf.size()) {
+                    set_state("failed: the disk is full or gone");
+                    break;
+                }
+            }
+            x->bytes.fetch_add(buf.size());
+        }
+        s->close_reader(reader);
+        if (sock >= 0)
+            ::close(sock);
+        if (file)
+            std::fclose(file);
+    }
+
+    bool start_output(Out* x, std::string* error) {
+        if (!output_kind_built(x->cfg.kind)) {
+            if (error)
+                *error = x->cfg.kind == "ndi" ? "NDI output comes with the NDI support"
+                                             : x->cfg.kind + " output isn't built yet (UDP and file are)";
+            return false;
+        }
+        if (x->cfg.kind == "file" && o.recordings.empty()) {
+            if (error)
+                *error = "there is no recordings folder";
+            return false;
+        }
+        int kbps = x->cfg.kbps;
+        if (!ensure_feed(kbps, error))
+            return false;
+        x->stop = false;
+        x->bytes = 0;
+        x->th = std::thread([this, x] { run_output(x); });
+        return true;
+    }
+
+    void stop_output(Out* x) {
+        x->stop = true;
+        if (x->th.joinable())
+            x->th.join();
+        {
+            std::lock_guard<std::mutex> l(m);
+            x->state = "off";
+        }
+        bool any = false;
+        {
+            std::lock_guard<std::mutex> l(m);
+            for (auto& y : outs)
+                any = any || y->th.joinable();
+        }
+        if (!any)
+            retire_feed();
+    }
+};
+
+IoHub::IoHub(Options o) : impl_(std::make_unique<Impl>()) {
+    impl_->o = std::move(o);
+    for (std::uint32_t i = 0; i < impl_->o.cameras; ++i) {
+        auto s = std::make_unique<Impl::Slot>();
+        s->name = "CAM " + std::to_string(i + 1);
+        impl_->slots.push_back(std::move(s));
+    }
+    impl_->load();
+}
+
+IoHub::~IoHub() { stop(); }
+
+void IoHub::attach(std::vector<CameraSource*> srcs) {
+    std::lock_guard<std::mutex> l(impl_->m);
+    for (std::size_t i = 0; i < impl_->slots.size() && i < srcs.size(); ++i)
+        impl_->slots[i]->src = srcs[i];
+}
+
+void IoHub::start() {
+    Impl& i = *impl_;
+    if (i.started)
+        return;
+    i.started = true;
+    i.quit = false;
+    i.scan_th = std::thread([this] { impl_->scan_loop(this); });
+    if (i.o.hardware)
+        i.surf_th = std::thread([this] { impl_->surface_loop(); });
+    std::vector<Impl::Out*> on;
+    for (auto& x : i.outs)
+        if (x->cfg.on)
+            on.push_back(x.get());
+    for (auto* x : on) {
+        std::string err;
+        if (!i.start_output(x, &err)) {
+            std::lock_guard<std::mutex> l(i.m);
+            x->state = "failed: " + err;
+        }
+    }
+}
+
+void IoHub::stop() {
+    Impl& i = *impl_;
+    // A rescan() without start() can still have started capture threads.
+    i.quit = true;
+    i.cv.notify_all();
+    if (i.scan_th.joinable())
+        i.scan_th.join();
+    if (i.surf_th.joinable())
+        i.surf_th.join();
+    for (auto& s : i.slots)
+        i.stop_capture(*s);
+    for (auto& x : i.outs) {
+        x->stop = true;
+        if (x->th.joinable())
+            x->th.join();
+    }
+    i.retire_feed();
+    i.started = false;
+}
+
+void IoHub::offer(const FrameRef& program) noexcept {
+#ifdef PLAYPLAY_CAST_HAVE_ENCODER
+    Impl& i = *impl_;
+    i.in_offer.fetch_add(1);
+    if (cast::ProgramFeed* f = i.feed_ptr.load(); f && program)
+        f->offer(program);
+    i.in_offer.fetch_sub(1);
+#else
+    (void)program;
+#endif
+}
+
+std::vector<CameraInfo> IoHub::cameras() const {
+    std::lock_guard<std::mutex> l(impl_->m);
+    std::vector<CameraInfo> out;
+    for (const auto& s : impl_->slots)
+        out.push_back({s->name, s->want, s->device, s->device_name, s->state, s->frames.load()});
+    return out;
+}
+
+bool IoHub::assign_camera(std::size_t slot, const std::string& want, std::string* error) {
+    Impl& i = *impl_;
+    {
+        std::lock_guard<std::mutex> l(i.m);
+        if (slot >= i.slots.size()) {
+            if (error)
+                *error = "there is no camera " + std::to_string(slot + 1) + " (there are " +
+                         std::to_string(i.slots.size()) + ")";
+            return false;
+        }
+        if (want.empty() || want.size() > 64 || !clean_text(want, 64) || want.find(' ') != std::string::npos) {
+            if (error)
+                *error = "give auto, none or a device id";
+            return false;
+        }
+        if (want != "auto" && want != "none") {
+            bool known = false;
+            for (const auto& d : i.devs.video)
+                known = known || (d.capture && d.id == want);
+            if (!known) {
+                if (error)
+                    *error = "no camera " + want + " is plugged in";
+                return false;
+            }
+            // A device on two sources: the other one goes back to auto.
+            for (auto& s : i.slots)
+                if (s.get() != i.slots[slot].get() && s->want == want)
+                    s->want = "auto";
+        }
+        i.slots[slot]->want = want;
+        i.slots[slot]->retry_ms = 0;
+        i.slots[slot]->failed_device.clear();
+        i.save();
+    }
+    i.reconcile();
+    return true;
+}
+
+Devices IoHub::devices() const {
+    std::lock_guard<std::mutex> l(impl_->m);
+    return impl_->devs;
+}
+
+void IoHub::rescan() {
+    impl_->rescan();
+    scans_.fetch_add(1);
+}
+
+bool IoHub::claim(const std::string& id, bool on, std::string* error) {
+    Impl& i = *impl_;
+    std::lock_guard<std::mutex> l(i.m);
+    const auto it = std::find(i.claims.begin(), i.claims.end(), id);
+    if (on) {
+        bool known = false;
+        for (const auto& d : i.devs.inputs)
+            known = known || d.id == id;
+        if (!known) {
+            if (error)
+                *error = "no device " + id + " is plugged in";
+            return false;
+        }
+        // The last keyboard can't be claimed: the operator would lose typing.
+        std::size_t keyboards = 0, claimed_kb = 0;
+        bool is_kb = false;
+        for (const auto& d : i.devs.inputs)
+            if (d.kind == InputKind::Keyboard) {
+                ++keyboards;
+                if (d.id == id)
+                    is_kb = true;
+                else if (std::find(i.claims.begin(), i.claims.end(), d.id) != i.claims.end())
+                    ++claimed_kb;
+            }
+        if (is_kb && keyboards - claimed_kb <= 1) {
+            if (error)
+                *error = "that is the only keyboard left for typing";
+            return false;
+        }
+        if (it == i.claims.end())
+            i.claims.push_back(id);
+    } else if (it != i.claims.end()) {
+        i.claims.erase(it);
+    }
+    i.claims_changed = true;
+    i.update_surfaces();
+    i.save();
+    i.cv.notify_all();
+    return true;
+}
+
+std::vector<std::string> IoHub::claims() const {
+    std::lock_guard<std::mutex> l(impl_->m);
+    return impl_->claims;
+}
+
+std::vector<Binding> IoHub::bindings() const {
+    std::lock_guard<std::mutex> l(impl_->m);
+    return impl_->binds;
+}
+
+bool IoHub::bind(Binding b, std::string* error) {
+    Impl& i = *impl_;
+    auto bad = [&](const char* why) {
+        if (error)
+            *error = why;
+        return false;
+    };
+    if (!clean_text(b.trigger, 128) || b.trigger.find(' ') != std::string::npos)
+        return bad("the trigger is empty or not one this console makes");
+    if (!clean_text(b.action, 64))
+        return bad("give an action name");
+    if (b.args.empty())
+        b.args = "{}";
+    if (b.args.find('\n') != std::string::npos || b.args.size() > 1024)
+        return bad("the arguments must be one line of JSON");
+    auto v = json::parse(bind_args(b.args, 0));
+    if (!v || !v->is_object())
+        return bad("the arguments must be a JSON object");
+    if (!b.label.empty() && !clean_text(b.label, 64))
+        return bad("the label is too long or has a | in it");
+    std::lock_guard<std::mutex> l(i.m);
+    for (auto& x : i.binds)
+        if (x.trigger == b.trigger) {
+            x = std::move(b);
+            i.save();
+            return true;
+        }
+    if (i.binds.size() >= 256)
+        return bad("there are 256 bindings already");
+    i.binds.push_back(std::move(b));
+    i.save();
+    return true;
+}
+
+bool IoHub::unbind(const std::string& trigger) {
+    Impl& i = *impl_;
+    std::lock_guard<std::mutex> l(i.m);
+    const auto n = i.binds.size();
+    i.binds.erase(std::remove_if(i.binds.begin(), i.binds.end(), [&](const Binding& b) { return b.trigger == trigger; }),
+                  i.binds.end());
+    if (n == i.binds.size())
+        return false;
+    i.save();
+    return true;
+}
+
+void IoHub::learn(bool on) {
+    std::lock_guard<std::mutex> l(impl_->m);
+    impl_->learning = on;
+    if (on)
+        impl_->learned.clear();
+}
+
+bool IoHub::learning() const {
+    std::lock_guard<std::mutex> l(impl_->m);
+    return impl_->learning;
+}
+
+std::string IoHub::learned() const {
+    std::lock_guard<std::mutex> l(impl_->m);
+    return impl_->learned;
+}
+
+void IoHub::clear_learned() {
+    std::lock_guard<std::mutex> l(impl_->m);
+    impl_->learned.clear();
+}
+
+std::vector<TriggerEvent> IoHub::take_fired() {
+    std::lock_guard<std::mutex> l(impl_->m);
+    std::vector<TriggerEvent> out(impl_->fired.begin(), impl_->fired.end());
+    impl_->fired.clear();
+    return out;
+}
+
+void IoHub::inject(TriggerEvent e) { impl_->fire(std::move(e)); }
+
+std::vector<OutputInfo> IoHub::outputs() const {
+    std::lock_guard<std::mutex> l(impl_->m);
+    std::vector<OutputInfo> out;
+    for (const auto& x : impl_->outs)
+        out.push_back({x->cfg, x->state, x->bytes.load()});
+    return out;
+}
+
+bool IoHub::add_output(OutputConfig c, std::string* error) {
+    Impl& i = *impl_;
+    auto bad = [&](std::string why) {
+        if (error)
+            *error = std::move(why);
+        return false;
+    };
+    if (!clean_text(c.name, 32))
+        return bad("give the output a name (up to 32 letters)");
+    for (char ch : c.name)
+        if (!std::isalnum(static_cast<unsigned char>(ch)) && ch != ' ' && ch != '-' && ch != '_')
+            return bad("a name has letters, digits, spaces, - and _ only");
+    if (std::find(output_kinds().begin(), output_kinds().end(), c.kind) == output_kinds().end())
+        return bad("the kind is one of udp, file, srt, rtmp or ndi");
+    if (c.kind != "udp" && c.kind != "file")
+        return bad(c.kind == "ndi" ? "NDI output comes with the NDI support"
+                                   : c.kind + " output isn't built yet (UDP and file are)");
+    if (c.kbps < 500 || c.kbps > 40000)
+        return bad("the bitrate is 500 to 40000 kb/s");
+    std::string host, port;
+    if (c.kind == "udp" && !parse_hostport(c.target, host, port))
+        return bad("a UDP output goes to host:port, e.g. 239.1.1.1:5000");
+    if (c.kind == "file") {
+        if (c.target.size() > 3 && c.target.compare(c.target.size() - 3, 3, ".ts") == 0)
+            c.target.resize(c.target.size() - 3);
+        if (c.target.empty())
+            c.target = c.name;
+        for (char ch : c.target)
+            if (!std::isalnum(static_cast<unsigned char>(ch)) && ch != '-' && ch != '_' && ch != ' ')
+                return bad("a recording's name has letters, digits, spaces, - and _ only");
+    }
+    if ((c.kind == "srt" || c.kind == "rtmp") && !clean_text(c.target, 255))
+        return bad("give the address it sends to");
+    const bool on = c.on;
+    {
+        std::lock_guard<std::mutex> l(i.m);
+        if (i.find_out(c.name))
+            return bad("there is an output called " + c.name + " already");
+        if (i.outs.size() >= 16)
+            return bad("there are 16 outputs already");
+        auto x = std::make_unique<Impl::Out>();
+        x->cfg = std::move(c);
+        x->cfg.on = false;
+        i.outs.push_back(std::move(x));
+        i.save();
+    }
+    return on ? set_output(i.outs.back()->cfg.name, true, error) : true;
+}
+
+bool IoHub::set_output(const std::string& name, bool on, std::string* error) {
+    Impl& i = *impl_;
+    Impl::Out* x;
+    {
+        std::lock_guard<std::mutex> l(i.m);
+        x = i.find_out(name);
+        if (!x) {
+            if (error)
+                *error = "there is no output called " + name;
+            return false;
+        }
+        if (x->cfg.on == on && (on ? x->th.joinable() : !x->th.joinable()))
+            return true;
+    }
+    if (on) {
+        if (x->th.joinable())
+            i.stop_output(x);
+        if (!i.start_output(x, error)) {
+            std::lock_guard<std::mutex> l(i.m);
+            x->state = "failed: " + (error ? *error : std::string("it did not start"));
+            return false;
+        }
+    } else {
+        i.stop_output(x);
+    }
+    std::lock_guard<std::mutex> l(i.m);
+    x->cfg.on = on;
+    i.save();
+    return true;
+}
+
+bool IoHub::remove_output(const std::string& name) {
+    Impl& i = *impl_;
+    Impl::Out* x;
+    {
+        std::lock_guard<std::mutex> l(i.m);
+        x = i.find_out(name);
+        if (!x)
+            return false;
+    }
+    if (x->th.joinable())
+        i.stop_output(x);
+    std::lock_guard<std::mutex> l(i.m);
+    i.outs.erase(std::remove_if(i.outs.begin(), i.outs.end(), [&](const auto& y) { return y.get() == x; }), i.outs.end());
+    i.save();
+    return true;
+}
+
+std::vector<std::pair<std::string, std::string>> IoHub::take_alerts() {
+    std::lock_guard<std::mutex> l(impl_->m);
+    auto out = std::move(impl_->alerts);
+    impl_->alerts.clear();
+    return out;
+}
+
+} // namespace playplay::console

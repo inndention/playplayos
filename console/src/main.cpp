@@ -9,6 +9,7 @@
 #include "playplay/console/cast_hub.hpp"
 #include "playplay/console/console.hpp"
 #include "playplay/console/desktop.hpp"
+#include "playplay/console/io.hpp"
 #include "playplay/console/settings.hpp"
 
 #include <csignal>
@@ -43,12 +44,13 @@ void usage() {
                  "                        [--schedule PATH|off] [--today YYYY-MM-DD]\n"
                  "                        [--edit PROJECT.starproj] [--ai-keys PATH] [--spots DIR]\n"
                  "                        [--media DIR] [--mesh-config PATH] [--no-api]\n"
+                 "                        [--cameras N (0-8, 2 by default)]\n"
                  "       playplay-console --snapshot OUT.png [--frames N] [--ops preview:3,auto,l3,crawl]\n"
                  "                        [--open APP,..] [--close APP,..] [--launcher] [--search TEXT]\n"
                  "                        [--click NAME,..] [--pointer X,Y] [--multiviewer-only]\n"
                  "                        [--demo-screens] ...\n"
                  "       apps: multiviewer switcher graphics browser web health cast grid hour recipes edit spot files\n"
-                 "             assistant automations settings\n");
+                 "             assistant automations settings io\n");
 }
 
 bool parse_size(const char* s, std::uint32_t& w, std::uint32_t& h) {
@@ -129,6 +131,8 @@ bool parse_apps(const std::string& s, std::vector<App>& out) {
             out.push_back(App::Automations);
         else if (a == "settings")
             out.push_back(App::Settings);
+        else if (a == "io")
+            out.push_back(App::IO);
         else
             return false;
         at = comma + 1;
@@ -161,6 +165,7 @@ std::string read_selftest(const std::string& path) {
 
 int main(int argc, char** argv) {
     SwitcherConfig cfg;
+    cfg.cameras = 2;
     std::string listen = "127.0.0.1:8080", snapshot, selftest_file = "/run/playplay/selftest-result";
     std::uint32_t screen_w = 0, screen_h = 0;
     std::int64_t frames = 120;
@@ -201,6 +206,13 @@ int main(int argc, char** argv) {
                      : r == "59.94" ? core::rates::ntsc_59_94 : core::rates::ntsc_29_97;
         } else if (a == "--listen") {
             listen = need();
+        } else if (a == "--cameras") {
+            const int n = std::atoi(need().c_str());
+            if (n < 0 || n > 8) {
+                usage();
+                return 2;
+            }
+            cfg.cameras = std::uint32_t(n);
         } else if (a == "--no-api") {
             api = false;
         } else if (a == "--no-browser") {
@@ -316,6 +328,24 @@ int main(int argc, char** argv) {
     if (snapshot.empty())
         dcfg.state_dir = state_dir();
     Desktop desk(dcfg);
+
+    // Cameras, control surfaces and outputs.
+    IoHub::Options io_opt;
+    io_opt.cameras = cfg.cameras;
+    io_opt.video = sw.video_desc();
+    if (!dcfg.state_dir.empty()) {
+        io_opt.conf = dcfg.state_dir + "/io.conf";
+        io_opt.recordings = (media.empty() ? dcfg.state_dir : media) + "/Recordings";
+    }
+    if (!snapshot.empty()) {
+        // A picture must not depend on what is plugged in, or open anything.
+        io_opt.hardware = false;
+        io_opt.query = false;
+        io_opt.roots = {"/nonexistent", "/nonexistent", "/nonexistent"};
+    }
+    IoHub io(io_opt);
+    io.attach(sw.cameras());
+    desk.attach_io(&io);
 
     if (!snapshot.empty()) {
         CastHub::Options off = cast_opt;
@@ -439,6 +469,7 @@ int main(int argc, char** argv) {
         desk.show_pointer = false;
     }
 
+    io.start();
     CastHub hub(cast_opt);
     std::fprintf(stderr, "playplay-console: %s\n", [&] {
         State s;
@@ -512,6 +543,7 @@ int main(int argc, char** argv) {
         sw.tick(index);
         sw.tick_us = (now_ns() - t0) / 1000;
         hub.offer(sw.program());
+        io.offer(sw.program());
         if (index % 15 == 0) {
             sw.poll();
             sw.selftest = read_selftest(selftest_file);

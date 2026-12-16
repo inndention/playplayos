@@ -6,6 +6,7 @@
 #pragma once
 
 #include "playplay/console/desktop.hpp"
+#include "playplay/console/io.hpp"
 #include "playplay/sched/sched.hpp"
 
 #include <array>
@@ -25,6 +26,7 @@ enum Field : int {
     AssistAsk, AutoName, AutoWhen, AutoDo,
     SetOpenRouter, SetAnthropic, SetGemini,          // model keys (shown as dots)
     SetMeshName, SetMeshBridge, SetMeshHub, SetMeshToken,
+    IoAction, IoArgs, IoOutName, IoOutTarget, IoOutRate,
 };
 /// Text boxes that hold a secret: drawn as dots, emptied once saved.
 inline bool secret_field(int f) {
@@ -54,6 +56,23 @@ struct Desktop::SetView {
     std::string mesh_name, mesh_bridge, mesh_hub, mesh_token; // token masked
     std::string api_token; // masked
     std::string status = "Keys are kept readable only by the console's user and are never shown again.";
+};
+
+struct Desktop::IoView {
+    std::int64_t read_frame = -1000;
+    std::vector<CameraInfo> cameras;
+    Devices devices;
+    std::vector<std::string> claims;
+    std::vector<Binding> bindings;
+    std::vector<OutputInfo> outputs;
+    bool learning = false;
+    std::string learned;
+    bool claimed(const std::string& id) const {
+        for (const auto& c : claims)
+            if (c == id)
+                return true;
+        return false;
+    }
 };
 
 struct Desktop::Win {

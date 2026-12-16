@@ -55,6 +55,10 @@ add_executable(test_tray test_tray.cpp)
 target_link_libraries(test_tray PRIVATE playplay::console playplay_warnings)
 add_test(NAME test_tray COMMAND test_tray)
 
+add_executable(test_io test_io.cpp)
+target_link_libraries(test_io PRIVATE playplay::console playplay_warnings)
+add_test(NAME test_io COMMAND test_io)
+
 # The plugin ABI must stay plain C and load with dlopen.
 add_executable(test_plugin_load test_plugin_load.c)
 target_link_libraries(test_plugin_load PRIVATE playplay_plugin_abi ${CMAKE_DL_LIBS})

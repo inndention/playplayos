@@ -29,6 +29,7 @@ class BrowserInput;
 namespace playplay::console {
 
 class Actions;
+class CameraSource;
 
 using core::Frame;
 using core::FrameRef;
@@ -58,6 +59,8 @@ struct SwitcherConfig {
     std::string browser_backend = "wpe";
     std::string browser_url;  ///< empty = the installed clock page
     std::string browser_host; ///< empty = the installed browser host
+    /// Camera sources (CAM 1 ...) after the others; the I/O hub feeds them.
+    std::uint32_t cameras = 0;
 };
 
 enum class Op : std::uint8_t {
@@ -129,6 +132,10 @@ class Switcher {
     const FrameRef& program() const noexcept;
     const FrameRef& preview() const noexcept;
     const SwitcherConfig& config() const noexcept { return cfg_; }
+    /// The program picture format (UYVY).
+    const core::FrameDesc& video_desc() const noexcept { return video_; }
+    /// The camera sources, for the I/O hub (after build()).
+    std::vector<CameraSource*> cameras() const { return cams_; }
 
     std::uint64_t late = 0;
     std::int64_t tick_us = 0;
@@ -147,6 +154,7 @@ class Switcher {
     core::Graph g_;
     std::vector<core::NodeId> sources_;
     std::vector<std::string> names_;
+    std::vector<CameraSource*> cams_;
     core::NodeId bus_[2]{}, mix_{}, dsk1_{}, crawl_{}, dsk2_{};
     std::string l3_name_ = "PlayPlay OS", l3_title_ = "Operator console", crawl_text_;
     bool l3_on_ = false, crawl_on_ = false;

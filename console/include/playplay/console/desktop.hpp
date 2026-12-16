@@ -49,8 +49,11 @@ enum class App : std::uint8_t {
     Assistant,   ///< talk to a model that drives the console through actions
     Automations, ///< actions or assistant jobs on a timer or an event
     Settings,    ///< model keys, the mesh, the API token, the assistant's permissions, clock
+    IO,          ///< cameras, control surfaces, devices and outputs
 };
-inline constexpr std::size_t kAppCount = 16;
+inline constexpr std::size_t kAppCount = 17;
+
+class IoHub;
 
 namespace detail {
 class StarEdit;
@@ -206,6 +209,10 @@ class Desktop {
     std::function<void(const std::string&)> on_new_api_token;
     /// The model key file the assistant, Star Edit and Spot Lab share.
     std::string key_file() const;
+    /// The I/O hub (cameras, control surfaces, outputs). Without one the
+    /// I/O window and the io.* actions say it isn't running.
+    void attach_io(IoHub* io) noexcept { io_ = io; }
+    IoHub* io() noexcept { return io_; }
 
   private:
     struct Win;
@@ -239,6 +246,13 @@ class Desktop {
     std::string mesh_conf() const;
     void refresh_settings_view();
     void watch_load(std::int64_t now_ms); ///< the meters and the CPU and disk alerts
+    void register_io_actions();            ///< desktop_io.cpp
+    void io_tick();                        ///< run fired bindings, take the hub's alerts
+    void io_click(std::uint32_t what);     ///< the I/O window's buttons
+    void refresh_io_view();
+    /// Checks and adds a binding (the window and io.bind). Empty when done.
+    std::string io_bind(const std::string& trigger, const std::string& action, const std::string& args,
+                        const std::string& label);
     void draw_alerts(Frame& s);
 
     void draw_background(Frame& s);
@@ -287,7 +301,7 @@ class Desktop {
 
     // Text boxes: which one has the keyboard (-1 = none) and their text.
     int focus_field_ = -1;
-    static constexpr std::size_t kFields = 26;
+    static constexpr std::size_t kFields = 31;
     std::array<std::string, kFields> fields_;
     std::array<bool, kFields> edited_{}; // typed into since last sent
     std::int64_t frame_ = 0;
@@ -307,6 +321,12 @@ class Desktop {
     std::shared_ptr<AiRoute> ai_route_;
     struct SetView;                      // what the Settings window shows
     std::unique_ptr<SetView> sv_;
+    IoHub* io_ = nullptr;
+    struct IoView;                       // what the I/O window shows
+    std::unique_ptr<IoView> iv_;
+    std::uint32_t io_tab_ = 0;           // cameras, devices, controls, outputs
+    std::size_t io_kind_ = 0;            // the new output's kind
+    std::string io_status_;
     std::unique_ptr<LoadMeter> load_;
     std::int64_t next_load_ms_ = 0, next_disk_ms_ = 0;
     int cpu_high_s_ = 0;

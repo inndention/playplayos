@@ -107,6 +107,7 @@ const char* app_blurb(App a) {
     case App::Assistant: return "Ask a model to run the console for you";
     case App::Automations: return "Run actions or jobs on a timer or an event";
     case App::Settings: return "Model keys, the mesh, API token, clock, the assistant's limits";
+    case App::IO: return "Cameras, control surfaces, devices and outputs";
     }
     return "";
 }
@@ -129,6 +130,7 @@ Colour app_colour(App a) {
     case App::Assistant: return {120, 110, 240, 255};
     case App::Automations: return {110, 190, 60, 255};
     case App::Settings: return {140, 150, 165, 255};
+    case App::IO: return {60, 200, 170, 255};
     }
     return kDim;
 }
@@ -151,6 +153,7 @@ const char* app_letter(App a) {
     case App::Assistant: return "?";
     case App::Automations: return "@";
     case App::Settings: return "*";
+    case App::IO: return "I";
     }
     return "?";
 }
@@ -162,7 +165,7 @@ struct Group {
 const std::vector<Group>& groups() {
     static const std::vector<Group> g = {
         {"AIR", {App::Switcher, App::Multiviewer, App::Graphics}},
-        {"INPUTS", {App::BrowserInputs, App::WebPage}},
+        {"INPUTS", {App::IO, App::BrowserInputs, App::WebPage}},
         {"SCHEDULE", {App::Grid, App::HourLog, App::Recipes}},
         {"MAKE", {App::StarEdit, App::SpotLab}},
         {"FILES", {App::Files}},
@@ -281,6 +284,7 @@ enum class Act : std::uint8_t {
     AutoBtn,    // value: 0 add
     AutoRow,    // value = row * 4 + (0 on/off, 1 run, 2 delete)
     SetBtn,     // the Settings window (see settings_click)
+    IoBtn,      // the I/O window (see io_click)
 };
 
 } // namespace
@@ -303,6 +307,7 @@ const char* app_name(App a) noexcept {
     case App::Assistant: return "Assistant";
     case App::Automations: return "Automations";
     case App::Settings: return "Settings";
+    case App::IO: return "Inputs and outputs";
     }
     return "";
 }
@@ -436,6 +441,7 @@ Desktop::Desktop(DesktopConfig cfg)
     ai_route_ = std::make_shared<AiRoute>();
     ai_route_->set(set_.ai_route);
     sv_ = std::make_unique<SetView>();
+    iv_ = std::make_unique<IoView>();
     load_ = std::make_unique<LoadMeter>();
     ai_ = std::make_unique<Assistant>(
         *act_, [key_file, route_of = ai_route_](const std::string& system, const std::vector<std::pair<std::string, std::string>>& msgs,
@@ -468,6 +474,7 @@ Desktop::Desktop(DesktopConfig cfg)
     };
     auto_->attach();
     register_actions();
+    register_io_actions();
 }
 
 Desktop::~Desktop() = default;
@@ -485,6 +492,7 @@ void Desktop::tick(const State& st) {
                                     .count();
     auto_->tick(now_ms);
     watch_load(now_ms);
+    io_tick();
     // The assistant may want the time; keep its notes current (a minute at a time).
     if (now_ms / 60000 != clock_min_) {
         clock_min_ = now_ms / 60000;
@@ -801,6 +809,7 @@ void Desktop::place_default(Win& w) {
     case App::Assistant: f = {0.50, 0.04, 0.46, 0.90}; break;
     case App::Automations: f = {0.10, 0.08, 0.62, 0.80}; break;
     case App::Settings: f = {0.20, 0.06, 0.60, 0.62}; break;
+    case App::IO: f = {0.12, 0.05, 0.72, 0.80}; break;
     }
     w.x = std::int32_t(f.x * W);
     w.y = std::int32_t(f.y * H);
@@ -1306,6 +1315,7 @@ void Desktop::click_hot(const Hot& h) {
         break;
     case Act::AutoBtn: submit_automation(); break;
     case Act::SetBtn: settings_click(h.value); break;
+    case Act::IoBtn: io_click(h.value); break;
     case Act::AutoRow: {
         const auto items = auto_->list();
         const std::size_t row = h.value / 4;
@@ -1589,6 +1599,15 @@ void Desktop::submit_field(int field) {
     case AutoDo:
         submit_automation();
         break;
+    case IoAction:
+    case IoArgs:
+        io_click(201);
+        break;
+    case IoOutName:
+    case IoOutTarget:
+    case IoOutRate:
+        io_click(400);
+        break;
     default:
         break;
     }
@@ -1701,6 +1720,11 @@ void Desktop::key(const KeyPress& k) {
                 focus_field_ = SetOpenRouter + (focus_field_ - SetOpenRouter + (k.shift ? 2 : 1)) % 3;
             else if (focus_field_ >= SetMeshName && focus_field_ <= SetMeshToken)
                 focus_field_ = SetMeshName + (focus_field_ - SetMeshName + (k.shift ? 3 : 1)) % 4;
+            // The binding's action and its arguments; the new output's boxes.
+            else if (focus_field_ == IoAction || focus_field_ == IoArgs)
+                focus_field_ = focus_field_ == IoAction ? IoArgs : IoAction;
+            else if (focus_field_ >= IoOutName && focus_field_ <= IoOutRate)
+                focus_field_ = IoOutName + (focus_field_ - IoOutName + (k.shift ? 2 : 1)) % 3;
             return;
         default:
             type_into(fields_[std::size_t(focus_field_)], k);
@@ -3228,6 +3252,189 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
         y += bh + m;
 
         put(sf, m, y, clip_text(sf, sv.status, VW - 2 * m), kAccent);
+        break;
+    }
+
+    case App::IO: {
+        const Colour lit = app_colour(App::IO);
+        const std::uint32_t lh = text ? sf.line_height() : 12;
+        const std::uint32_t hh = text ? bf.line_height() : 14;
+        const std::uint32_t gap = std::max(4u, m / 2);
+        auto wide = [&](const std::string& t2) { return (text ? uf.measure(t2) : std::uint32_t(8 * t2.size())) + 2 * m; };
+        std::uint32_t y = m;
+        if (!io_) {
+            put(bf, m, y, "The I/O hub isn't running", kText);
+            put(sf, m, y + hh + gap, "Cameras, control surfaces and outputs start with the console.", kDim);
+            break;
+        }
+        if (frame_ - iv_->read_frame > 30)
+            refresh_io_view();
+        const IoView& iv = *iv_;
+        // Tabs.
+        {
+            std::uint32_t x = m;
+            const char* const tabs[] = {"Cameras", "Devices", "Controls", "Outputs"};
+            const char* const keys[] = {"tab.cameras", "tab.devices", "tab.controls", "tab.outputs"};
+            for (std::uint32_t i = 0; i < 4; ++i) {
+                const std::uint32_t tw = std::max(wide(tabs[i]), VW / 9);
+                button({x, y, tw, bh}, tabs[i], Act::IoBtn, i, keys[i],
+                       io_tab_ == i ? std::optional<Colour>(shade(lit, 60)) : std::nullopt);
+                x += tw + gap;
+            }
+            const std::string again = "Look again";
+            const std::uint32_t aw = wide(again);
+            if (VW > x + aw + m)
+                button({VW - aw - m, y, aw, bh}, again, Act::IoBtn, 40, "rescan");
+            y += bh + m;
+        }
+        const std::uint32_t status_y = VH > lh + m ? VH - lh - m : y;
+        auto row_text = [&](std::uint32_t x, std::uint32_t room, const std::string& t2, Colour c) {
+            put(sf, x, y + (bh > lh ? (bh - lh) / 2 : 0), clip_text(sf, t2, room), c);
+        };
+        auto room_left = [&](std::uint32_t x, std::uint32_t right) { return right > x + m ? right - x - m : 0u; };
+
+        if (io_tab_ == 0) {
+            // Each camera source, what is on it and a button to pick another.
+            const std::uint32_t pw = std::max(220u, VW / 3);
+            for (std::size_t i = 0; i < iv.cameras.size() && y + bh < status_y; ++i) {
+                const CameraInfo& c = iv.cameras[i];
+                put(bf, m, y + (bh > hh ? (bh - hh) / 2 : 0), c.name, kText);
+                const std::uint32_t nx = m + std::max(80u, VW / 10);
+                std::string pick = c.want == "auto" ? "Any camera" : c.want == "none" ? "Nothing" : c.want;
+                for (const auto& v2 : iv.devices.video)
+                    if (v2.id == c.want)
+                        pick = v2.name;
+                const std::uint32_t px = VW > pw + m ? VW - pw - m : nx;
+                row_text(nx, room_left(nx, px), c.device_name.empty() ? c.state : c.device_name + "  " + c.state,
+                     c.state.rfind("live", 0) == 0 ? kGreen : kDim);
+                button({px, y, pw, bh}, "Use: " + pick, Act::IoBtn, 10 + std::uint32_t(i), "camera." + std::to_string(i + 1));
+                y += bh + gap;
+            }
+            y += m;
+            put(bf, m, y, "CAMERAS AND CAPTURE CARDS FOUND", kText);
+            y += hh + gap;
+            if (iv.devices.video.empty()) {
+                put(sf, m, y, "None. Plug one in and it shows up here, and on a free camera source.", kFaint);
+                y += lh + gap;
+            }
+            for (const auto& v2 : iv.devices.video) {
+                if (y + lh >= status_y)
+                    break;
+                std::string fm;
+                for (const auto& f2 : v2.formats)
+                    fm += (fm.empty() ? "" : " ") + f2;
+                put(sf, m, y, clip_text(sf, v2.name + "  (" + v2.id + ")  " + fm, VW - 2 * m), kDim);
+                y += lh + gap;
+            }
+            y += m;
+            if (y + hh < status_y) {
+                put(bf, m, y, "SOUND", kText);
+                y += hh + gap;
+            }
+            if (iv.devices.audio.empty() && y + lh < status_y)
+                put(sf, m, y, "No sound devices found.", kFaint);
+            for (const auto& a2 : iv.devices.audio) {
+                if (y + lh >= status_y)
+                    break;
+                const std::string io2 = a2.capture && a2.playback ? "in and out" : a2.capture ? "in" : "out";
+                put(sf, m, y, clip_text(sf, a2.name + "  " + a2.id + "  " + io2, VW - 2 * m), kDim);
+                y += lh + gap;
+            }
+        } else if (io_tab_ == 1) {
+            // Keyboards, mice, jog wheels, MIDI and the rest. A claimed
+            // device only drives bindings; it stops typing and pointing.
+            put(sf, m, y, clip_text(sf, "Claim a device to keep it for bindings only: it stops typing and pointing.",
+                                    VW - 2 * m), kFaint);
+            y += lh + gap;
+            const std::uint32_t cw = std::max(wide("Release"), VW / 9);
+            for (std::size_t i = 0; i < iv.devices.inputs.size() && y + bh < status_y; ++i) {
+                const InputDevice& d = iv.devices.inputs[i];
+                const bool on = iv.claimed(d.id);
+                const std::uint32_t kx = m + std::max(110u, VW / 8);
+                put(uf, m, y + (bh > lh ? (bh - lh) / 2 : 0), to_string(d.kind), on ? lit : kText);
+                const std::uint32_t bx = VW > cw + m ? VW - cw - m : kx;
+                row_text(kx, room_left(kx, bx), d.name + "  (" + d.id + ")", kDim);
+                button({bx, y, cw, bh}, on ? "Release" : "Claim", Act::IoBtn, 100 + std::uint32_t(i), "claim." + d.id,
+                       on ? std::optional<Colour>(shade(kGreen, 70)) : std::nullopt);
+                y += bh + gap;
+            }
+            if (iv.devices.inputs.empty())
+                put(sf, m, y, "No input devices found.", kFaint);
+        } else if (io_tab_ == 2) {
+            // Learn a button, give it an action, and the list.
+            const std::string learn_l = iv.learning ? "Press something..." : "Learn a button";
+            const std::uint32_t lw2 = std::max(wide(learn_l), wide("Press something..."));
+            button({m, y, lw2, bh}, learn_l, Act::IoBtn, 200, "learn",
+                   iv.learning ? std::optional<Colour>(shade(lit, 60)) : std::nullopt);
+            const std::uint32_t tx = 2 * m + lw2;
+            row_text(tx, room_left(tx, VW), iv.learned.empty() ? std::string("Then press the button, key, pad or knob.")
+                                                                 : "Caught: " + iv.learned,
+                     iv.learned.empty() ? kFaint : kText);
+            y += bh + gap;
+            const std::uint32_t bw = std::max(wide("Bind"), VW / 10);
+            const std::uint32_t aw = VW > bw + 4 * m ? (VW - bw - 4 * m) / 2 : VW / 3;
+            field({m, y, aw, bh}, IoAction, "Action, e.g. switcher.cut");
+            field({2 * m + aw, y, aw, bh}, IoArgs, "Arguments, e.g. {\"source\": 2}");
+            button({3 * m + 2 * aw, y, bw, bh}, "Bind", Act::IoBtn, 201, "bind", lit);
+            y += bh + gap;
+            put(sf, m, y, clip_text(sf, "A fader or knob: put \"$value\" where its position goes.", VW - 2 * m), kFaint);
+            y += lh + m;
+            const std::uint32_t rw = std::max(wide("Remove"), VW / 10);
+            for (std::size_t i = 0; i < iv.bindings.size() && y + bh < status_y; ++i) {
+                const Binding& b = iv.bindings[i];
+                const std::uint32_t bx = VW > rw + m ? VW - rw - m : m;
+                std::string line = b.label.empty() ? b.action : b.label;
+                line += "  <-  " + b.trigger;
+                if (b.args != "{}")
+                    line += "  " + b.args;
+                row_text(m, room_left(m, bx), line, kText);
+                button({bx, y, rw, bh}, "Remove", Act::IoBtn, 300 + std::uint32_t(i), "unbind." + std::to_string(i));
+                y += bh + gap;
+            }
+            if (iv.bindings.empty())
+                put(sf, m, y, "No bindings yet.", kFaint);
+        } else {
+            // Where program goes: UDP streams and recordings.
+            if (!IoHub::encoder()) {
+                put(sf, m, y, "This build has no MPEG-2 encoder, so outputs can't send.", kAccent);
+                y += lh + gap;
+            }
+            const std::string kind = output_kinds()[io_kind_ % output_kinds().size()];
+            const std::uint32_t kw = std::max(wide("Kind: rtmp"), VW / 10);
+            const std::uint32_t aw2 = std::max(wide("Add"), VW / 12);
+            const std::uint32_t nw = std::max(100u, VW / 7);
+            const std::uint32_t rw2 = std::max(80u, VW / 10);
+            const std::uint32_t tw2 = VW > kw + aw2 + nw + rw2 + 6 * m ? VW - kw - aw2 - nw - rw2 - 6 * m : VW / 4;
+            std::uint32_t x = m;
+            button({x, y, kw, bh}, "Kind: " + kind, Act::IoBtn, 401, "kind");
+            x += kw + m;
+            field({x, y, nw, bh}, IoOutName, "Name");
+            x += nw + m;
+            field({x, y, tw2, bh}, IoOutTarget, kind == "file" ? "File name" : "Host:port");
+            x += tw2 + m;
+            field({x, y, rw2, bh}, IoOutRate, "kb/s (6000)");
+            x += rw2 + m;
+            button({x, y, aw2, bh}, "Add", Act::IoBtn, 400, "add_output", lit);
+            y += bh + m;
+            const std::uint32_t ow = std::max(wide("Remove"), VW / 12);
+            for (std::size_t i = 0; i < iv.outputs.size() && y + bh < status_y; ++i) {
+                const OutputInfo& o = iv.outputs[i];
+                const std::uint32_t rx = VW > 2 * ow + 2 * m ? VW - ow - m : m;
+                const std::uint32_t ox = rx > ow + m ? rx - ow - m : m;
+                char mb[32];
+                std::snprintf(mb, sizeof mb, "%.1f MB", double(o.bytes) / 1e6);
+                const std::string line = o.cfg.name + "  " + o.cfg.kind + " " + o.cfg.target + "  " +
+                                         std::to_string(o.cfg.kbps) + " kb/s  " + o.state + (o.bytes ? std::string("  ") + mb : "");
+                row_text(m, room_left(m, ox), line, o.cfg.on ? kText : kDim);
+                button({ox, y, ow, bh}, o.cfg.on ? "On" : "Off", Act::IoBtn, 500 + std::uint32_t(i) * 4,
+                       "output." + o.cfg.name, o.cfg.on ? std::optional<Colour>(shade(kGreen, 70)) : std::nullopt);
+                button({rx, y, ow, bh}, "Remove", Act::IoBtn, 501 + std::uint32_t(i) * 4, "remove." + o.cfg.name);
+                y += bh + gap;
+            }
+            if (iv.outputs.empty())
+                put(sf, m, y, "No outputs yet. Add a UDP stream (multicast works) or a recording.", kFaint);
+        }
+        put(sf, m, status_y, clip_text(sf, io_status_, VW - 2 * m), kAccent);
         break;
     }
 

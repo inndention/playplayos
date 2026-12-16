@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The PlayPlay OS authors
 #include "playplay/console/console.hpp"
+#include "playplay/console/io.hpp"
 #include "playplay/gfx/pixels.hpp"
 #include "playplay/link/browser.hpp"
 
@@ -91,6 +92,12 @@ bool Switcher::build(std::string* error) {
         g_.connect(web, conv, 0);
         sources_.push_back(conv);
         names_.push_back("BROWSER");
+    }
+
+    for (std::uint32_t c = 0; c < cfg_.cameras; ++c) {
+        auto cam = std::make_unique<CameraSource>("camera " + std::to_string(c + 1), video_);
+        cams_.push_back(cam.get());
+        add_source("CAM " + std::to_string(c + 1), std::move(cam));
     }
 
     for (int b = 0; b < 2; ++b) {
