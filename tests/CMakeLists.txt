@@ -176,4 +176,7 @@ if(Python3_Interpreter_FOUND)
   add_test(NAME test_window_share
            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/test_window_share.py
                    ${PROJECT_SOURCE_DIR}/tools/playplay-window-share)
+  # Every test the image's self-test runs is installed into the image.
+  add_test(NAME test_selftest_list
+           COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/test_selftest_list.py ${PROJECT_SOURCE_DIR})
 endif()
