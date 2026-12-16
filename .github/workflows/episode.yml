@@ -5,10 +5,15 @@
 # "Episodes"): builds playplay-nhtv and the offline speech engine, fetches the
 # Kokoro voices from their release (checked against a pinned hash), voices
 # every line, lays the episode out and renders it to an MP4 with its stems.
-# Run by hand only; nothing is aired or published, the files are an artifact.
+# Runs by hand, and on a push that changes an episode script or this file.
+# Nothing is aired or published; the files are kept as an artifact.
 name: episode
 
 on:
+  push:
+    paths:
+      - show/pack/**/ep*.json
+      - .github/workflows/episode.yml
   workflow_dispatch:
     inputs:
       episode:
@@ -60,8 +65,8 @@ jobs:
           ls voices/kokoro-en-v0_19
       - name: Voice, lay out and render
         env:
-          EPISODE: ${{ inputs.episode }}
-          FRAMES: ${{ inputs.frames }}
+          EPISODE: ${{ inputs.episode || 'show/pack/after-dark/ep01.json' }}
+          FRAMES: ${{ inputs.frames || '0' }}
         run: |
           export PATH="$PWD/sherpa/bin:$PATH" LD_LIBRARY_PATH="$PWD/sherpa/lib"
           case "$FRAMES" in ''|*[!0-9]*) echo "frames must be a number" >&2; exit 1 ;; esac

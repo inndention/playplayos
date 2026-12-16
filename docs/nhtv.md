@@ -332,8 +332,9 @@ The voices come from Kokoro through sherpa-onnx when its files are in
 `--kokoro` (Settings downloads them to /var/lib/playplay/models/kokoro on a
 box), else espeak-ng. The `episode` workflow in .github does the lot in the
 cloud: it builds the speech engine, fetches the Kokoro release against a
-pinned hash, produces the episode and keeps the files as an artifact. It is
-run by hand, and nothing it makes is aired or published.
+pinned hash, produces the episode and keeps the files as an artifact. It runs
+by hand or when an episode script changes, and nothing it makes is aired or
+published.
 
 ## Then: the agents
 
