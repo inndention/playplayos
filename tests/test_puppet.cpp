@@ -12,6 +12,7 @@
 #include "playplay/show/raster.hpp"
 #include "playplay/show/scene.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <map>
