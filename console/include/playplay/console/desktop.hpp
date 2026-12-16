@@ -153,7 +153,16 @@ class Desktop {
     // Input. Positions are screen pixels.
     void pointer_move(std::int32_t x, std::int32_t y);
     void pointer_button(bool down);
+    /// The right button: a menu of what can be done to the thing under the
+    /// pointer. A left click on an entry runs it; anywhere else, or Esc,
+    /// closes the menu.
+    void pointer_secondary(bool down);
     void key(const KeyPress& k);
+    /// The open menu's entries ("" for none open), for tests and the
+    /// assistant's view of the screen.
+    std::vector<std::string> menu_entries() const;
+    /// Runs the open menu's entry with this label; false if there is none.
+    bool menu_choose(const std::string& label);
 
     /// What the operator asked the engine to do since the last call.
     std::vector<Command> take_commands();
@@ -396,6 +405,11 @@ class Desktop {
     std::vector<std::unique_ptr<Win>> wins_; // bottom to top
     std::unique_ptr<Multiviewer> mv_;
     std::unique_ptr<Fonts> f_;
+    struct Menu;
+    std::unique_ptr<Menu> menu_;
+    void build_menu(std::int32_t x, std::int32_t y);
+    void draw_menu(Frame& s);
+    void run_menu(std::size_t i);
     std::unique_ptr<Web> web_;
     std::unique_ptr<Sched> sc_;
     std::unique_ptr<detail::StarEdit> se_;

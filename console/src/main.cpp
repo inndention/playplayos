@@ -731,7 +731,9 @@ int main(int argc, char** argv) {
         if (screen.ok())
             for (const Pointer::Event& e : mouse.read(screen.canvas().desc.width, screen.canvas().desc.height)) {
                 desk.pointer_move(e.x, e.y);
-                if (e.button)
+                if (e.button && e.secondary)
+                    desk.pointer_secondary(e.down);
+                else if (e.button)
                     desk.pointer_button(e.down);
             }
         if (index % 15 == 0)
@@ -740,6 +742,8 @@ int main(int argc, char** argv) {
             for (const RemoteInput& in : remote->take_input()) {
                 if (in.kind == RemoteInput::Kind::Move)
                     desk.pointer_move(in.x, in.y);
+                else if (in.kind == RemoteInput::Kind::Button && in.secondary)
+                    desk.pointer_secondary(in.down);
                 else if (in.kind == RemoteInput::Kind::Button)
                     desk.pointer_button(in.down);
                 else
@@ -755,6 +759,8 @@ int main(int argc, char** argv) {
             else if (in.kind == ViewInput::Kind::Button) {
                 if (in.button == view::kBtnLeft)
                     desk.pointer_button(in.down);
+                else if (in.button == view::kBtnRight)
+                    desk.pointer_secondary(in.down);
             } else if (in.kind == ViewInput::Kind::Key)
                 desk.key(in.key);
             else {

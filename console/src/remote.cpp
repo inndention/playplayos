@@ -598,6 +598,7 @@ struct RemoteDesktop::Impl {
         } else if (t == "b") {
             in.kind = RemoteInput::Kind::Button;
             in.down = (*v)["d"].as_bool();
+            in.secondary = (*v)["r"].as_bool();
         } else if (t == "k") {
             const std::int64_t code = (*v)["c"].as_int();
             if (code < 1 || code > 255)

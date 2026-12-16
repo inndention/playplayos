@@ -49,6 +49,25 @@ The console starts with the multiviewer, switcher and graphics open.
 The same desktop can be used from a browser on the station's network, with a
 password: see [remote desktop](remote-desktop.md).
 
+## Right-click menus
+
+The right mouse button opens a menu for whatever is under the pointer. It
+works with a mouse on the box, in the browser remote desktop and in the
+PlayPlay windows on the Plasma desktop.
+
+- **A file in Files:** open, open in Star Edit, make captions with Whisper,
+  render with a preset, add to the library as a program, promo or ad, send to
+  another PlayPlay box, or move to the trash. Files never get deleted outright.
+- **A clip on the Star Edit timeline:** split at the playhead, fade in or out,
+  dissolve, add a marker, delete, or delete and close the gap. Ctrl+Z undoes it.
+- **A clip in the Star Edit media bin:** add it to the timeline at the playhead.
+- **A source in the Switcher:** put it on preview, or take it to air as a cut.
+- **A window or its taskbar button:** minimize or close.
+- **The empty desktop:** open any tool, the Plasma desktop or Settings.
+
+Up and Down move through the menu, Enter picks, and Esc or a click outside
+closes it.
+
 ## Keys
 
 When no text box has the keyboard: 1-6 preview a source, Space or Enter cuts,

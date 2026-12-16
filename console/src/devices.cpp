@@ -389,6 +389,14 @@ std::vector<Pointer::Event> Pointer::read(std::uint32_t w, std::uint32_t h) {
                     moved = false;
                     out.push_back({true, e.value == 1, x, y});
                     continue;
+                } else if (e.type == EV_KEY && e.code == BTN_RIGHT && e.value != 2) {
+                    x = std::clamp<std::int32_t>(x, 0, std::int32_t(w) - 1);
+                    y = std::clamp<std::int32_t>(y, 0, std::int32_t(h) - 1);
+                    if (moved)
+                        out.push_back({false, false, x, y});
+                    moved = false;
+                    out.push_back({true, e.value == 1, x, y, true});
+                    continue;
                 } else if (e.type == EV_SYN && moved) {
                     x = std::clamp<std::int32_t>(x, 0, std::int32_t(w) - 1);
                     y = std::clamp<std::int32_t>(y, 0, std::int32_t(h) - 1);

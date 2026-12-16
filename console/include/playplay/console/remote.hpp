@@ -34,6 +34,7 @@ struct RemoteInput {
     Kind kind = Kind::Move;
     std::int32_t x = 0, y = 0;
     bool down = false;
+    bool secondary = false; ///< the right button (menus)
     KeyPress key;
 };
 

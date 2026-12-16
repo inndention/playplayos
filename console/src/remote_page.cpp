@@ -107,8 +107,8 @@ cv.addEventListener('mousemove',e=>{
   if(!want)requestAnimationFrame(()=>{if(want)send(want);want=null});
   want=at(e);
 });
-cv.addEventListener('mousedown',e=>{if(e.button!==0)return;cv.focus();want=null;send(at(e));send({t:'b',d:true});e.preventDefault()});
-window.addEventListener('mouseup',e=>{if(e.button!==0||!ws)return;send({t:'b',d:false})});
+cv.addEventListener('mousedown',e=>{if(e.button!==0&&e.button!==2)return;cv.focus();want=null;send(at(e));send({t:'b',d:true,r:e.button===2});e.preventDefault()});
+window.addEventListener('mouseup',e=>{if((e.button!==0&&e.button!==2)||!ws)return;send({t:'b',d:false,r:e.button===2})});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 cv.addEventListener('keydown',e=>{
   const c=K[e.code];if(!c)return;

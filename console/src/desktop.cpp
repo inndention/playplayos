@@ -19,6 +19,7 @@
 #include "playplay/gfx/image.hpp"
 #include "playplay/gfx/pixels.hpp"
 #include "playplay/edit/ai.hpp"
+#include "playplay/edit/render.hpp"
 #include "playplay/link/browser.hpp"
 
 #include <linux/input-event-codes.h>
@@ -339,6 +340,7 @@ enum class Act : std::uint8_t {
     CgBtn,      // the CG editor (see cg_click)
     Plasma,     // the launcher's Plasma desktop button
     OnAirBtn,   // the On Air window (see onair_click)
+    MenuItem,   // a right-click menu's entry (the menu handles its own clicks)
     OnAirRow,   // value = rundown row: pick it
     OnAirLib,   // value = library row * 2 + (1: play next, 0: add at the end)
     OnAirCat,   // value = 0 all, else category index + 1
@@ -377,6 +379,22 @@ struct Desktop::Hot {
     Act act;
     std::uint32_t value;
     std::string key;  // stable name for find()
+};
+
+struct Desktop::Menu {
+    struct Item {
+        std::string label;
+        std::function<void()> run;
+        bool gap = false;    ///< a line above it
+        bool danger = false; ///< takes something away or goes to air
+    };
+    bool open = false;
+    std::int32_t x = 0, y = 0;
+    std::string title;
+    std::vector<Item> items;
+    std::size_t sel = 0; ///< keyboard choice
+    core::Rect box{};    ///< where it was drawn
+    std::uint32_t row_h = 0, head_h = 0;
 };
 
 struct Desktop::Fonts {
@@ -1438,6 +1456,7 @@ void Desktop::click_hot(const Hot& h) {
     case Act::IoBtn: io_click(h.value); break;
     case Act::CgBtn: cg_click(h.value); break;
     case Act::OnAirBtn: onair_click(h.value); break;
+    case Act::MenuItem: break; // the menu runs its own entries
     case Act::OnAirRow: po_pick_ = po_pick_ == int(h.value) ? -1 : int(h.value); break;
     case Act::OnAirLib: {
         const auto lib = onair_library();
@@ -1521,6 +1540,22 @@ void Desktop::click_hot(const Hot& h) {
 }
 
 void Desktop::pointer_button(bool down) {
+    if (menu_ && menu_->open) {
+        if (!down)
+            return;
+        const Menu& mu = *menu_;
+        std::size_t hit = mu.items.size();
+        if (inside(mu.box, px_, py_) && mu.row_h && py_ >= std::int32_t(mu.box.y + mu.head_h)) {
+            const std::size_t i = std::size_t(py_ - std::int32_t(mu.box.y + mu.head_h)) / mu.row_h;
+            if (i < mu.items.size())
+                hit = i;
+        }
+        if (hit < mu.items.size())
+            run_menu(hit);
+        else if (!inside(mu.box, px_, py_))
+            menu_->open = false; // a click outside only closes it
+        return;
+    }
     if (!down) {
         down_ = false;
         if (drag_ == Drag::Clip && (std::abs(px_ - grab_x_) > 3 || std::abs(py_ - grab_y_) > 3)) {
@@ -1843,6 +1878,16 @@ void Desktop::type_into(std::string& field, const KeyPress& k) {
 }
 
 void Desktop::key(const KeyPress& k) {
+    if (menu_ && menu_->open) {
+        Menu& mu = *menu_;
+        switch (k.code) {
+        case KEY_ESC: mu.open = false; return;
+        case KEY_UP: if (mu.sel > 0) --mu.sel; return;
+        case KEY_DOWN: if (mu.sel + 1 < mu.items.size()) ++mu.sel; return;
+        case KEY_ENTER: case KEY_KPENTER: run_menu(mu.sel); return;
+        default: mu.open = false; break; // any other key closes it and goes on
+        }
+    }
     // The launcher: Windows key or F1.
     if (!k.repeat && (k.code == KEY_LEFTMETA || k.code == KEY_RIGHTMETA || k.code == KEY_F1 ||
                       (k.ctrl && k.code == KEY_ESC))) {
@@ -2033,6 +2078,8 @@ void Desktop::draw(Frame& screen, const Switcher& sw, const State& st) {
         draw_alerts(screen);
     if (launcher_)
         draw_launcher(screen);
+    if (menu_ && menu_->open)
+        draw_menu(screen);
     if (show_pointer)
         draw_pointer(screen);
 }
@@ -5438,5 +5485,248 @@ void Desktop::draw_pointer(Frame& s) {
             gfx::fill_rect_bgra(s, {x, y, k, k}, ch == 'X' ? Colour{0, 0, 0, 255} : Colour{255, 255, 255, 255});
         }
 }
+
+// --- right-click menus ---------------------------------------------------------------------
+
+void Desktop::pointer_secondary(bool down) {
+    if (!down)
+        return;
+    if (launcher_) {
+        launcher_ = false;
+        search_.clear();
+    }
+    alerts_open_ = false;
+    build_menu(px_, py_);
+}
+
+void Desktop::run_menu(std::size_t i) {
+    if (!menu_ || i >= menu_->items.size())
+        return;
+    auto run = std::move(menu_->items[i].run);
+    menu_->open = false;
+    if (run)
+        run();
+}
+
+std::vector<std::string> Desktop::menu_entries() const {
+    std::vector<std::string> v;
+    if (menu_ && menu_->open)
+        for (const auto& it : menu_->items)
+            v.push_back(it.label);
+    return v;
+}
+
+bool Desktop::menu_choose(const std::string& label) {
+    if (!menu_ || !menu_->open)
+        return false;
+    for (std::size_t i = 0; i < menu_->items.size(); ++i)
+        if (menu_->items[i].label == label) {
+            run_menu(i);
+            return true;
+        }
+    return false;
+}
+
+void Desktop::build_menu(std::int32_t x, std::int32_t y) {
+    if (!menu_)
+        menu_ = std::make_unique<Menu>();
+    Menu& mu = *menu_;
+    mu = Menu{};
+    mu.x = x;
+    mu.y = y;
+    // Everything runs through the command layer as the operator, so it is
+    // logged like a click on a button, and a failure becomes an alert.
+    auto call = [this](std::string action, json::Value args) {
+        return [this, action = std::move(action), args = std::move(args)] {
+            const ActionResult r = act_->call(action, args, "operator");
+            if (!r.ok)
+                alert("warning", r.error, "menu");
+        };
+    };
+    auto obj1 = [](const char* k, json::Value v) {
+        json::Value o = json::Value::object();
+        o[k] = std::move(v);
+        return o;
+    };
+    auto add = [&](std::string label, std::function<void()> fn, bool gap = false, bool danger = false) {
+        mu.items.push_back({std::move(label), std::move(fn), gap, danger});
+    };
+
+    const Hot* h = nullptr;
+    for (auto it = hot_.rbegin(); it != hot_.rend(); ++it)
+        if (it->act != Act::MenuItem && inside(it->r, x, y)) {
+            h = &*it;
+            break;
+        }
+
+    if (h && (h->act == Act::FilesRow || h->act == Act::FilesPick) && h->value < fm_->rows().size()) {
+        detail::Files& F = *fm_;
+        const detail::FileRow r = F.rows()[h->value];
+        mu.title = r.name;
+        const bool here = F.place().peer.empty();
+        if (r.dir) {
+            add("Open", [this, r] { fm_->open(r); files_top_ = 0; });
+        } else {
+            F.pick_only(r.path);
+            const bool media = r.kind == "video" || r.kind == "audio" || r.kind == "image";
+            if (here && (media || r.kind == "project")) {
+                add("Open in Star Edit", [this, call, obj1, r] {
+                    call("edit.open", obj1("path", json::Value(r.path)))();
+                    open(App::StarEdit);
+                });
+            }
+            if (here && (r.kind == "video" || r.kind == "audio"))
+                add("Make captions (Whisper)", call("render.captions", obj1("path", json::Value(r.path))), true);
+            if (here && media) {
+                bool first = !(r.kind == "video" || r.kind == "audio");
+                for (const auto& p : edit::render::presets()) {
+                    if (r.kind == "audio" && p.audio.empty())
+                        continue;
+                    if (r.kind == "image" && p.video.empty())
+                        continue;
+                    json::Value a = json::Value::object();
+                    a["path"] = r.path;
+                    a["preset"] = p.name;
+                    add("Render as " + p.label, call("render.file", std::move(a)), first);
+                    first = false;
+                }
+            }
+            if (media) {
+                bool first = true;
+                for (const char* cat : {"program", "promo", "ad"}) {
+                    add(std::string("Add to the library as ") + (std::string(cat) == "ad" ? "an ad" : std::string("a ") + cat),
+                        [this, call, obj1, r, cat] {
+                            fm_->pick_only(r.path);
+                            call("files.ingest", obj1("category", json::Value(cat)))();
+                        },
+                        first);
+                    first = false;
+                }
+            }
+            bool first = true;
+            for (const auto& p : F.places())
+                if (p.mesh() && p.name != F.place().name) {
+                    add("Send to " + p.name,
+                        [this, call, obj1, r, node = p.name] {
+                            fm_->pick_only(r.path);
+                            call("files.send", obj1("node", json::Value(node)))();
+                        },
+                        first);
+                    first = false;
+                }
+        }
+        if (here)
+            add("Move to the trash", call("files.trash", obj1("name", json::Value(r.name))), true, true);
+    } else if (h && h->act == Act::EditClip) {
+        int t = 0;
+        if (se_->editor.project().find(h->value, &t)) {
+            se_->selected = h->value;
+            se_->track = t;
+        }
+        mu.title = "Clip";
+        auto edit_do = [&](const char* w) { return call("edit.do", obj1("what", json::Value(w))); };
+        add("Split at the playhead", edit_do("split"));
+        add("Fade in", edit_do("fade_in"), true);
+        add("Fade out", edit_do("fade_out"));
+        add("Dissolve", edit_do("dissolve"));
+        add("Marker here", edit_do("marker"), true);
+        add("Delete", edit_do("delete"), true, true);
+        add("Delete and close the gap", edit_do("ripple_delete"), false, true);
+    } else if (h && h->act == Act::EditMedia) {
+        se_->picked_media = h->value;
+        mu.title = "Media";
+        add("Add to the timeline at the playhead", call("edit.do", obj1("what", json::Value("add_picked_media"))));
+    } else if (h && (h->act == Act::PreviewSrc || h->act == Act::ProgramSrc)) {
+        const std::uint32_t src = h->value;
+        mu.title = "Source " + std::to_string(src + 1);
+        add("Put on preview", [this, src] { out_.push_back({Op::Preview, src, {}, {}}); });
+        add("Take to air (cut)", [this, src] {
+            out_.push_back({Op::Preview, src, {}, {}});
+            out_.push_back({Op::Cut, 0, {}, {}});
+        }, false, true);
+    } else if (h && (h->act == Act::Task || h->act == Act::Launch) && h->value < kAppCount) {
+        const App app = static_cast<App>(h->value);
+        mu.title = app_name(app);
+        const Win* w = find_win(app);
+        if (!w || w->minimized)
+            add("Open", [this, app] { open(app); });
+        else
+            add("Minimize", [this, app] { minimize(app); });
+        if (w)
+            add("Close", [this, app] { close(app); }, true);
+    } else if (Win* w = top_at(x, y)) {
+        const App app = w->app;
+        raise(*w);
+        mu.title = app_name(app);
+        add("Minimize", [this, app] { minimize(app); });
+        add("Close", [this, app] { close(app); });
+    } else if (y < std::int32_t(desktop_area().h)) {
+        mu.title = "PlayPlay";
+        for (App a : {App::Switcher, App::Multiviewer, App::OnAir, App::Grid, App::StarEdit, App::Files, App::Assistant})
+            add(std::string("Open ") + app_name(a), [this, a] { open(a); });
+        if (plasma.available)
+            add("Plasma desktop", [this] { request_plasma(); }, true);
+        add("Settings", [this] { open(App::Settings); }, !plasma.available);
+    }
+    mu.open = !mu.items.empty();
+}
+
+void Desktop::draw_menu(Frame& s) {
+    Menu& mu = *menu_;
+    auto& uf = *f_->ui;
+    auto& sf = *f_->small;
+    const bool text = uf.ok();
+    auto clip_text = [&](gfx::TextRenderer& t, std::string str, std::uint32_t room) {
+        if (!text)
+            return str;
+        while (!str.empty() && t.measure(str) > room) {
+            str.pop_back();
+            while (!str.empty() && (static_cast<unsigned char>(str.back()) & 0xC0) == 0x80)
+                str.pop_back();
+            if (!str.empty() && (static_cast<unsigned char>(str.back()) & 0xC0) == 0xC0)
+                str.pop_back();
+        }
+        return str;
+    };
+    const std::uint32_t m = std::max(8u, H_ / 100);
+    const std::uint32_t row_h = std::max(24u, H_ / 36);
+    const std::uint32_t head_h = mu.title.empty() ? m / 2 : (text ? sf.line_height() : 12) + m;
+    std::uint32_t w = std::max(180u, W_ / 9);
+    for (const auto& it : mu.items)
+        w = std::max(w, (text ? uf.measure(it.label) : std::uint32_t(8 * it.label.size())) + 3 * m);
+    w = std::min(w, W_ > 2 * m ? W_ - 2 * m : W_);
+    const std::uint32_t h = head_h + std::uint32_t(mu.items.size()) * row_h + m / 2;
+    // Below and right of the pointer, moved in where the screen ends.
+    std::int64_t bx = mu.x, by = mu.y;
+    if (bx + w > W_)
+        bx = std::max<std::int64_t>(0, std::int64_t(W_) - std::int64_t(w));
+    if (by + h > H_)
+        by = std::max<std::int64_t>(0, std::int64_t(H_) - std::int64_t(h));
+    mu.box = {std::uint32_t(bx), std::uint32_t(by), w, std::min(h, H_)};
+    mu.row_h = row_h;
+    mu.head_h = head_h;
+    gfx::fill_rect_bgra(s, mu.box, Colour{24, 27, 36, 255});
+    frame_rect(s, mu.box, 1, kBarLine);
+    if (text && !mu.title.empty())
+        sf.draw(s, std::int32_t(mu.box.x + m), std::int32_t(mu.box.y + m / 2 + sf.ascender()),
+                clip_text(sf, mu.title, w - 2 * m), kFaint);
+    for (std::size_t i = 0; i < mu.items.size(); ++i) {
+        const auto& it = mu.items[i];
+        const core::Rect r{mu.box.x + 1, mu.box.y + head_h + std::uint32_t(i) * row_h, w - 2, row_h};
+        if (r.y + r.h > H_)
+            break;
+        if (inside(r, px_, py_))
+            mu.sel = i;
+        hot_.push_back({r, -4, Act::MenuItem, std::uint32_t(i), "menu." + it.label});
+        if (i == mu.sel)
+            gfx::fill_rect_bgra(s, r, kBtnHover);
+        if (it.gap && i > 0)
+            gfx::fill_rect_bgra(s, {r.x + m / 2, r.y, r.w > m ? r.w - m : r.w, 1}, kBarLine);
+        if (text)
+            uf.draw(s, std::int32_t(r.x + m), std::int32_t(r.y + (row_h + uf.ascender()) / 2 - 1),
+                    clip_text(uf, it.label, w - 2 * m), it.danger ? kAccent : kText);
+    }
+}
+
 
 } // namespace playplay::console

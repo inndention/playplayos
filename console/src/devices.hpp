@@ -79,6 +79,7 @@ class Pointer {
         bool button = false; ///< false: the pointer moved
         bool down = false;
         std::int32_t x = 0, y = 0;
+        bool secondary = false; ///< the right button (menus)
     };
     std::vector<Event> read(std::uint32_t screen_w, std::uint32_t screen_h);
     std::int32_t x = 0, y = 0;

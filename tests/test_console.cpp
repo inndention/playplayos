@@ -608,6 +608,58 @@ int main() {
             Desktop reopened(dc);
             CHECK_EQ(reopened.star_editor().project().tracks[0].clips.size(), 2u);
         }
+        // Right-click a clip: a menu of what can be done to it.
+        draw();
+        if (const auto r = dk.find("star edit.clip." + std::to_string(second))) {
+            dk.pointer_move(std::int32_t(r->x + r->w / 2), std::int32_t(r->y + r->h / 2));
+            dk.pointer_secondary(true);
+            dk.pointer_secondary(false);
+            const auto e = dk.menu_entries();
+            CHECK(std::find(e.begin(), e.end(), "Fade in") != e.end());
+            CHECK(std::find(e.begin(), e.end(), "Delete") != e.end());
+            draw(); // the menu draws over everything
+            press(dk, KEY_ESC);
+            CHECK(dk.menu_entries().empty());
+            dk.pointer_secondary(true);
+            CHECK(dk.menu_choose("Delete"));
+            CHECK(dk.menu_entries().empty());
+            CHECK_EQ(P.tracks[0].clips.size(), 1u);
+            press(dk, KEY_Z, true);
+            CHECK_EQ(P.tracks[0].clips.size(), 2u);
+            // A left click outside closes it and does nothing else.
+            dk.pointer_secondary(true);
+            draw();
+            dk.pointer_move(2, 2);
+            dk.pointer_button(true);
+            dk.pointer_button(false);
+            CHECK(dk.menu_entries().empty());
+            CHECK_EQ(P.tracks[0].clips.size(), 2u);
+            // A left click on an entry runs it.
+            dk.pointer_move(std::int32_t(r->x + r->w / 2), std::int32_t(r->y + r->h / 2));
+            dk.pointer_secondary(true);
+            draw();
+            if (const auto mi = dk.find("menu.Fade in")) {
+                dk.pointer_move(std::int32_t(mi->x + mi->w / 2), std::int32_t(mi->y + mi->h / 2));
+                dk.pointer_button(true);
+                dk.pointer_button(false);
+                CHECK(dk.menu_entries().empty());
+            } else {
+                CHECK(false);
+            }
+        } else {
+            CHECK(false);
+        }
+        // Right-click the empty desktop: open apps from there.
+        dk.close(App::StarEdit);
+        draw();
+        dk.pointer_move(5, 5);
+        dk.pointer_secondary(true);
+        {
+            const auto e = dk.menu_entries();
+            CHECK(!e.empty() && std::find(e.begin(), e.end(), "Open Files") != e.end());
+            CHECK(dk.menu_choose("Open Files"));
+            CHECK(dk.focused() == App::Files);
+        }
         std::remove(dc.edit_project.c_str());
         std::remove(clip.c_str());
         rmdir(dir);
@@ -776,6 +828,31 @@ int main() {
         press(dk, KEY_ESC);
         draw();
         CHECK_EQ(dk.files_names().size(), 4u);
+
+        // Right-click a sound file: captions, renders, the library, the trash.
+        if (const auto r = dk.find("files.row.Morning Tone.wav")) {
+            dk.pointer_move(std::int32_t(r->x + r->w / 2), std::int32_t(r->y + r->h / 2));
+            dk.pointer_secondary(true);
+            const auto e = dk.menu_entries();
+            auto has = [&](const char* l) { return std::find(e.begin(), e.end(), l) != e.end(); };
+            CHECK(has("Make captions (Whisper)") && has("Open in Star Edit") && has("Move to the trash"));
+            CHECK(has("Add to the library as a program"));
+            press(dk, KEY_ESC);
+        } else {
+            CHECK(false);
+        }
+        // A text file gets no captions or renders.
+        if (const auto r = dk.find("files.row.notes.txt")) {
+            dk.pointer_move(std::int32_t(r->x + r->w / 2), std::int32_t(r->y + r->h / 2));
+            dk.pointer_secondary(true);
+            const auto e = dk.menu_entries();
+            CHECK(std::find(e.begin(), e.end(), "Make captions (Whisper)") == e.end());
+            CHECK(std::find(e.begin(), e.end(), "Move to the trash") != e.end());
+            press(dk, KEY_ESC);
+        } else {
+            CHECK(false);
+        }
+        draw();
 
         // Ingest the sound file as music: copied into Media, in the library.
         CHECK(click(dk, "files.row.Morning Tone.wav"));
