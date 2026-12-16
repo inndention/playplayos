@@ -7,6 +7,7 @@
 // looks, and acceptance test 4: a test client on a real socket talks over
 // the host and the host is cut, and the rig switched, in under 200 ms.
 #include "check.hpp"
+#include "loopback.hpp"
 #include "playplay/show/callin.hpp"
 #include "playplay/show/scene.hpp"
 
@@ -306,7 +307,9 @@ int main() {
     }
 
     // ---- acceptance test 4: a caller talks over the host ----
-    {
+    if (!playplay::check::loopback_ok()) {
+        std::puts("skip: loopback is down here, so acceptance test 4 (a real socket) did not run");
+    } else {
         ShowAudio audio;
         // The host's speech (a long synthetic "TTS" line) is going out.
         CHECK(audio.play("gary", clip_of(voice(kRate, 0.15, std::size_t(kRate) * 10)), "tts-line", false));
