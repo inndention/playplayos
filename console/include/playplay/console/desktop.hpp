@@ -609,6 +609,12 @@ class Desktop {
     std::unique_ptr<show::ShowAudio> show_;
     std::string show_pw_note_, show_alerted_error_;
     std::uint64_t show_xruns_seen_ = 0;
+    bool show_override_ = false; ///< the operator has the show; agents can't change it
+    std::string show_override_note_;
+    std::int64_t show_override_since_ms_ = 0;
+    struct ShowRender;
+    std::shared_ptr<ShowRender> show_render_; ///< the batch render running or last run
+    bool show_render_told_ = true;
     void show_setup();
     void register_show_actions();
     void show_tick();

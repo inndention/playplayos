@@ -174,6 +174,15 @@ json::Value Actions::catalog() const {
     return out;
 }
 
+bool Actions::trusted(const std::string& who) noexcept {
+    return who == "operator" || who == "api" || who.rfind("api:", 0) == 0;
+}
+
+void Actions::set_gate(Gate g) {
+    std::lock_guard<std::mutex> l(m_);
+    gate_ = std::move(g);
+}
+
 ActionResult Actions::call(const std::string& name, const json::Value& args, const std::string& who) {
     {
         std::unique_lock<std::mutex> l(m_);
@@ -192,12 +201,19 @@ ActionResult Actions::call(const std::string& name, const json::Value& args, con
         fn = it->second.fn;
         spec = it->second.spec;
     }
+    Gate gate;
+    {
+        std::lock_guard<std::mutex> l(m_);
+        gate = gate_;
+    }
     ActionResult r;
-    const bool trusted = who == "operator" || who == "api" || who.rfind("api:", 0) == 0;
-    if (spec.internal && !trusted) {
+    std::string gated;
+    if (spec.internal && !trusted(who)) {
         r = ActionResult::fail(name + " is only for the operator and the command line");
     } else if (std::string why = check_args(spec, args); !why.empty()) {
         r = ActionResult::fail(name + ": " + why);
+    } else if (gate && !(gated = gate(name, spec, who)).empty()) {
+        r = ActionResult::fail(gated);
     } else if (depth_ > 8) {
         r = ActionResult::fail("actions are calling each other too deeply");
     } else {

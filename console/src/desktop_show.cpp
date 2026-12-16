@@ -1,23 +1,29 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The PlayPlay OS authors
 //
-// The show's audio buses on the console (docs/nhtv.md): the bus.* actions,
-// so the operator, the pp command line and (later) the show's agents all
-// drive the same engine. Live, the engine runs on its own 10 ms clock and
+// The show on the console (docs/nhtv.md): the bus.* and show.* actions, so
+// the operator, the pp command line and (later) the show's agents all drive
+// the same engine. Live, the audio engine runs on its own 10 ms clock and
 // feeds PipeWire's null sinks; the recorder writes the ISO stems into the
-// show archive.
+// show archive. Batch renders of scenes run in the background, frame-locked.
+// The operator override shuts every agent out of the show until the
+// operator hands it back.
 #include "playplay/console/desktop.hpp"
 
 #include "desktop_parts.hpp"
+#include "playplay/show/render.hpp"
 #include "playplay/show/show_audio.hpp"
 #include "show_out.hpp"
 
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <ctime>
+#include <filesystem>
+#include <thread>
 
 namespace playplay::console {
 
@@ -37,12 +43,42 @@ bool is_dir(const std::string& p) {
 
 double rounded(double db) { return std::round(db * 10.0) / 10.0; }
 
+std::int64_t wall_ms() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch())
+        .count();
+}
+
+std::string today(const char* fmt) {
+    const std::time_t t = std::time(nullptr);
+    std::tm tm{};
+    ::localtime_r(&t, &tm);
+    char b[32];
+    std::strftime(b, sizeof b, fmt, &tm);
+    return b;
+}
+
 std::uint32_t ramp_ms(const json::Value& a) {
     const std::int64_t v = a["ramp_ms"].as_int(0);
     return std::uint32_t(std::clamp<std::int64_t>(v, 0, 60000));
 }
 
 } // namespace
+
+// A batch render on its own thread. It holds its own copy of everything it
+// needs, so the console can go on (or close) while it runs.
+struct Desktop::ShowRender {
+    std::string scene_name, out;
+    std::uint64_t total = 0;
+    std::atomic<std::uint64_t> done{0};
+    std::atomic<bool> stop{false}, finished{false};
+    show::RenderResult result; ///< read once finished is true
+    std::thread th;
+    ~ShowRender() {
+        stop = true;
+        if (th.joinable())
+            th.join();
+    }
+};
 
 std::string Desktop::show_archive() const {
     if (!cfg_.show_archive.empty())
@@ -66,6 +102,16 @@ void Desktop::show_setup() {
 void Desktop::show_tick() {
     if (!show_)
         return;
+    if (show_render_ && !show_render_told_ && show_render_->finished) {
+        show_render_told_ = true;
+        const auto& r = show_render_->result;
+        const std::string name = std::filesystem::path(show_render_->out).filename().string();
+        if (r.ok)
+            alert("info", "Render finished: " + name, "show");
+        else
+            alert(show_render_->stop ? "info" : "error",
+                  "Render of " + name + (show_render_->stop ? " stopped" : " failed: " + r.error), "show");
+    }
     if (const std::string e = show_->record_error(); !e.empty() && e != show_alerted_error_) {
         show_alerted_error_ = e;
         alert("error", "Show recording: " + e, "show");
@@ -153,11 +199,47 @@ json::Value Desktop::show_json() const {
     if (const std::string e = show_->record_error(); !e.empty())
         rec["error"] = e;
     o["recording"] = std::move(rec);
+    json::Value ov = json::Value::object();
+    ov["on"] = show_override_;
+    if (show_override_) {
+        ov["since_ms"] = show_override_since_ms_;
+        if (!show_override_note_.empty())
+            ov["note"] = show_override_note_;
+    }
+    o["override"] = std::move(ov);
+    if (show_render_) {
+        const ShowRender& j = *show_render_;
+        json::Value r = json::Value::object();
+        r["scene"] = j.scene_name;
+        r["out"] = j.out;
+        r["frames_done"] = std::int64_t(j.done.load());
+        r["frames"] = std::int64_t(j.total);
+        const bool fin = j.finished;
+        r["state"] = !fin ? "running" : j.result.ok ? "done" : j.stop ? "stopped" : "failed";
+        if (fin && j.result.ok) {
+            char h[20];
+            std::snprintf(h, sizeof h, "%016llx", static_cast<unsigned long long>(j.result.hash));
+            r["hash"] = std::string(h);
+            r["seconds"] = std::round(j.result.seconds * 10) / 10;
+        }
+        if (fin && !j.result.ok)
+            r["error"] = j.result.error;
+        o["render"] = std::move(r);
+    }
     return o;
 }
 
 void Desktop::register_show_actions() {
     const std::vector<std::string> chans{"gary", "vixen", "caller", "talkback", "radio"};
+    // The operator override: while it is on, only a person (the operator,
+    // or the command line and API with the token) can change the show.
+    act_->set_gate([this](const std::string& name, const ActionSpec& spec, const std::string& who) -> std::string {
+        if (!show_override_ || spec.risk == Risk::Read || Actions::trusted(who))
+            return {};
+        if (name.rfind("bus.", 0) != 0 && name.rfind("show.", 0) != 0)
+            return {};
+        return "the operator has taken over the show, so " + name + " is theirs until they hand it back";
+    });
     act_->add({"bus.status",
                "The show's audio: the four buses (BUS_TX_MAIN, BUS_CALLER_MIXMINUS, BUS_TALKBACK_IFB, "
                "BUS_RADIO_DOWNTHEDIAL), each channel's gain and what it is playing, the radio's bleed into the "
@@ -283,6 +365,122 @@ void Desktop::register_show_actions() {
                           show_->stop_recording();
                           return R::fail(why);
                       }
+                  return R::done(show_json());
+              });
+    act_->add({"show.status",
+               "The show: everything bus.status gives, whether the operator override is on, and the batch render "
+               "running or last run.",
+               Risk::Read, {}, false},
+              [this](const json::Value&) { return R::done(show_json()); });
+    act_->add({"show.override",
+               "Turns the operator override on or off. While it is on, the show's agents (and automations, links and "
+               "MCP) can't change the show: every bus.* and show.* change is the operator's alone.",
+               Risk::OnAir,
+               {P("on", "boolean", "true = the operator takes the show, false = hand it back", true),
+                P("note", "string", "why, for the log")},
+               true},
+              [this](const json::Value& a) {
+                  const bool on = a["on"].as_bool();
+                  if (on != show_override_) {
+                      show_override_ = on;
+                      show_override_since_ms_ = wall_ms();
+                      show_override_note_ = on ? a["note"].str().substr(0, 200) : std::string();
+                      alert(on ? "warning" : "info",
+                            on ? "Operator override on: the show's agents are locked out"
+                               : "Operator override off: the show's agents can work again",
+                            "show");
+                      json::Value d = json::Value::object();
+                      d["on"] = on;
+                      act_->emit("show.override", std::move(d));
+                  }
+                  return R::done(show_json());
+              });
+    act_->add({"show.render",
+               "Renders a show scene to a video in the background, frame-locked (not the wall clock): the puppets "
+               "lip-sync to their ISO stems, and the program audio goes under the picture. The file goes in "
+               "<archive>/renders/ and is never written over. show.status follows it.",
+               Risk::Change,
+               {P("scene", "string", "the scene file's full path, or \"sample\" for the built-in sample", true),
+                P("stems", "string", "the folder of <name>_iso.wav stems (default: today's take in the archive)"),
+                P("name", "string", "the video's file name, ending .mp4, .mov or .mkv (default: scene and time)"),
+                P("audio", "string", "a WAV for the sound (default: bus_tx_main.wav in the stems folder, if there)"),
+                P("start", "integer", "the first frame"), P("frames", "integer", "how many frames (0 = to the end)")},
+               false},
+              [this](const json::Value& a) {
+                  namespace fs = std::filesystem;
+                  if (show_render_ && !show_render_->finished)
+                      return R::fail("a render is running; stop it with show.render.stop first");
+                  const std::string archive = show_archive();
+                  if (archive.empty())
+                      return R::fail("this console has no show archive folder");
+                  std::string err;
+                  const std::string scene_arg = a["scene"].str();
+                  std::optional<show::Scene> scene =
+                      scene_arg == "sample" ? std::optional<show::Scene>(show::sample_scene())
+                                            : show::load_scene(scene_arg, &err);
+                  if (!scene)
+                      return R::fail(err);
+                  std::string stems = a["stems"].str();
+                  if (stems.empty())
+                      stems = archive + "/" + today("%Y-%m-%d") + "/stems";
+                  if (!is_dir(stems))
+                      return R::fail("there is no stems folder at " + stems);
+                  std::string name = a["name"].str();
+                  if (name.empty()) {
+                      std::string base;
+                      for (char c : scene->name)
+                          base += std::isalnum(static_cast<unsigned char>(c)) ? char(std::tolower(static_cast<unsigned char>(c))) : '-';
+                      name = base.substr(0, 40) + "-" + today("%Y%m%d-%H%M%S") + ".mp4";
+                  }
+                  const std::string ext = fs::path(name).extension().string();
+                  if (name.find('/') != std::string::npos || name.front() == '.' ||
+                      (ext != ".mp4" && ext != ".mov" && ext != ".mkv"))
+                      return R::fail("the name is a plain file name ending .mp4, .mov or .mkv");
+                  std::error_code ec;
+                  fs::create_directories(archive + "/renders", ec);
+                  show::RenderOptions o;
+                  o.out = archive + "/renders/" + name;
+                  if (fs::exists(o.out, ec))
+                      return R::fail(name + " is there already; renders never write over a file");
+                  o.audio = a["audio"].str();
+                  if (o.audio.empty() && fs::is_regular_file(stems + "/bus_tx_main.wav", ec))
+                      o.audio = stems + "/bus_tx_main.wav";
+                  o.start = std::uint64_t(std::max<std::int64_t>(0, a["start"].as_int(0)));
+                  o.count = std::uint64_t(std::max<std::int64_t>(0, a["frames"].as_int(0)));
+                  if (o.start >= scene->frames)
+                      return R::fail("the scene has " + std::to_string(scene->frames) + " frames");
+                  std::vector<std::string> missing;
+                  show::Stems st = show::load_stems(*scene, stems, &missing);
+                  auto job = std::make_shared<ShowRender>();
+                  job->scene_name = scene->name;
+                  job->out = o.out;
+                  job->total = o.count ? std::min(o.count, scene->frames - o.start) : scene->frames - o.start;
+                  ShowRender* jp = job.get();
+                  o.progress = [jp](std::uint64_t done, std::uint64_t) {
+                      jp->done = done;
+                      return !jp->stop.load();
+                  };
+                  jp->th = std::thread([jp, sc = std::move(*scene), st = std::move(st), o = std::move(o)] {
+                      jp->result = show::render(sc, st, o);
+                      jp->finished = true;
+                  });
+                  show_render_ = std::move(job);
+                  show_render_told_ = false;
+                  json::Value out = show_json();
+                  if (!missing.empty()) {
+                      std::string m;
+                      for (const auto& x : missing)
+                          m += (m.empty() ? "" : ", ") + x;
+                      out["note"] = "no stem for " + m + ", so that mouth stays shut";
+                  }
+                  return R::done(std::move(out));
+              });
+    act_->add({"show.render.stop", "Stops the batch render that is running (the part made so far is kept).",
+               Risk::Change, {}, false},
+              [this](const json::Value&) {
+                  if (!show_render_ || show_render_->finished)
+                      return R::fail("no render is running");
+                  show_render_->stop = true;
                   return R::done(show_json());
               });
 }

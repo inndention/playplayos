@@ -1,0 +1,248 @@
+{
+  "name": "42c After Dark LIVE",
+  "width": 1920,
+  "height": 1080,
+  "fps": [
+    60,
+    1
+  ],
+  "frames": 1800,
+  "set": {
+    "top": "#1a1033",
+    "bottom": "#05030a",
+    "floor": "#2a1840",
+    "floor_y": 0.72,
+    "desk": "#3c1e46",
+    "desk_y": 0.8,
+    "desk_h": 0.2,
+    "lights": [
+      {
+        "x": 0.12,
+        "colour": "#ff50b432"
+      },
+      {
+        "x": 0.5,
+        "colour": "#785aff28"
+      },
+      {
+        "x": 0.88,
+        "colour": "#ff50b432"
+      }
+    ]
+  },
+  "monitor": {
+    "on": true,
+    "x": 0.4,
+    "y": 0.08,
+    "w": 0.2,
+    "h": 0.22,
+    "kind": "meter",
+    "stem": "radio",
+    "bezel": "#121216"
+  },
+  "rigs": [
+    {
+      "name": "Gary",
+      "stem": "gary",
+      "x": 0.3,
+      "y": 0.62,
+      "scale": 1,
+      "skin": "#e0b08a",
+      "hair": "#463228",
+      "shirt": "#aa3c32",
+      "accent": "#f0c83c",
+      "eyes": "#281e14",
+      "head": "square",
+      "look_left": false
+    },
+    {
+      "name": "Vixen",
+      "stem": "vixen",
+      "x": 0.7,
+      "y": 0.62,
+      "scale": 1,
+      "skin": "#ecc4aa",
+      "hair": "#961e5a",
+      "shirt": "#1e1e28",
+      "accent": "#ff3ca0",
+      "eyes": "#281e14",
+      "head": "round",
+      "look_left": true
+    }
+  ],
+  "shader": {
+    "kind": "crt",
+    "strength": 0.35,
+    "seed": 1
+  },
+  "cg": [
+    {
+      "graphic": {
+        "playplay_cg": 1,
+        "name": "Lower third",
+        "width": 1920,
+        "height": 1080,
+        "hold_ms": 0,
+        "repeat": {
+          "count": 0,
+          "gap_ms": 5000
+        },
+        "fields": {
+          "name": "Jane Doe",
+          "title": "Reporter"
+        },
+        "elements": [
+          {
+            "kind": "box",
+            "name": "accent",
+            "x": 80,
+            "y": 820,
+            "w": 20,
+            "h": 120,
+            "fill": "#c81e28",
+            "in": {
+              "move": "wipe_down",
+              "delay_ms": 0,
+              "duration_ms": 250,
+              "ease": "ease_out"
+            },
+            "out": {
+              "move": "wipe_up",
+              "delay_ms": 250,
+              "duration_ms": 200,
+              "ease": "ease_in"
+            },
+            "loop": {
+              "kind": "none",
+              "period_ms": 2000,
+              "amount": 0.25
+            }
+          },
+          {
+            "kind": "box",
+            "name": "bar",
+            "x": 100,
+            "y": 820,
+            "w": 1066,
+            "h": 80,
+            "fill": "#0a1946eb",
+            "in": {
+              "move": "wipe_right",
+              "delay_ms": 150,
+              "duration_ms": 400,
+              "ease": "ease_out"
+            },
+            "out": {
+              "move": "wipe_left",
+              "delay_ms": 100,
+              "duration_ms": 300,
+              "ease": "ease_in"
+            },
+            "loop": {
+              "kind": "none",
+              "period_ms": 2000,
+              "amount": 0.25
+            }
+          },
+          {
+            "kind": "box",
+            "name": "title bar",
+            "x": 100,
+            "y": 900,
+            "w": 799,
+            "h": 40,
+            "fill": "#aa1922",
+            "in": {
+              "move": "wipe_right",
+              "delay_ms": 350,
+              "duration_ms": 350,
+              "ease": "ease_out"
+            },
+            "out": {
+              "move": "wipe_left",
+              "delay_ms": 0,
+              "duration_ms": 250,
+              "ease": "ease_in"
+            },
+            "loop": {
+              "kind": "none",
+              "period_ms": 2000,
+              "amount": 0.25
+            }
+          },
+          {
+            "kind": "text",
+            "name": "name",
+            "x": 100,
+            "y": 820,
+            "w": 1066,
+            "h": 80,
+            "fill": "#00000000",
+            "colour": "#ffffff",
+            "size": 60,
+            "align": "left",
+            "fit": true,
+            "pad": 24,
+            "text": "{name}",
+            "in": {
+              "move": "slide_up",
+              "delay_ms": 400,
+              "duration_ms": 350,
+              "ease": "ease_out",
+              "distance": 40
+            },
+            "out": {
+              "move": "fade",
+              "delay_ms": 0,
+              "duration_ms": 200,
+              "ease": "ease_in"
+            },
+            "loop": {
+              "kind": "none",
+              "period_ms": 2000,
+              "amount": 0.25
+            }
+          },
+          {
+            "kind": "text",
+            "name": "title",
+            "x": 100,
+            "y": 900,
+            "w": 799,
+            "h": 40,
+            "fill": "#00000000",
+            "colour": "#ffffff",
+            "size": 30,
+            "align": "left",
+            "fit": true,
+            "pad": 24,
+            "text": "{title}",
+            "in": {
+              "move": "fade",
+              "delay_ms": 600,
+              "duration_ms": 300,
+              "ease": "ease_out"
+            },
+            "out": {
+              "move": "fade",
+              "delay_ms": 0,
+              "duration_ms": 150,
+              "ease": "ease_in"
+            },
+            "loop": {
+              "kind": "none",
+              "period_ms": 2000,
+              "amount": 0.25
+            }
+          }
+        ]
+      },
+      "fields": {
+        "name": "42c After Dark LIVE",
+        "title": "The lines are open"
+      },
+      "in_frame": 120,
+      "out_frame": 1500
+    }
+  ]
+}

@@ -15,6 +15,7 @@
 #include "playplay/edit/project.hpp"
 #include "playplay/mesh/mesh.hpp"
 #include "playplay/spot/spot.hpp"
+#include "playplay/show/render.hpp"
 #include "playplay/show/wav.hpp"
 
 #include <cstdio>
@@ -1286,6 +1287,97 @@ int main() {
         off["on"] = false;
         CHECK(call("bus.live", off).ok);
         CHECK(!call("bus.status", json::Value::object()).value["live"].as_bool());
+
+        // The operator override (phase 2): while it is on, agents, automations,
+        // links and MCP can't change the show; the operator and the command
+        // line still can, and anyone can still read it.
+        json::Value ov = json::Value::object();
+        ov["on"] = true;
+        CHECK(!dk.actions().call("show.override", ov, "mcp").ok); // only for people
+        CHECK(!dk.actions().call("show.override", ov, "assistant").ok);
+        const ActionResult o1 = call("show.override", ov);
+        CHECK(o1.ok);
+        CHECK(o1.value["override"]["on"].as_bool());
+        ga["channel"] = "gary";
+        ga["db"] = -3.0;
+        for (const char* who : {"mcp", "assistant", "automation:night", "link:box2"}) {
+            const ActionResult g = dk.actions().call("bus.gain", ga, who);
+            CHECK(!g.ok);
+            CHECK(g.error.find("operator has taken over the show") != std::string::npos);
+        }
+        CHECK(dk.actions().call("bus.status", json::Value::object(), "mcp").ok); // reading is fine
+        CHECK(dk.actions().call("bus.gain", ga, "operator").ok);
+        CHECK(dk.actions().call("bus.gain", ga, "api:pp").ok);
+        ov["on"] = false;
+        CHECK(call("show.override", ov).ok);
+        CHECK(dk.actions().call("bus.gain", ga, "mcp").ok);
+        CHECK(!call("show.status", json::Value::object()).value["override"]["on"].as_bool());
+
+        // A batch render in the background, of a tiny scene.
+        {
+            CHECK(show::write_demo_stems(sdir + "/stems", 2.0));
+            std::ofstream(sdir + "/tiny.json")
+                << R"({"name":"Tiny","width":64,"height":36,"fps":30,"frames":20,)"
+                   R"("rigs":[{"name":"Gary","stem":"gary"},{"name":"Vixen","stem":"vixen","x":0.7}]})";
+            json::Value ra = json::Value::object();
+            ra["scene"] = sdir + "/nope.json";
+            CHECK(!call("show.render", ra).ok);
+            ra["scene"] = sdir + "/tiny.json";
+            ra["stems"] = sdir + "/stems";
+            ra["name"] = "../escape.mp4";
+            CHECK(!call("show.render", ra).ok);
+            ra["name"] = "tiny.txt";
+            CHECK(!call("show.render", ra).ok);
+            ra["name"] = "tiny.mkv";
+            const ActionResult rr = call("show.render", ra);
+            CHECK(rr.ok);
+            CHECK(rr.value["render"]["frames"].as_int() == 20);
+            std::string state;
+            for (int k = 0; k < 600; ++k) {
+                state = call("show.status", json::Value::object()).value["render"]["state"].str();
+                if (state != "running")
+                    break;
+                std::this_thread::sleep_for(std::chrono::milliseconds(50));
+            }
+            const bool have_ffmpeg = std::system("command -v ffmpeg >/dev/null 2>&1") == 0;
+            if (have_ffmpeg) {
+                CHECK(state == "done");
+                CHECK(std::filesystem::file_size(sdir + "/archive/renders/tiny.mkv") > 0u);
+                CHECK(!call("show.render", ra).ok); // never written over
+            } else {
+                CHECK(state == "failed");
+            }
+            CHECK(!call("show.render.stop", json::Value::object()).ok); // nothing running
+        }
+
+        // The show's control page and its API, as the operator.
+        {
+            ControlBus sbus;
+            WebControl sweb(sbus);
+            sweb.set_actions(&dk.actions(), "show-test-token-0123456789");
+            CHECK_EQ(status(sweb.handle(req("GET", "/control"))), 200);
+            CHECK(sweb.handle(req("GET", "/control")).find("Operator override") != std::string::npos);
+            auto post = [&](const std::string& body, bool header = true) {
+                std::string r = "POST /api/show HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\n";
+                if (header)
+                    r += "X-PlayPlay: 1\r\n";
+                r += "Content-Length: " + std::to_string(body.size()) + "\r\n\r\n" + body;
+                return sweb.handle(r);
+            };
+            CHECK_EQ(status(sweb.handle(req("GET", "/api/show"))), 405);
+            CHECK_EQ(status(post(R"({"action":"show.status"})", false)), 403);
+            CHECK_EQ(status(post(R"({"action":"playout.status"})")), 400);
+            const std::string sst = post(R"({"action":"show.status"})");
+            CHECK_EQ(status(sst), 200);
+            CHECK(sst.find("\"ok\":true") != std::string::npos);
+            CHECK(post(R"({"action":"show.override","args":{"on":true}})").find("\"ok\":true") != std::string::npos);
+            CHECK(!dk.actions().call("bus.gain", ga, "mcp").ok);
+            CHECK(post(R"({"action":"bus.gain","args":{"channel":"gary","db":-1}})").find("\"ok\":true") !=
+                  std::string::npos);
+            CHECK(post(R"({"action":"bus.gain","args":{"channel":"gary","db":40}})").find("\"ok\":false") !=
+                  std::string::npos);
+            CHECK(post(R"({"action":"show.override","args":{"on":false}})").find("\"ok\":true") != std::string::npos);
+        }
         std::filesystem::remove_all(sdir);
     }
 

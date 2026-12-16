@@ -80,8 +80,9 @@ endif()
 if(PLAYPLAY_HAVE_CONSOLE)
   install(TARGETS playplay-console RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 endif()
-install(TARGETS playplay-staredit playplay-spot playplay-mesh playplayctl pp playplay-tune playplay-standby RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(TARGETS playplay-staredit playplay-nhtv playplay-spot playplay-mesh playplayctl pp playplay-tune playplay-standby RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES console/share/clock.html DESTINATION ${CMAKE_INSTALL_DATADIR}/playplay/console)
+install(FILES show/pack/after-dark/scene.json DESTINATION ${CMAKE_INSTALL_DATADIR}/playplay/nhtv/after-dark)
 install(FILES console/share/brand/logo.png console/share/brand/login.png console/share/brand/desktop.png
   console/share/brand/icon-automation.png console/share/brand/icon-edit.png console/share/brand/icon-encode.png
   console/share/brand/icon-monitor.png console/share/brand/icon-audio.png
@@ -90,7 +91,7 @@ install(FILES console/share/vapoursynth/_source.py console/share/vapoursynth/tem
   console/share/vapoursynth/upscale-1080.vpy console/share/vapoursynth/deinterlace-bob.vpy
   DESTINATION ${CMAKE_INSTALL_DATADIR}/playplay/vapoursynth)
 if(PLAYPLAY_BUILD_TESTS)
-  install(TARGETS test_console test_heal test_aircheck test_handover test_onair test_command test_tray test_models test_view test_io test_audio test_out_shape test_net test_cast test_atsc test_statmux test_sched test_playout test_edit test_ai test_spot test_mesh test_mesh_connect test_cg test_buses RUNTIME DESTINATION ${PLAYPLAY_LIBEXEC})
+  install(TARGETS test_console test_heal test_aircheck test_handover test_onair test_command test_tray test_models test_view test_io test_audio test_out_shape test_net test_cast test_atsc test_statmux test_sched test_playout test_edit test_ai test_spot test_mesh test_mesh_connect test_cg test_buses test_show_render RUNTIME DESTINATION ${PLAYPLAY_LIBEXEC})
 endif()
 if(PLAYPLAY_BUILD_BENCH)
   install(TARGETS bench_graph bench_gfx RUNTIME DESTINATION ${PLAYPLAY_LIBEXEC})

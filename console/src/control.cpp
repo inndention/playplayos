@@ -24,6 +24,7 @@
 namespace playplay::console {
 
 extern const char* const kControlPage;
+extern const char* const kShowControlPage;
 
 void ControlBus::push(Command c) {
     std::lock_guard<std::mutex> l(m_);
@@ -320,15 +321,42 @@ std::string WebControl::handle(const std::string& full) {
         std::string bmp = bus_.screen_bmp();
         return bmp.empty() ? response(503, "text/plain", "no picture yet\n") : response(200, "image/bmp", bmp);
     }
-    if (path == "/api/cmd") {
-        if (method != "POST")
-            return response(405, "text/plain", "use POST\n", "Allow: POST\r\n");
-        // Only the control page sends this header. A page on another site
-        // can't add it without the browser asking first, which we never allow.
+    // Only the control pages send this header. A page on another site can't
+    // add it without the browser asking first, which we never allow.
+    auto from_our_page = [&req] {
         std::string lower = req;
         for (char& c : lower)
             c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-        if (lower.find("\r\nx-playplay: 1\r\n") == std::string::npos)
+        return lower.find("\r\nx-playplay: 1\r\n") != std::string::npos;
+    };
+    if (method == "GET" && path == "/control")
+        return response(200, "text/html; charset=utf-8", kShowControlPage);
+    if (path == "/api/show") {
+        // The show's operator page: bus.* and show.* actions, as the operator.
+        if (method != "POST")
+            return response(405, "text/plain", "use POST\n", "Allow: POST\r\n");
+        if (!from_our_page())
+            return response(403, "text/plain", "missing X-PlayPlay header\n");
+        if (!actions_)
+            return response(503, "application/json", "{\"ok\":false,\"error\":\"the console's actions are off\"}");
+        const auto v = json::parse(body);
+        const std::string action = v ? (*v)["action"].str() : std::string();
+        if (action.rfind("bus.", 0) != 0 && action.rfind("show.", 0) != 0)
+            return response(400, "application/json", "{\"ok\":false,\"error\":\"only bus.* and show.* here\"}");
+        const json::Value& a = (*v)["args"];
+        const ActionResult r = actions_->call_wait(action, a.is_object() ? a : json::Value::object(), "operator");
+        json::Value out = json::Value::object();
+        out["ok"] = r.ok;
+        if (r.ok)
+            out["result"] = r.value;
+        else
+            out["error"] = r.error;
+        return response(200, "application/json", json::dump(out));
+    }
+    if (path == "/api/cmd") {
+        if (method != "POST")
+            return response(405, "text/plain", "use POST\n", "Allow: POST\r\n");
+        if (!from_our_page())
             return response(403, "text/plain", "missing X-PlayPlay header\n");
         const std::string op = args["op"];
         Command c;
@@ -448,6 +476,28 @@ void WebControl::run() {
     }
 }
 
+namespace {
+
+bool peer_is_local(int fd) {
+    sockaddr_storage ss{};
+    socklen_t len = sizeof ss;
+    if (::getpeername(fd, reinterpret_cast<sockaddr*>(&ss), &len) != 0)
+        return false;
+    if (ss.ss_family == AF_INET) {
+        const auto* a = reinterpret_cast<const sockaddr_in*>(&ss);
+        return (ntohl(a->sin_addr.s_addr) >> 24) == 127;
+    }
+    if (ss.ss_family == AF_INET6) {
+        const auto* a = reinterpret_cast<const sockaddr_in6*>(&ss);
+        if (IN6_IS_ADDR_LOOPBACK(&a->sin6_addr))
+            return true;
+        return IN6_IS_ADDR_V4MAPPED(&a->sin6_addr) && a->sin6_addr.s6_addr[12] == 127;
+    }
+    return false;
+}
+
+} // namespace
+
 void WebControl::serve(int c) {
     timeval tv{2, 0};
     ::setsockopt(c, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
@@ -478,7 +528,14 @@ void WebControl::serve(int c) {
                 req.append(buf, static_cast<std::size_t>(n));
             }
             req.resize(std::min<std::size_t>(req.size(), hend + 4 + want));
-            out = handle(req);
+            // The show's operator page acts as the operator with no token,
+            // so it answers only on this box, whatever address we listen on.
+            const std::size_t sp = req.find(' ');
+            const std::string target = sp == std::string::npos ? std::string() : req.substr(sp + 1, 12);
+            if ((target.rfind("/control", 0) == 0 || target.rfind("/api/show", 0) == 0) && !peer_is_local(c))
+                out = response(403, "text/plain", "the show's control page answers only on this box\n");
+            else
+                out = handle(req);
         }
         std::size_t at = 0;
         while (at < out.size()) {

@@ -191,3 +191,13 @@ endif()
 add_executable(test_buses test_buses.cpp)
 target_link_libraries(test_buses PRIVATE playplay::show playplay_warnings)
 add_test(NAME test_buses COMMAND test_buses)
+
+add_executable(test_show_render test_show_render.cpp)
+target_link_libraries(test_show_render PRIVATE playplay::show playplay_warnings)
+add_test(NAME test_show_render COMMAND test_show_render)
+if(NOT PLAYPLAY_SANITIZE)
+  # The whole 30 s at 1080p60 (docs/nhtv.md, phase 2); too slow with the sanitizers.
+  add_test(NAME nhtv_render_30s COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/nhtv_render_30s.sh
+    $<TARGET_FILE:playplay-nhtv> ${PROJECT_SOURCE_DIR}/show/pack/after-dark/scene.json)
+  set_tests_properties(nhtv_render_30s PROPERTIES TIMEOUT 600)
+endif()

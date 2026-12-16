@@ -87,12 +87,78 @@ the cross-bleed up to -6 dB over 100 ms, and then checks:
 The box's self-test runs it too, and checks that the four sinks are in the
 show's PipeWire.
 
-## Phase 2: compositor and render (next)
+## Phase 2: compositor and render (done)
 
-Layers in a fixed order: set, monitor, rigs (puppets), shader and CG, all
-from code. The operator override panel is at `localhost:8080/control`.
-Acceptance: a 30-second 1080p60 batch render with lip sync driven by the
-ISO stems, the same file on every run.
+The picture is drawn by code from three things only: the scene, the voice
+stems and the frame number. There is no wall clock, no unseeded randomness
+and no generated imagery, so frame 900 is the same picture whether it is
+drawn first, last or alone, on any box.
+
+Layers, back to front (`show/src/scene.cpp`):
+
+1. **Set:** a gradient back wall with light columns, the floor and its edge,
+   drawn once and kept.
+2. **Monitor:** colour bars, a 12-bar level meter of one stem (the radio by
+   default) or a still picture.
+3. **Rigs:** the puppets. Body, collar, neck, ears, head (round or square),
+   hair, eyes that blink at times set by the rig's name and look toward the
+   other host, brows that lift with the voice, and a mouth whose shape comes
+   from the voice. Rigs lower in the frame stand in front.
+4. **Desk:** in front of the rigs.
+5. **Shader:** none, `crt` (scanlines and vignette), `vignette`, or `grain`
+   (seeded by the frame).
+6. **CG:** any PlayPlay CG graphic (`cg::preset` or a file), cued in and out
+   by frame with its own in, hold and out animations.
+
+Shapes are filled with 4 x 4 samples per pixel, worked out row by row from
+the shape's edges, so only edge pixels cost anything; a 1080p frame takes
+about 15 ms on one core.
+
+**Lip sync** (`show/src/lipsync.cpp`): each frame reads exactly the samples
+that play during it (`frame * 48000 * den / num` up to the next frame), the
+same clock the recorder uses, so a mouth can't drift from its voice. The
+frame's loudness sets how far the mouth opens (-50 dB shut, -12 dB wide; it
+opens at once and closes over a few frames). How often the wave crosses zero
+picks the shape: bright sounds (ee, s) go wide, dark ones (oo, oh) go round,
+and the rest open.
+
+**Scenes** are JSON (`show/pack/after-dark/scene.json` is the show pack's):
+`width`, `height`, `fps` (60 or a pair like `[30000, 1001]`), `frames`, and
+`set`, `monitor`, `rigs`, `shader` and `cg` as above. Colours are `#rrggbb`
+or `#rrggbbaa`. A rig names its `stem`: `gary` reads `gary_iso.wav` (or
+`gary.wav`) from the stems folder.
+
+**Batch render** with `playplay-nhtv`:
+
+```sh
+playplay-nhtv demo-stems /tmp/stems                 # made-up voices to try it with
+playplay-nhtv render /usr/share/playplay/nhtv/after-dark/scene.json \
+    --stems /tmp/stems --audio /tmp/stems/bus_tx_main.wav --out after-dark.mp4
+playplay-nhtv render sample --stems /tmp/stems --hash  # no file, just the frames' hash
+playplay-nhtv frame sample --stems /tmp/stems --frame 900 --out f900.png
+```
+
+Video goes to FFmpeg (H.264, with the WAV as AAC under it); a folder ending
+in `/` gets numbered PNGs instead. Nothing is ever written over. Every render
+prints a hash of all its frames, so two renders can be checked for a match.
+On the console the same render runs in the background as `show.render`
+(into `<archive>/renders/`), followed by `show.status` and stopped by
+`show.render.stop`.
+
+**Operator override:** `http://localhost:8080/control` has the override
+button, the live clock and recorder, every channel's fader, the radio's
+bleed, the four bus meters and the render. With the override on, every
+`bus.*` and `show.*` change from an agent, an automation, a linked box or MCP
+is refused until the operator hands the show back; the operator and the `pp`
+command line still work, and reading still works for everyone.
+`show.override` itself is only for people. The page answers only on the box
+itself, whatever address the console listens on.
+
+**Acceptance** (`ctest -R nhtv_render_30s`): the show pack's scene renders
+30 s at 1080p60 (1800 frames) from the stems twice with the same hash, and,
+with FFmpeg, makes the video with sound and every frame. `test_show_render`
+checks the drawing, lip sync to the frame, the same frame in any order,
+mouths open in the picture when their voice speaks, the shaders and CG cues.
 
 ## Phase 3: station ledger
 

@@ -139,6 +139,15 @@ class Actions {
     std::vector<ActionEvent> events_since(std::uint64_t seq) const;
     std::vector<ActionLogLine> log() const; ///< the last 200 calls, oldest first
 
+    /// A check every call passes through after its arguments, on the owner
+    /// thread: it returns why the call is refused ("" lets it run). Used for
+    /// the show's operator override, which no agent can get past.
+    using Gate = std::function<std::string(const std::string& name, const ActionSpec& spec, const std::string& who)>;
+    void set_gate(Gate g);
+    /// Whether `who` is a person: the operator at the console, or the command
+    /// line and API with the token. Agents, automations, links and MCP aren't.
+    static bool trusted(const std::string& who) noexcept;
+
   private:
     struct Entry {
         ActionSpec spec;
@@ -154,6 +163,7 @@ class Actions {
     std::uint64_t seq_ = 0;
     std::thread::id owner_;
     int depth_ = 0; ///< calls inside calls (a listener calling an action)
+    Gate gate_;
 };
 
 /// The model's side of a conversation with the assistant protocol: a reply
