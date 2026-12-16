@@ -145,8 +145,12 @@ void topology() {
     CHECK(read_topology(root + "/missing").empty());
     std::filesystem::remove_all(root);
 
-    // This machine reads.
-    CHECK(!read_topology().empty());
+    // This machine reads, where /sys shows its CPUs (an image build's
+    // sandbox may not).
+    if (std::ifstream("/sys/devices/system/cpu/online").good())
+        CHECK(!read_topology().empty());
+    else
+        std::printf("skip: this sandbox shows no CPUs in /sys\n");
 }
 
 void threads() {

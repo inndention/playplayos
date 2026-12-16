@@ -5,6 +5,7 @@
 // decisions, and (with --standby PATH) the standby engine program sending
 // filler over UDP on loopback while a made-up console is down.
 #include "check.hpp"
+#include "loopback.hpp"
 #include "playplay/console/heal.hpp"
 #include "playplay/console/standby.hpp"
 #include "playplay/core/airlink.hpp"
@@ -339,7 +340,10 @@ int main(int argc, char** argv) {
     const std::string dir = d;
     if (argc == 3 && std::string(argv[1]) == "--standby") {
 #ifdef PLAYPLAY_CAST_HAVE_ENCODER
-        standby_program(argv[2], dir);
+        if (playplay::check::loopback_ok())
+            standby_program(argv[2], dir);
+        else
+            std::puts("skip: loopback is down here, so the standby engine's outputs were not checked");
 #else
         std::puts("skipped: this build has no H.264 encoder");
 #endif
