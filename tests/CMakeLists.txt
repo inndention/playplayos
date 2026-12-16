@@ -166,3 +166,11 @@ add_test(NAME test_tune COMMAND test_tune $<TARGET_FILE:playplay-tune>)
 add_executable(test_cache test_cache.cpp)
 target_link_libraries(test_cache PRIVATE playplay::sched playplay_warnings)
 add_test(NAME test_cache COMMAND test_cache)
+
+# The desktop's window-share tool, without a desktop.
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_Interpreter_FOUND)
+  add_test(NAME test_window_share
+           COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/test_window_share.py
+                   ${PROJECT_SOURCE_DIR}/tools/playplay-window-share)
+endif()

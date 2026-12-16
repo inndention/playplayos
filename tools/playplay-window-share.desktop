@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Share a Window with PlayPlay
+GenericName=Window to camera input
+Comment=Pick a window; the PlayPlay console gets it as a camera input, kept across restarts
+Exec=playplay-window-share add
+Icon=playplay
+Terminal=false
+Categories=AudioVideo;Video;
+Keywords=playplay;share;window;capture;input;camera;browser;

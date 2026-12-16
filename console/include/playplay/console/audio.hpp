@@ -23,6 +23,15 @@ namespace playplay::console {
 inline constexpr int kFollowAlways = -1;
 inline constexpr int kFollowOff = -2;
 inline constexpr int kFollowNone = -3; ///< not a follow name
+
+/// The loopback sound card (snd-aloop, id PlayPlay). Sound played into its
+/// first device comes out of its second, so other programs on the box hear
+/// program sound as a microphone, and what they play into the other side
+/// can be a PlayPlay input.
+inline constexpr const char* kVirtualMicOut = "hw:PlayPlay,0,0"; ///< programs record it as hw:PlayPlay,1,0
+inline constexpr const char* kAppSoundIn = "hw:PlayPlay,1,1";    ///< programs play into hw:PlayPlay,0,1
+/// The loopback card is there (in /proc/asound by its id).
+bool virtual_sound_ready(const std::string& asound_root = "/proc/asound");
 int audio_follow_code(std::string_view s) noexcept;
 
 /// An ALSA device name a person could type: default, hw:1,0,
@@ -66,6 +75,7 @@ struct AudioInInfo {
 
 struct AudioStatus {
     std::string program_out, monitor_out;
+    std::string virtual_out; ///< the virtual microphone other programs record from, or "off"
     std::string state; ///< "idle" (no inputs), "playing", "failed: why"
     float peak = 0;    ///< program sound, the last tenth of a second
     std::vector<AudioInInfo> inputs;
@@ -90,8 +100,9 @@ class AudioHub {
     void stop();
 
     AudioStatus status() const;
-    /// Where program sound goes ("program") or the monitor ("monitor"):
-    /// a playback device, or "off".
+    /// Where program sound goes ("program"), the monitor ("monitor") or the
+    /// virtual microphone ("virtual", normally kVirtualMicOut): a playback
+    /// device, or "off".
     bool set_out(const std::string& role, const std::string& device, std::string* error = nullptr);
     bool add_input(AudioInConfig c, std::string* error = nullptr);
     bool remove_input(const std::string& device);

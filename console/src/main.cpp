@@ -377,6 +377,7 @@ int main(int argc, char** argv) {
     net_opt.network = snapshot.empty();
     NetHub net(net_opt);
     io_opt.stream_url = [&net](const VideoDevice& d) { return net.stream_url(d); };
+    V4l2Loopback cams; // before io, so it outlives the outputs that use it
     IoHub io(io_opt);
     io.attach(sw.cameras());
     // Sound cards and microphones; the playout's sound goes to the program card.
@@ -588,6 +589,10 @@ int main(int argc, char** argv) {
     // Other screens on the card can be display outputs.
     if (screen.ok())
         io.attach_displays(&screen);
+    // PlayPlay's loopback cameras (v4l2loopback) can be virtual outputs:
+    // other programs on this box see them as webcams.
+    if (!cams.all().empty())
+        io.attach_virtual(&cams);
     io.start();
     audio.start();
     desk.start_aircheck();

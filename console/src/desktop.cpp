@@ -4008,6 +4008,7 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
                   kind == "file"      ? "File name"
                   : kind == "ndi"     ? "NDI name (empty: PlayPlay and the output's name)"
                   : kind == "display" ? "Screen, e.g. HDMI-A-2 (empty: the first spare one)"
+                  : kind == "virtual" ? "Camera, e.g. PlayPlay Out 1 (empty: the first free one)"
                                       : "Host:port");
             x += tw2 + m;
             field({x, y, rw2, bh}, IoOutRate, "kb/s (6000)");
@@ -4020,6 +4021,15 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
                     have += (have.empty() ? "" : ", ") + scr;
                 put(sf, m, y, have.empty() ? "No spare screen is plugged in. Plug one into this computer to use it as an output."
                                            : "Spare screens: " + have,
+                    have.empty() ? kAccent : kDim);
+                y += lh + gap;
+            } else if (kind == "virtual") {
+                std::string have;
+                for (const auto& c : iv.cams)
+                    have += (have.empty() ? "" : ", ") + c;
+                put(sf, m, y,
+                    have.empty() ? "No free virtual camera. Each one shows up in other programs as a webcam."
+                                 : "Free virtual cameras (other programs see them as webcams): " + have,
                     have.empty() ? kAccent : kDim);
                 y += lh + gap;
             }
@@ -4035,8 +4045,11 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
                 const std::uint32_t ox = ox0;
                 char mb[32];
                 std::snprintf(mb, sizeof mb, "%.1f MB", double(o.bytes) / 1e6);
-                const bool encoded = o.cfg.kind != "ndi" && o.cfg.kind != "display";
-                const std::string target = o.cfg.kind == "display" && o.cfg.target.empty() ? "first spare screen" : o.cfg.target;
+                const bool encoded = o.cfg.kind != "ndi" && o.cfg.kind != "display" && o.cfg.kind != "virtual";
+                const std::string target = !o.cfg.target.empty()        ? o.cfg.target
+                                           : o.cfg.kind == "display" ? "first spare screen"
+                                           : o.cfg.kind == "virtual" ? "first free camera"
+                                                                     : o.cfg.target;
                 const std::string line = o.cfg.name + "  " + o.cfg.kind + " " + target + "  " +
                                          (encoded ? std::to_string(o.cfg.kbps) + " kb/s  " : std::string()) + o.state +
                                          (o.bytes && encoded ? std::string("  ") + mb : "");
@@ -4144,6 +4157,27 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
                     }
                     if (!shown_cards)
                         row_text(x, room_left(x, VW), "No sound card found on this box.", kFaint);
+                    y += bh + gap;
+                }
+                if (iv.virtual_sound && y + bh < status_y) {
+                    // The loopback card: program sound out to other programs, theirs in.
+                    const bool vm = !as.virtual_out.empty() && as.virtual_out != "off";
+                    bool app_in = false;
+                    for (const auto& in : as.inputs)
+                        app_in = app_in || in.cfg.device == kAppSoundIn;
+                    const std::string l1 = vm ? "Apps hear program: on" : "Apps hear program: off";
+                    const std::string l2 = "Add sound from apps";
+                    const std::uint32_t w1 = wide(l1), w2b = wide(l2);
+                    std::uint32_t x = m;
+                    button({x, y, w1, bh}, l1, Act::IoBtn, 4700, "sound.virtual_mic",
+                           vm ? std::optional<Colour>(shade(kGreen, 70)) : std::nullopt);
+                    x += w1 + gap;
+                    if (!app_in && x + w2b + m < VW) {
+                        button({x, y, w2b, bh}, l2, Act::IoBtn, 4701, "sound.app_sound");
+                        x += w2b + gap;
+                    }
+                    row_text(x, room_left(x, VW), "Programs record hw:PlayPlay,1,0 and play into hw:PlayPlay,0,1",
+                             kFaint);
                     y += bh + gap;
                 }
                 if (y + lh < status_y) {

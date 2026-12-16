@@ -243,6 +243,10 @@ std::vector<VideoDevice> scan_video(const ScanRoots& r, bool query) {
             d.capture = idx.empty() || idx == "0";
         if (d.name.empty())
             d.name = n;
+        // The console's own virtual cameras: what it writes there isn't a camera
+        // to take back in (that would show its own output inside itself).
+        if (d.name.rfind("PlayPlay Out", 0) == 0)
+            d.capture = false;
         d.id = port.empty() ? device_id(d.name) : port;
         out.push_back(std::move(d));
     }
@@ -577,7 +581,7 @@ int pick_crtc(const std::vector<std::uint32_t>& possible, std::uint32_t used) no
 }
 
 const std::vector<std::string>& output_kinds() {
-    static const std::vector<std::string> k = {"udp", "file", "srt", "rtmp", "ndi", "display"};
+    static const std::vector<std::string> k = {"udp", "file", "srt", "rtmp", "ndi", "display", "virtual"};
     return k;
 }
 

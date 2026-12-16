@@ -94,6 +94,16 @@ if [ -d /usr/share/plasma ]; then
         fail=1
     fi
 fi
+# Virtual cameras and the loopback sound card, on an installed image.
+if [ -f /etc/modprobe.d/playplay-virtual.conf ]; then
+    cams=$(grep -l "^PlayPlay Out" /sys/class/video4linux/video*/name 2>/dev/null | wc -l)
+    if [ "$cams" -ge 1 ] && [ -e /proc/asound/PlayPlay ]; then
+        echo "  pass  virtual cameras ($cams) and virtual microphone"
+    else
+        echo "  FAIL  virtual devices: $cams PlayPlay cameras, loopback sound card $([ -e /proc/asound/PlayPlay ] && echo found || echo missing)"
+        fail=1
+    fi
+fi
 timeout "$limit" "$dir/bench_gfx" 100 >"$out/selftest-gfx.json" && cat "$out/selftest-gfx.json"
 timeout "$limit" "$dir/bench_graph" 200000 >"$out/selftest.json"
 cat "$out/selftest.json"

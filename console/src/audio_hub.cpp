@@ -61,6 +61,11 @@ bool audio_device_ok(std::string_view s) noexcept {
     return true;
 }
 
+bool virtual_sound_ready(const std::string& asound_root) {
+    std::error_code ec;
+    return fs::exists(fs::path(asound_root) / "PlayPlay", ec);
+}
+
 std::string audio_shared_pcm(const std::string& dev) {
     for (const char* pre : {"hw:", "plughw:"}) {
         const std::string_view p(pre);
@@ -284,7 +289,7 @@ struct AudioHub::Impl {
     std::size_t block_samples = 0; // per block, both channels
 
     mutable std::mutex m;
-    std::string program_out = "default", monitor_out = "off";
+    std::string program_out = "default", monitor_out = "off", virtual_out = "off";
     std::string state = "idle";
     std::atomic<float> peak{0};
 
@@ -423,29 +428,30 @@ struct AudioHub::Impl {
         pthread_sigmask(SIG_BLOCK, &pipe_set, nullptr);
         std::vector<std::int32_t> acc(block_samples);
         std::vector<std::int16_t> out(block_samples), blk;
-        Child players[2];
-        std::string devs[2];
+        Child players[3]; // program, monitor, the virtual microphone
+        std::string devs[3];
         std::uint64_t seen_gen = ~0ull;
         std::int64_t retry_at = 0;
         const std::int64_t period = std::int64_t(o.block_ms) * 1'000'000;
         std::int64_t next = mono_ns();
         float hold = 0;
         while (!quit.load()) {
-            std::string want[2];
+            std::string want[3];
             std::size_t n_ins = 0;
             {
                 std::lock_guard<std::mutex> l(m);
                 want[0] = program_out;
                 want[1] = monitor_out == program_out ? "off" : monitor_out;
+                want[2] = virtual_out == program_out || virtual_out == monitor_out ? "off" : virtual_out;
                 n_ins = ins.size();
             }
-            const bool idle = n_ins == 0 || (want[0] == "off" && want[1] == "off");
+            const bool idle = n_ins == 0 || (want[0] == "off" && want[1] == "off" && want[2] == "off");
             if (idle) {
                 // Nothing to mix: leave the cards to the playout.
                 for (auto& p : players)
                     p.end();
-                devs[0].clear();
-                devs[1].clear();
+                for (auto& d : devs)
+                    d.clear();
                 set_state("idle");
                 peak.store(0);
                 for (int i = 0; i < 10 && !quit.load(); ++i)
@@ -459,7 +465,7 @@ struct AudioHub::Impl {
                 seen_gen = g;
                 retry_at = 0;
                 std::string why;
-                for (int k = 0; k < 2; ++k) {
+                for (int k = 0; k < 3; ++k) {
                     if (players[k].pid > 0 && devs[k] == want[k])
                         continue;
                     players[k].end();
@@ -498,7 +504,7 @@ struct AudioHub::Impl {
             clip_s16(acc.data(), out.data(), block_samples);
             hold = std::max(hold * 0.97f, peak_s16(out.data(), out.size()));
             peak.store(hold);
-            for (int k = 0; k < 2; ++k) {
+            for (int k = 0; k < 3; ++k) {
                 if (players[k].fd < 0)
                     continue;
                 players[k].drain_stderr();
@@ -561,6 +567,8 @@ struct AudioHub::Impl {
                 program_out = v;
             else if (k == "monitor_out" && (v == "off" || audio_device_ok(v)))
                 monitor_out = v;
+            else if (k == "virtual_out" && (v == "off" || audio_device_ok(v)))
+                virtual_out = v;
             else if (k == "in") {
                 std::vector<std::string> parts;
                 std::stringstream ss(v);
@@ -587,6 +595,7 @@ struct AudioHub::Impl {
         s << "# PlayPlay OS sound inputs and outputs. The I/O window writes this file.\n";
         s << "program_out = " << program_out << "\n";
         s << "monitor_out = " << monitor_out << "\n";
+        s << "virtual_out = " << virtual_out << "\n";
         for (const auto& x : ins)
             s << "in = " << x->cfg.device << " | " << x->cfg.follow << " | " << x->cfg.gain_db << "\n";
         std::error_code ec;
@@ -656,6 +665,7 @@ AudioStatus AudioHub::status() const {
     AudioStatus s;
     s.program_out = i.program_out;
     s.monitor_out = i.monitor_out;
+    s.virtual_out = i.virtual_out;
     s.state = i.started ? i.state : "off";
     s.peak = i.peak.load();
     for (const auto& x : i.ins)
@@ -674,13 +684,13 @@ bool AudioHub::set_out(const std::string& role, const std::string& device, std::
             *error = std::move(why);
         return false;
     };
-    if (role != "program" && role != "monitor")
-        return bad("the role is program or monitor");
+    if (role != "program" && role != "monitor" && role != "virtual")
+        return bad("the role is program, monitor or virtual");
     if (device != "off" && !audio_device_ok(device))
         return bad("give a sound device like default or hw:1,0, or off");
     Impl& i = *impl_;
     std::lock_guard<std::mutex> l(i.m);
-    (role == "program" ? i.program_out : i.monitor_out) = device;
+    (role == "program" ? i.program_out : role == "monitor" ? i.monitor_out : i.virtual_out) = device;
     i.save();
     i.gen.fetch_add(1);
     return true;

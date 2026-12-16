@@ -123,8 +123,8 @@ bool reads_as_surface(const InputDevice& d) {
 bool output_kind_built(const std::string& kind) {
     if (kind == "ndi")
         return ndi_available();
-    if (kind == "display")
-        return true; // it needs a spare screen, checked when it starts
+    if (kind == "display" || kind == "virtual")
+        return true; // it needs a spare screen or camera, checked when it starts
 #ifdef PLAYPLAY_CAST_HAVE_ENCODER
     return kind == "udp" || kind == "file";
 #else
@@ -197,6 +197,7 @@ struct IoHub::Impl {
     };
     std::vector<std::unique_ptr<Out>> outs;
     DisplayHeads* displays = nullptr;
+    VirtualCams* vcams = nullptr;
     std::mutex pic_m; // the engine only ever try-locks it
     std::vector<std::shared_ptr<PicMail>> pic_mails;
     std::atomic<int> pic_live{0};
@@ -982,23 +983,25 @@ struct IoHub::Impl {
     }
 
     /// Outputs that read an encoder's feed (the others take pictures by mail).
-    static bool uses_feed(const std::string& kind) { return kind != "ndi" && kind != "display"; }
+    static bool uses_feed(const std::string& kind) { return kind != "ndi" && kind != "display" && kind != "virtual"; }
 
     void run_display_output(Out* x) {
         auto set_state = [&](std::string st) {
             std::lock_guard<std::mutex> l(m);
             x->state = std::move(st);
         };
-        DisplayHeads* heads = displays;
+        const bool cam = x->cfg.kind == "virtual";
+        DisplayHeads* heads = cam ? static_cast<DisplayHeads*>(vcams) : displays;
+        const std::string verb = cam ? "sending to " : "showing on ";
         std::string screen = x->cfg.target, err;
         if (!heads) {
-            set_state("failed: this console has no spare screens");
+            set_state(cam ? "failed: this console has no virtual cameras" : "failed: this console has no spare screens");
             return;
         }
         if (screen.empty()) {
             const auto spare = heads->spare();
             if (spare.empty()) {
-                set_state("failed: no spare screen is plugged in");
+                set_state(cam ? "failed: every virtual camera is in use" : "failed: no spare screen is plugged in");
                 return;
             }
             screen = spare.front();
@@ -1015,7 +1018,7 @@ struct IoHub::Impl {
             pic_mails.push_back(mail);
             pic_live.store(int(pic_mails.size()));
         }
-        set_state("showing on " + screen);
+        set_state(verb + screen);
         std::vector<std::uint8_t> pic;
         Frame f;
         bool showing = true;
@@ -1037,7 +1040,9 @@ struct IoHub::Impl {
             const bool ok = heads->show_head(screen, f);
             if (ok != showing) {
                 showing = ok;
-                set_state(ok ? "showing on " + screen : "waiting for " + screen + " (another program has the screens)");
+                set_state(ok    ? verb + screen
+                          : cam ? "waiting for " + screen + " (it stopped taking pictures)"
+                                : "waiting for " + screen + " (another program has the screens)");
             }
             if (ok)
                 x->bytes.fetch_add(pic.size());
@@ -1064,19 +1069,22 @@ struct IoHub::Impl {
             x->th = std::thread([this, x] { playplay::core::set_thread_tier(playplay::core::Tier::Air); run_ndi_output(x); });
             return true;
         }
-        if (x->cfg.kind == "display") {
-            if (!displays) {
+        if (x->cfg.kind == "display" || x->cfg.kind == "virtual") {
+            const bool cam = x->cfg.kind == "virtual";
+            if (cam ? !vcams : !displays) {
                 if (error)
-                    *error = "this console has no spare screens (display outputs need one)";
+                    *error = cam ? "this console has no virtual cameras (the v4l2loopback module isn't loaded)"
+                                 : "this console has no spare screens (display outputs need one)";
                 return false;
             }
             {
                 std::lock_guard<std::mutex> l(m);
                 for (auto& y : outs)
-                    if (y.get() != x && y->th.joinable() && y->cfg.kind == "display" && y->cfg.target == x->cfg.target) {
+                    if (y.get() != x && y->th.joinable() && y->cfg.kind == x->cfg.kind && y->cfg.target == x->cfg.target) {
                         if (error)
-                            *error = y->cfg.name + " is already showing on " +
-                                     (x->cfg.target.empty() ? std::string("the spare screen") : x->cfg.target);
+                            *error = y->cfg.name + (cam ? " is already sending to " : " is already showing on ") +
+                                     (x->cfg.target.empty() ? std::string(cam ? "the free camera" : "the spare screen")
+                                                            : x->cfg.target);
                         return false;
                     }
             }
@@ -1131,6 +1139,7 @@ void IoHub::attach(std::vector<CameraSource*> srcs) {
 }
 
 void IoHub::attach_displays(DisplayHeads* heads) noexcept { impl_->displays = heads; }
+void IoHub::attach_virtual(VirtualCams* cams) noexcept { impl_->vcams = cams; }
 
 void IoHub::start() {
     Impl& i = *impl_;
@@ -1480,10 +1489,34 @@ bool IoHub::add_output(OutputConfig c, std::string* error) {
         if (!std::isalnum(static_cast<unsigned char>(ch)) && ch != ' ' && ch != '-' && ch != '_')
             return bad("a name has letters, digits, spaces, - and _ only");
     if (std::find(output_kinds().begin(), output_kinds().end(), c.kind) == output_kinds().end())
-        return bad("the kind is one of udp, file, srt, rtmp, ndi or display");
-    if (c.kind != "udp" && c.kind != "file" && c.kind != "ndi" && c.kind != "display")
-        return bad(c.kind + " output isn't built yet (UDP, file, NDI and display are)");
-    if (c.kind == "display") {
+        return bad("the kind is one of udp, file, srt, rtmp, ndi, display or virtual");
+    if (c.kind != "udp" && c.kind != "file" && c.kind != "ndi" && c.kind != "display" && c.kind != "virtual")
+        return bad(c.kind + " output isn't built yet (UDP, file, NDI, display and virtual are)");
+    if (c.kind == "virtual") {
+        if (!i.vcams)
+            return bad("this console has no virtual cameras (the v4l2loopback module isn't loaded)");
+        if (c.target.size() > 32)
+            return bad("a virtual camera's name is up to 32 letters, like PlayPlay Out 1");
+        for (char ch : c.target)
+            if (!std::isalnum(static_cast<unsigned char>(ch)) && ch != ' ' && ch != '-')
+                return bad("a virtual camera's name has letters, digits, spaces and - only");
+        if (!c.target.empty()) {
+            const auto spare = i.vcams->spare();
+            bool in_use = false; // by another output: fine to add, it can't run at the same time
+            {
+                std::lock_guard<std::mutex> l(i.m);
+                for (const auto& y : i.outs)
+                    in_use = in_use || (y->cfg.kind == "virtual" && y->cfg.target == c.target);
+            }
+            if (!in_use && std::find(spare.begin(), spare.end(), c.target) == spare.end()) {
+                std::string have;
+                for (const auto& n : spare)
+                    have += (have.empty() ? "" : ", ") + n;
+                return bad("there is no free virtual camera called " + c.target +
+                           (have.empty() ? std::string(" (all are in use)") : " (there is " + have + ")"));
+            }
+        }
+    } else if (c.kind == "display") {
         if (!i.displays)
             return bad("this console has no spare screens (display outputs need one)");
         if (c.target.size() > 32)
@@ -1546,6 +1579,10 @@ bool IoHub::add_output(OutputConfig c, std::string* error) {
 
 std::vector<std::string> IoHub::spare_screens() const {
     return impl_->displays ? impl_->displays->spare() : std::vector<std::string>{};
+}
+
+std::vector<std::string> IoHub::spare_virtual() const {
+    return impl_->vcams ? impl_->vcams->spare() : std::vector<std::string>{};
 }
 
 bool IoHub::set_output(const std::string& name, bool on, std::string* error) {

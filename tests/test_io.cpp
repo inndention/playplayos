@@ -81,8 +81,9 @@ std::string input_block(const char* bus, const char* vendor, const char* name, c
            key + "\nB: REL=" + rel + "\n\n";
 }
 
-// Screens for display outputs, standing in for the console's DRM card.
-struct FakeHeads final : DisplayHeads {
+// Screens for display outputs, standing in for the console's DRM card
+// (and, as FakeCams, the loopback virtual cameras).
+template <class Base> struct FakeOut final : Base {
     std::mutex m;
     std::vector<std::string> plugged{"HDMI-A-2", "DP-1"};
     std::vector<std::string> open;
@@ -90,9 +91,14 @@ struct FakeHeads final : DisplayHeads {
     std::uint32_t w = 0, h = 0;
     std::uint8_t first = 0;
     bool desktop_has_screens = false;
+    bool hide_open = false; // spare() leaves out the open ones, as the loopback cameras do
     std::vector<std::string> spare() override {
         std::lock_guard<std::mutex> l(m);
-        return plugged;
+        std::vector<std::string> out;
+        for (const auto& n : plugged)
+            if (!hide_open || std::find(open.begin(), open.end(), n) == open.end())
+                out.push_back(n);
+        return out;
     }
     bool open_head(const std::string& name, std::string* error) override {
         std::lock_guard<std::mutex> l(m);
@@ -124,6 +130,8 @@ struct FakeHeads final : DisplayHeads {
         return shown;
     }
 };
+using FakeHeads = FakeOut<DisplayHeads>;
+using FakeCams = FakeOut<VirtualCams>;
 
 std::string state_of(const IoHub& hub, const std::string& name) {
     for (const auto& x : hub.outputs())
@@ -554,6 +562,93 @@ int main() {
         hub.stop();
     }
 
+    // --- virtual outputs: a picture other programs open as a webcam
+    {
+        std::string err;
+        IoHub::Options od = o;
+        od.conf.clear();
+        IoHub hub(od);
+        OutputConfig cam{"to apps", "virtual", "PlayPlay Out 1", 0, false};
+        CHECK(!hub.add_output(cam, &err) && err.find("v4l2loopback") != std::string::npos);
+        CHECK(hub.spare_virtual().empty());
+        FakeCams cams;
+        cams.plugged = {"PlayPlay Out 1", "PlayPlay Out 2"};
+        cams.hide_open = true;
+        hub.attach_virtual(&cams);
+        CHECK(hub.spare_virtual().size() == 2);
+        OutputConfig bad = cam;
+        bad.target = "PlayPlay Out 9";
+        CHECK(!hub.add_output(bad, &err) && err.find("PlayPlay Out 2") != std::string::npos);
+        bad.target = "Out/1";
+        CHECK(!hub.add_output(bad, &err));
+        CHECK(hub.add_output(cam, &err)); // no bitrate needed
+        hub.start();
+        CHECK(hub.set_output("to apps", true, &err));
+        CHECK(wait_for([&] { return state_of(hub, "to apps") == "sending to PlayPlay Out 1"; }));
+        core::FramePool pool(video, 6);
+        CHECK(wait_for([&] {
+            FrameRef p = pool.acquire();
+            if (p)
+                std::memset(p->data, 0x51, std::size_t(p->stride) * p->desc.height);
+            hub.offer(p);
+            return cams.shows() > 0;
+        }));
+        {
+            std::lock_guard<std::mutex> l(cams.m);
+            CHECK(cams.w == video.width && cams.h == video.height && cams.first == 0x51);
+        }
+        // The same camera can't take two outputs; empty takes the next free one.
+        OutputConfig twin = cam;
+        twin.name = "twin";
+        CHECK(hub.add_output(twin, &err));
+        CHECK(!hub.set_output("twin", true, &err) && err.find("to apps") != std::string::npos);
+        OutputConfig any{"any", "virtual", "", 0, false};
+        CHECK(hub.add_output(any, &err));
+        CHECK(hub.set_output("any", true, &err));
+        CHECK(wait_for([&] { return state_of(hub, "any") == "sending to PlayPlay Out 2"; }));
+        CHECK(hub.set_output("any", false, &err));
+        CHECK(hub.set_output("to apps", false, &err));
+        {
+            std::lock_guard<std::mutex> l(cams.m);
+            CHECK(cams.open.empty());
+        }
+        hub.stop();
+    }
+
+    // --- the real loopback cameras, found by their label
+    {
+        const fs::path sys = root / "v4l", dev = root / "vdev";
+        auto cam_dir = [&](const std::string& node, const std::string& label) {
+            fs::create_directories(sys / node);
+            std::ofstream(sys / node / "name") << label << "\n";
+            std::ofstream(dev / node) << "";
+        };
+        fs::create_directories(dev);
+        cam_dir("video40", "PlayPlay Out 1");
+        cam_dir("video41", "PlayPlay Out 2");
+        cam_dir("video0", "USB Camera");
+        cam_dir("videoX", "PlayPlay Out 9");
+        V4l2Loopback lb(sys.string(), dev.string());
+        CHECK(lb.all() == (std::vector<std::string>{"PlayPlay Out 1", "PlayPlay Out 2"}));
+        std::string err;
+        CHECK(!lb.open_head("USB Camera", &err) && err.find("no virtual camera") != std::string::npos);
+        CHECK(lb.open_head("PlayPlay Out 2", &err));
+        CHECK(lb.spare() == std::vector<std::string>{"PlayPlay Out 1"});
+        CHECK(!lb.open_head("PlayPlay Out 2", &err) && err.find("already") != std::string::npos);
+        core::FramePool pool(video, 1);
+        FrameRef p = pool.acquire();
+        CHECK(p && !lb.show_head("PlayPlay Out 2", *p)); // a plain file takes no format
+        lb.close_head("PlayPlay Out 2");
+        CHECK(lb.spare().size() == 2);
+        // As cameras: the console's own outputs aren't inputs; shared windows are.
+        write(root / "vsys/class/video4linux/video40/name", "PlayPlay Out 1\n");
+        write(root / "vsys/class/video4linux/video44/name", "PlayPlay Window 1\n");
+        const auto seen = scan_video(ScanRoots{(root / "vsys").string(), R.proc, dev.string()}, false);
+        CHECK(seen.size() == 2);
+        if (seen.size() == 2)
+            CHECK(!seen[0].capture && seen[1].capture && seen[1].name == "PlayPlay Window 1");
+    }
+
     // --- the I/O window and the io.* actions
     {
         CameraSource cam1("CAM 1", video), cam2("CAM 2", video);
@@ -692,6 +787,8 @@ int main() {
             if (as.inputs.size() == 1)
                 CHECK(as.inputs[0].cfg.follow == "input:4" && as.inputs[0].cfg.gain_db == -6);
         }
+        fs::create_directories(root / "asound/PlayPlay"); // the loopback card
+        CHECK(a.call("io.virtual_cameras", json::Value::object(), "test").ok);
         CHECK(click(d, "inputs and outputs.tab.sound"));
         d.draw(*canvas, sw, st);
         CHECK(click(d, "inputs and outputs.sound.program.hw:0,0"));
@@ -714,6 +811,26 @@ int main() {
         d.draw(*canvas, sw, st);
         CHECK(click(d, "inputs and outputs.sound.monitor.off"));
         CHECK(audio.status().monitor_out == "off");
+        // The loopback card: other programs hear program sound, and theirs comes in.
+        d.draw(*canvas, sw, st);
+        CHECK(click(d, "inputs and outputs.sound.virtual_mic"));
+        CHECK(audio.status().virtual_out == kVirtualMicOut);
+        d.draw(*canvas, sw, st);
+        CHECK(click(d, "inputs and outputs.sound.app_sound"));
+        {
+            const AudioStatus as = audio.status();
+            CHECK(as.inputs.size() == 2 && as.inputs.back().cfg.device == kAppSoundIn);
+        }
+        {
+            std::ifstream f(ao.conf);
+            const std::string conf((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+            CHECK(conf.find("virtual_out = hw:PlayPlay,0,0") != std::string::npos);
+        }
+        d.draw(*canvas, sw, st);
+        CHECK(click(d, "inputs and outputs.sound.virtual_mic"));
+        CHECK(audio.status().virtual_out == "off");
+        CHECK(!a.call("io.audio_out", obj(R"({"role":"studio","device":"hw:0,3"})"), "test").ok);
+        CHECK(a.call("io.audio_remove", obj(R"({"device":"hw:PlayPlay,1,1"})"), "test").ok);
         CHECK(a.call("io.audio_remove", obj(R"({"device":"hw:0,0"})"), "test").ok);
         CHECK(!a.call("io.audio_remove", obj(R"({"device":"hw:0,0"})"), "test").ok);
         d.attach_audio(nullptr);

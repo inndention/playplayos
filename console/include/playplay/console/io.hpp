@@ -263,6 +263,32 @@ struct DisplayHeads {
     virtual void close_head(const std::string& name) = 0;
 };
 
+/// Virtual cameras other programs open as an ordinary webcam (OBS, a
+/// browser, a video call), made by the v4l2loopback module. Named by their
+/// label ("PlayPlay Out 1"); spare() lists the ones no output is using.
+/// show_head sends the picture at its own size (no fitting).
+struct VirtualCams : DisplayHeads {};
+
+/// The real ones: /sys/class/video4linux/video*/name says which devices are
+/// PlayPlay's loopback cameras, and pictures are written to /dev/videoN.
+class V4l2Loopback final : public VirtualCams {
+public:
+    explicit V4l2Loopback(std::string sys_root = "/sys/class/video4linux", std::string dev_root = "/dev");
+    ~V4l2Loopback() override;
+    V4l2Loopback(const V4l2Loopback&) = delete;
+    V4l2Loopback& operator=(const V4l2Loopback&) = delete;
+    /// Every PlayPlay loopback camera, open or not, by label.
+    std::vector<std::string> all();
+    std::vector<std::string> spare() override;
+    bool open_head(const std::string& name, std::string* error) override;
+    bool show_head(const std::string& name, const core::Frame& picture) override;
+    void close_head(const std::string& name) override;
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
+
 /// A screen connector's name as the kernel prints it ("HDMI-A-2") from its
 /// DRM type and number.
 std::string drm_connector_name(std::uint32_t type, std::uint32_t type_id);
@@ -300,6 +326,9 @@ class IoHub {
     /// Spare screens for display outputs (before start(); stop() before
     /// they go away). Without them display outputs can't be added.
     void attach_displays(DisplayHeads* heads) noexcept;
+    /// Virtual cameras for virtual outputs (before start(); stop() before
+    /// they go away). Without them virtual outputs can't be added.
+    void attach_virtual(VirtualCams* cams) noexcept;
     void start();
     void stop();
     /// Engine thread: program, once a frame (for the outputs).
@@ -351,6 +380,8 @@ class IoHub {
     static bool encoder() noexcept;
     /// Spare screens a display output can use (empty without any).
     std::vector<std::string> spare_screens() const;
+    /// Virtual cameras no output is using (empty without attach_virtual).
+    std::vector<std::string> spare_virtual() const;
 
     // The aircheck: a rolling recording of program (see aircheck.hpp).
     struct AircheckStatus {

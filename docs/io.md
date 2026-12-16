@@ -128,6 +128,11 @@ An output sends the programme out. Built now:
   the screens it waits, and shows again when the console takes them back.
   One output per screen; each screen needs a display controller of its own
   on the card.
+- **virtual**: a virtual camera that every other program on the box (a
+  browser, OBS, a video call) lists as a webcam. The target is the camera's
+  name, `PlayPlay Out 1` to `PlayPlay Out 4` (empty: the first free one). The
+  picture goes out at the source's own size. See "Virtual cameras and the
+  virtual microphone" below.
 
 SRT and RTMP outputs are listed but refused until they are built.
 
@@ -141,8 +146,8 @@ for each source, and the lit cell is what that output carries. A running
 output restarts on its new source; nothing else on air changes.
 
 Streams and recordings of the same source share one encoder, and up to six
-sources can be encoded at once. NDI and display outputs copy their source
-directly, so they don't count toward that. A routed input has to be the programme's size;
+sources can be encoded at once. NDI, display and virtual outputs copy their
+source directly, so they don't count toward that. A routed input has to be the programme's size;
 the switcher's inputs always are.
 
 ## Sound
@@ -170,6 +175,53 @@ playout plays.
 
 Up to 16 inputs can be added. `PLAYPLAY_PLAYOUT_AUDIO` (`alsa:DEVICE`,
 `pulse` or `off`) still overrides where the playout's sound goes.
+
+## Virtual cameras and the virtual microphone
+
+The image loads two kernel modules at boot (`/etc/modules-load.d/playplay-virtual.conf`):
+
+- **v4l2loopback** makes eight virtual cameras. `PlayPlay Out 1` to `4`
+  (`/dev/video40` to `43`) carry what the console sends with a **virtual**
+  output: program, preview or any switcher input, routed like any output.
+  Other programs see them as webcams. The console never lists these four as
+  camera inputs, so it can't take its own output back in.
+  `PlayPlay Window 1` to `4` (`/dev/video44` to `47`) go the other way: they
+  carry desktop windows into the console (below).
+- **snd-aloop** makes a loopback sound card called `PlayPlay`. Sound played
+  into `hw:PlayPlay,0,N` comes out of `hw:PlayPlay,1,N`. On the Sound tab:
+  - **Apps hear program** sends the program mix (the microphones and line
+    inputs as they follow the picture) to `hw:PlayPlay,0,0`, so other
+    programs record it from `hw:PlayPlay,1,0` as a microphone.
+  - **Add sound from apps** adds `hw:PlayPlay,1,1` as an input: whatever a
+    program plays into `hw:PlayPlay,0,1` is then mixed in like any input,
+    following a camera if you like.
+
+  The playout's own clip sound still goes to the program card only.
+
+On the Plasma desktop, PipeWire sees the same devices, so the desktop's sound
+settings can point any program's sound at the loopback card.
+
+### Desktop windows as camera inputs
+
+On the Plasma desktop, **Share a Window with PlayPlay** (in the app menu, or
+`playplay-window-share add` in a terminal; `--screen` for a whole screen)
+opens the desktop's screen-sharing dialog. The window picked there goes to the
+next free `PlayPlay Window` camera, at 1920x1080 and 30 frames a second with
+its shape kept, and the console lists that camera on the Cameras tab like a
+USB one, so it can be a switcher input.
+
+Shares are kept: the dialog hands back a token, kept in
+`~/.config/playplay/window-shares.json` (the desktop user's alone), and the
+desktop starts each share again when it starts, without asking, unless the
+window is gone. A share whose window closes asks again. `playplay-window-share
+list` shows them and `remove N` stops one. It needs `gst-launch-1.0` with the
+PipeWire plugin and Python's GObject bindings, which the image has.
+
+### To any device on the network
+
+Any switcher input, a shared window included, can go out as NDI: add an
+**ndi** output and route it to that input on the Routing tab. Every NDI
+receiver on the network then sees it by its NDI name.
 
 ## NDI
 
@@ -217,10 +269,11 @@ in `audio.conf` beside it. Network cameras are kept in
 | `io.output_set` | OnAir | `name`, `on` |
 | `io.output_remove` | Remove | `name` |
 | `io.screens` | Read | none (spare screens for display outputs) |
+| `io.virtual_cameras` | Read | none (free virtual cameras for virtual outputs) |
 | `io.sources` | Read | none (program, preview and each switcher input, with names) |
 | `io.route` | OnAir | `output`, `source` (`program`, `preview` or `input:N`) |
 | `io.audio` | Read | none (program and monitor cards, inputs with levels, the box's sound cards) |
-| `io.audio_out` | OnAir | `role` (`program` or `monitor`), `device` (a card like `hw:1,0`, `default` or `off`) |
+| `io.audio_out` | OnAir | `role` (`program`, `monitor` or `virtual`), `device` (a card like `hw:1,0`, `default` or `off`) |
 | `io.audio_in` | OnAir | `device`, `follow` (`always`, `off` or `input:N`), `gain_db` (adds the input, or changes it) |
 | `io.audio_remove` | OnAir | `device` |
 | `io.network` | Read | none (found sources, the camera list and NDI status; passwords never) |

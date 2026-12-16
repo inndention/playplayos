@@ -91,6 +91,8 @@ struct Desktop::IoView {
     std::vector<Binding> bindings;
     std::vector<OutputInfo> outputs;
     std::vector<std::string> screens; // spare screens for display outputs
+    std::vector<std::string> cams;    // free virtual cameras for virtual outputs
+    bool virtual_sound = false;       // the loopback sound card is there
     std::vector<SoundDevice> sound;   // the box's sound cards
     AudioStatus audio;                // program and monitor out, the inputs
     bool learning = false;

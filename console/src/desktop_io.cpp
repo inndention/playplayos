@@ -97,6 +97,7 @@ json::Value audio_json(const AudioStatus& a, const std::vector<SoundDevice>& dev
     json::Value o = json::Value::object();
     o["program_out"] = a.program_out;
     o["monitor_out"] = a.monitor_out;
+    o["virtual_out"] = a.virtual_out;
     o["state"] = a.state;
     o["peak"] = double(a.peak);
     json::Value ins = json::Value::array();
@@ -143,6 +144,8 @@ void Desktop::refresh_io_view() {
     v.bindings = io_->bindings();
     v.outputs = io_->outputs();
     v.screens = io_->spare_screens();
+    v.cams = io_->spare_virtual();
+    v.virtual_sound = virtual_sound_ready(cfg_.asound_root);
     if (audio_) {
         v.sound = sound_devices(cfg_.asound_root);
         v.audio = audio_->status();
@@ -302,7 +305,7 @@ void Desktop::io_click(std::uint32_t what) {
     if (what < 7) {
         io_tab_ = what;
         io_status_.clear();
-    } else if (what >= 4000 && what < 4700) {
+    } else if (what >= 4000 && what < 4800) {
         // The Sound tab.
         if (!audio_) {
             io_status_ = kNoAudio;
@@ -312,7 +315,20 @@ void Desktop::io_click(std::uint32_t what) {
         json::Value a = json::Value::object();
         std::string done, act;
         auto device_at = [&](std::uint32_t i) -> std::string { return i < v.sound.size() ? v.sound[i].device : ""; };
-        if (band == 4000 || band == 4100) {
+        if (band == 4700 && k == 0) {
+            // Other programs hear program sound as a microphone.
+            const bool on = v.audio.virtual_out != "off" && !v.audio.virtual_out.empty();
+            a["role"] = "virtual";
+            a["device"] = on ? std::string("off") : std::string(kVirtualMicOut);
+            act = "io.audio_out";
+            done = on ? "Other programs no longer hear program sound"
+                      : "Other programs can record program sound from the PlayPlay microphone (hw:PlayPlay,1,0)";
+        } else if (band == 4700 && k == 1) {
+            // What other programs play into the loopback becomes an input.
+            a["device"] = std::string(kAppSoundIn);
+            act = "io.audio_in";
+            done = "Added the sound other programs play into hw:PlayPlay,0,1. It is heard always.";
+        } else if (band == 4000 || band == 4100) {
             a["role"] = band == 4000 ? "program" : "monitor";
             a["device"] = k == 99 ? std::string("off") : k == 98 ? std::string("default") : device_at(k);
             if (a["device"].str().empty())
@@ -786,6 +802,18 @@ void Desktop::register_io_actions() {
                   out.push(json::Value(n));
               return R::done(std::move(out));
           });
+    A.add({"io.virtual_cameras",
+           "Free virtual cameras (PlayPlay Out 1 to 4): other programs on this box (a browser, OBS, a video call) "
+           "see each as a webcam. Add an output of kind virtual to send a picture to one.",
+           Risk::Read, {}},
+          [this](const json::Value&) {
+              if (!io_)
+                  return R::fail(kNoHub);
+              json::Value out = json::Value::array();
+              for (const auto& n : io_->spare_virtual())
+                  out.push(json::Value(n));
+              return R::done(std::move(out));
+          });
     A.add({"io.audio",
            "Sound: where program and monitor sound go, the microphones and line inputs with what each follows, "
            "their levels, and the box's sound cards.",
@@ -796,10 +824,11 @@ void Desktop::register_io_actions() {
               return R::done(audio_json(audio_->status(), sound_devices(cfg_.asound_root)));
           });
     A.add({"io.audio_out",
-           "Send program sound (role program) or a monitor mix (role monitor) to a sound card, like hw:1,0 or "
+           "Send program sound (role program), a monitor mix (role monitor) or the virtual microphone other "
+           "programs record from (role virtual, device hw:PlayPlay,0,0) to a sound device like hw:1,0 or "
            "default, or off. The playout's own sound follows the program card.",
            Risk::OnAir,
-           {P("role", "string", "", true, {"program", "monitor"}),
+           {P("role", "string", "", true, {"program", "monitor", "virtual"}),
             P("device", "string", "a playback device, or off", true)}},
           [this](const json::Value& a) {
               if (!audio_)
