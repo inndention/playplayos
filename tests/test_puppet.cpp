@@ -166,6 +166,82 @@ int main() {
         CHECK(std::unique(seen.begin(), seen.end()) == seen.end());
     }
 
+    // Robots: a rig with a monitor for a head draws a screen whose face
+    // glows in the rig's eye colour, and every emotion still shows on it.
+    {
+        auto robot = [](std::uint64_t frames) {
+            Scene s = one_rig(frames);
+            s.rigs[0].head = "screen";
+            s.rigs[0].skin = {142, 144, 138, 255};
+            s.rigs[0].eyes = {255, 138, 36, 255};
+            return s;
+        };
+        gfx::Image human, neutral;
+        {
+            Scene s = one_rig(40);
+            Compositor c(s, {});
+            c.render(36, human);
+        }
+        {
+            Scene s = robot(40);
+            Compositor c(s, {});
+            c.render(36, neutral);
+        }
+        CHECK(count_diff(human, neutral) > 2000);
+        // The face's glow: orange pixels (high red, middling green, low blue).
+        auto orange = [](const gfx::Image& img) {
+            int n = 0;
+            for (std::uint32_t y = 0; y < img.height; ++y)
+                for (std::uint32_t x = 0; x < img.width; ++x) {
+                    const std::uint8_t* q = img.row(y) + x * 4; // B, G, R, A
+                    n += q[2] > 100 && q[1] * 100 < q[2] * 72 && q[0] * 100 < q[1] * 50;
+                }
+            return n;
+        };
+        const int glow = orange(neutral), skin = orange(human);
+        if (glow <= 20 || skin * 4 >= glow)
+            std::printf("robot face glow %d, human %d\n", glow, skin);
+        CHECK(glow > 20 && skin * 4 < glow);
+        std::vector<std::uint64_t> seen;
+        for (int i = int(Emotion::Neutral) + 1; i < int(Emotion::Count); ++i) {
+            Scene s = robot(40);
+            s.rigs[0].emotions.push_back({0, Emotion(i), 1.0, 0});
+            Compositor c(s, {});
+            gfx::Image img;
+            c.render(36, img);
+            const int d = count_diff(img, neutral);
+            if (d < 40)
+                std::printf("robot emotion %s barely shows (%d pixels)\n", emotion_name(Emotion(i)), d);
+            CHECK(d >= 40);
+            seen.push_back(fnv(img));
+        }
+        std::sort(seen.begin(), seen.end());
+        CHECK(std::unique(seen.begin(), seen.end()) == seen.end());
+
+        // The scene file: a screen head, a curtain and a phone go in and
+        // come back out; a head it doesn't know is an error.
+        Scene s = robot(40);
+        s.set.curtain = {122, 20, 32, 255};
+        s.set.phone = {200, 32, 30, 255};
+        s.set.phone_x = 0.4;
+        auto back = scene_from_json(scene_to_json(s), ".");
+        CHECK(back.has_value());
+        if (back) {
+            CHECK(back->rigs[0].head == "screen");
+            CHECK_EQ(back->set.curtain.r, 122);
+            CHECK_EQ(back->set.phone.g, 32);
+            CHECK(std::fabs(back->set.phone_x - 0.4) < 1e-9);
+            Compositor c(*back, {});
+            gfx::Image img;
+            c.render(10, img);
+            CHECK(img.width == 320);
+        }
+        auto v = scene_to_json(s);
+        v["rigs"].items()[0]["head"] = "toaster";
+        std::string err;
+        CHECK(!scene_from_json(v, ".", &err) && err.find("screen") != std::string::npos);
+    }
+
     // Gestures move the arms: a cued point and a facepalm draw differently
     // from resting hands.
     {

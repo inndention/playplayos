@@ -34,6 +34,9 @@ struct SetLayer {
     gfx::Colour desk{60, 30, 70, 255};              ///< the desk in front of the rigs
     double desk_y = 0.80, desk_h = 0.20;            ///< 0 = no desk
     std::vector<std::pair<double, gfx::Colour>> lights; ///< light columns: x (0 to 1), colour
+    gfx::Colour curtain{0, 0, 0, 0};                ///< a folded stage curtain on the back wall (clear = none)
+    gfx::Colour phone{0, 0, 0, 0};                  ///< a rotary phone on the desk (clear = none)
+    double phone_x = 0.5;                           ///< where the phone sits, 0 to 1 across
 };
 
 struct MonitorLayer {
@@ -64,7 +67,7 @@ struct Rig {
     double x = 0.5, y = 0.62, scale = 1.0;
     gfx::Colour skin{224, 176, 138, 255}, hair{34, 28, 30, 255}, shirt{51, 85, 170, 255},
         accent{240, 200, 60, 255}, eyes{40, 30, 20, 255};
-    std::string head = "round"; ///< round or square
+    std::string head = "round"; ///< round, square, or screen (a robot: a monitor head with a pixel face)
     bool look_left = false;     ///< faces left (the rig on the right)
     std::string hair_style = "cap"; ///< cap, swoop, bob, spiky or bald
     bool lashes = false;        ///< lashes at the eyes' outer corners
@@ -151,6 +154,7 @@ class Compositor {
   private:
     void draw_set(gfx::Image& img) const;
     void draw_monitor(gfx::Image& img, std::uint64_t frame) const;
+    void draw_phone(gfx::Image& img) const;
     void draw_rig(gfx::Image& img, std::size_t rig, std::uint64_t frame) const;
     void draw_shader(gfx::Image& img, std::uint64_t frame);
     void draw_cg(gfx::Image& img, std::uint64_t frame);

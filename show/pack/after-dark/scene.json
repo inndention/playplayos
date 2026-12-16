@@ -8,27 +8,30 @@
   ],
   "frames": 1800,
   "set": {
-    "top": "#1a1033",
-    "bottom": "#05030a",
-    "floor": "#2a1840",
+    "top": "#4a0c14",
+    "bottom": "#16040a",
+    "floor": "#1e0e0c",
     "floor_y": 0.72,
-    "desk": "#3c1e46",
+    "desk": "#3a2216",
     "desk_y": 0.8,
     "desk_h": 0.2,
     "lights": [
       {
         "x": 0.12,
-        "colour": "#ff50b432"
+        "colour": "#ffb46428"
       },
       {
         "x": 0.5,
-        "colour": "#785aff28"
+        "colour": "#ffd28c1e"
       },
       {
         "x": 0.88,
-        "colour": "#ff50b432"
+        "colour": "#ffb46428"
       }
-    ]
+    ],
+    "curtain": "#7a1420",
+    "phone": "#c8201e",
+    "phone_x": 0.5
   },
   "monitor": {
     "on": true,
@@ -47,14 +50,14 @@
       "x": 0.3,
       "y": 0.62,
       "scale": 1,
-      "skin": "#e0b08a",
-      "hair": "#463228",
-      "shirt": "#aa3c32",
-      "accent": "#f0c83c",
-      "eyes": "#281e14",
-      "head": "square",
+      "skin": "#8e908a",
+      "hair": "#3a3a38",
+      "shirt": "#6b5844",
+      "accent": "#6e1c26",
+      "eyes": "#ff8a24",
+      "head": "screen",
       "look_left": false,
-      "hair_style": "swoop",
+      "hair_style": "bald",
       "mood": "tired",
       "mood_level": 0.4,
       "energy": 0.8
@@ -65,16 +68,16 @@
       "x": 0.7,
       "y": 0.62,
       "scale": 1,
-      "skin": "#ecc4aa",
-      "hair": "#961e5a",
-      "shirt": "#1e1e28",
-      "accent": "#ff3ca0",
-      "eyes": "#281e14",
-      "head": "round",
+      "skin": "#a8a49a",
+      "hair": "#3a3a38",
+      "shirt": "#3a2a3e",
+      "accent": "#b0205a",
+      "eyes": "#ff7a96",
+      "head": "screen",
       "look_left": true,
-      "hair_style": "bob",
+      "hair_style": "bald",
       "lashes": true,
-      "lips": "#c8506e",
+      "lips": "#ff7a96",
       "mood": "happy",
       "mood_level": 0.45,
       "energy": 1.3

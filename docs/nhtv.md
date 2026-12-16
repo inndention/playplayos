@@ -367,6 +367,33 @@ cue means back to the rig's own mood. Random access stays cheap: the springs
 are saved every 32 frames, so any frame is at most 31 steps of simulation
 away. On a 4-core box 1080p60 renders at 36.7 fps (the old rigs did 40.6).
 
+## Robots: the station's look (done)
+
+The cast are robots with old CRT monitors for heads, to match the station's
+own art. A rig with `"head": "screen"` draws a dented grey metal case with a
+vent, ear cans with knobs and an antenna whose red light blinks, over a
+rusty neck, a tweed suit, a white shirt and a tie, with jointed metal hands.
+
+The face is pixels on a dark screen, driven by the same 46 face controls as
+the human puppets:
+
+| Face control | On the screen |
+|---|---|
+| lids, squint, blink, cheek raise | the eye's lit cells, cut by a lid line; at rest the lids sit half shut |
+| brow in, out and down | a bar of pixels over each eye that slants (hidden on a calm face) |
+| gaze, pupil size | the eyes slide on the grid; a hotter core where they look |
+| voice, jaw, smile, frown, pucker | the mouth's cells light like a level meter as the voice comes |
+| tears, sweat, blush | pixels: falling blue drops, a pink patch |
+| anger mark | the screen tints red and a mark pulses in the corner |
+| sparkle, shock lines | twinkling plus signs; static across the screen |
+
+`skin` is the case's metal, `eyes` the glow, `shirt` the suit, `accent` the
+tie and `lips` (if set) the mouth. The set takes `curtain` (a folded red
+stage curtain with a valance) and `phone` with `phone_x` (a rotary phone on
+the desk). `show/pack/after-dark/bible.md` holds the crew, their wants,
+flaws and running bits, the recurring sketch, and the episode and spin-off
+ideas the writers' agents draw from.
+
 ## Then: the agents
 
 Agents come only after phases 1 to 4 pass. They are sandboxed and use the

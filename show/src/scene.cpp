@@ -80,6 +80,9 @@ std::optional<Scene> scene_from_json(const json::Value& v, const std::string& ba
     s.set.desk_h = num(set["desk_h"], s.set.desk_h, 0, 1);
     for (const auto& l : set["lights"].items())
         s.set.lights.push_back({num(l["x"], 0.5, 0, 1), colour_or(l["colour"], Colour{255, 120, 200, 60})});
+    s.set.curtain = colour_or(set["curtain"], s.set.curtain);
+    s.set.phone = colour_or(set["phone"], s.set.phone);
+    s.set.phone_x = num(set["phone_x"], s.set.phone_x, 0, 1);
     const json::Value& mon = v["monitor"];
     if (mon.is_object()) {
         s.monitor.on = mon["on"].as_bool(true);
@@ -114,6 +117,10 @@ std::optional<Scene> scene_from_json(const json::Value& v, const std::string& ba
         g.accent = colour_or(r["accent"], g.accent);
         g.eyes = colour_or(r["eyes"], g.eyes);
         g.head = r["head"].str("round");
+        if (g.head != "round" && g.head != "square" && g.head != "screen") {
+            fail(error, "rig " + g.name + ": head is round, square or screen");
+            return std::nullopt;
+        }
         g.look_left = r["look_left"].as_bool();
         for (const auto& c : r["states"].items()) {
             const auto st = rig_state_from_name(c["state"].str());
@@ -278,6 +285,12 @@ json::Value scene_to_json(const Scene& s) {
         lights.push(std::move(l));
     }
     set["lights"] = std::move(lights);
+    if (s.set.curtain.a)
+        set["curtain"] = colour_json(s.set.curtain);
+    if (s.set.phone.a) {
+        set["phone"] = colour_json(s.set.phone);
+        set["phone_x"] = s.set.phone_x;
+    }
     json::Value& mon = v["monitor"];
     mon = json::Value::object();
     mon["on"] = s.monitor.on;
@@ -529,6 +542,28 @@ void Compositor::draw_set(Image& img) const {
     const int H = scene_.height, W = scene_.width;
     const int floor = int(scene_.set.floor_y * H);
     draw::vertical_gradient(img, scene_.set.top, scene_.set.bottom, 0, floor);
+    if (scene_.set.curtain.a) {
+        // A stage curtain: the cloth, then each fold's shadow and its lit
+        // ridge, and a scalloped valance along the top.
+        const Colour c = scene_.set.curtain;
+        draw::fill_round_rect(img, 0, 0, W, floor, 0, c);
+        const double fw = W / 22.0;
+        for (int k = 0; k < 23; ++k) {
+            const double x = k * fw;
+            draw::fill_round_rect(img, x + fw * 0.55, 0, fw * 0.4, floor, fw * 0.2, {0, 0, 0, 80});
+            draw::fill_round_rect(img, x + fw * 0.62, 0, fw * 0.22, floor, fw * 0.11, {0, 0, 0, 50});
+            draw::fill_round_rect(img, x + fw * 0.12, 0, fw * 0.16, floor, fw * 0.08, {255, 255, 255, 26});
+        }
+        const double vh = H * 0.07;
+        draw::fill_round_rect(img, 0, 0, W, vh, 0, {std::uint8_t(c.r * 0.8), std::uint8_t(c.g * 0.8), std::uint8_t(c.b * 0.8), 255});
+        for (int k = 0; k <= 12; ++k)
+            draw::fill_ellipse(img, (k + 0.5) * W / 12.0, vh, W / 24.0, vh * 0.45,
+                               {std::uint8_t(c.r * 0.8), std::uint8_t(c.g * 0.8), std::uint8_t(c.b * 0.8), 255});
+        draw::fill_round_rect(img, 0, vh * 0.15, W, vh * 0.12, 0, {255, 215, 120, 60}); // a gold trim
+        // Shade toward the floor.
+        for (int k = 0; k < 6; ++k)
+            draw::fill_round_rect(img, 0, floor * (0.55 + 0.075 * k), W, floor * 0.075 + 1, 0, {0, 0, 0, std::uint8_t(12 + 10 * k)});
+    }
     // Light columns on the back wall, then the floor in front of them.
     for (const auto& [lx, c] : scene_.set.lights)
         for (int k = 0; k < 4; ++k)
@@ -536,6 +571,39 @@ void Compositor::draw_set(Image& img) const {
                                {c.r, c.g, c.b, std::uint8_t(c.a / (k + 1))});
     draw::fill_round_rect(img, 0, floor, W, H - floor, 0, scene_.set.floor);
     draw::fill_round_rect(img, 0, floor, W, std::max(1.0, H / 360.0), 0, {255, 255, 255, 28});
+}
+
+void Compositor::draw_phone(Image& img) const {
+    const Colour c = scene_.set.phone;
+    if (!c.a || scene_.set.desk_h <= 0)
+        return;
+    const double u = scene_.height / 1080.0, cx = scene_.set.phone_x * scene_.width;
+    const double top = scene_.set.desk_y * scene_.height + 26 * u; // it stands on the desk's top
+    auto dk = [&](double k) { return Colour{std::uint8_t(c.r * k), std::uint8_t(c.g * k), std::uint8_t(c.b * k), 255}; };
+    // The base, wider at the bottom.
+    std::vector<draw::Pt> base{{cx - 62 * u, top}, {cx + 62 * u, top}, {cx + 46 * u, top - 58 * u}, {cx - 46 * u, top - 58 * u}};
+    draw::fill_polygon(img, base, c);
+    draw::fill_round_rect(img, cx - 64 * u, top - 6 * u, 128 * u, 8 * u, 3 * u, dk(0.6));
+    draw::fill_polygon(img, {{cx + 30 * u, top}, {cx + 62 * u, top}, {cx + 46 * u, top - 58 * u}, {cx + 22 * u, top - 58 * u}},
+                       {0, 0, 0, 50});
+    // The dial: a cream plate, a ring of finger holes and a hub.
+    const double dy = top - 30 * u;
+    draw::fill_ellipse(img, cx, dy, 26 * u, 18 * u, {236, 226, 200, 255});
+    for (int k = 0; k < 10; ++k) {
+        const double a = -2.4 + k * 0.48;
+        draw::fill_ellipse(img, cx + std::cos(a) * 17 * u, dy + std::sin(a) * 11.5 * u, 3.4 * u, 2.6 * u, {60, 40, 36, 255});
+    }
+    draw::fill_ellipse(img, cx, dy, 8 * u, 5.5 * u, dk(0.85));
+    // The handset in its cradle: a bar with an earpiece and mouthpiece.
+    draw::fill_round_rect(img, cx - 50 * u, top - 78 * u, 100 * u, 14 * u, 7 * u, c);
+    for (double sd : {-1.0, 1.0}) {
+        draw::fill_ellipse(img, cx + sd * 50 * u, top - 66 * u, 20 * u, 11 * u, c);
+        draw::fill_ellipse(img, cx + sd * 50 * u, top - 70 * u, 14 * u, 5 * u, dk(0.7));
+    }
+    draw::fill_round_rect(img, cx - 46 * u, top - 77 * u, 80 * u, 4 * u, 2 * u, {255, 255, 255, 70});
+    // The cord, to the side.
+    for (int k = 0; k < 6; ++k)
+        draw::fill_ellipse(img, cx + (66 + k * 9) * u, top - (12 - (k % 2) * 6) * u, 5 * u, 5 * u, dk(0.75));
 }
 
 void Compositor::draw_monitor(Image& img, std::uint64_t frame) const {
@@ -651,6 +719,7 @@ void Compositor::render(std::uint64_t frame, Image& out) {
                               scene_.set.desk);
         draw::fill_round_rect(out, -20, dy, scene_.width + 40, 6 * u, 3 * u, {255, 255, 255, 40}); // its top edge
     }
+    draw_phone(out);
     apply_camera(out, frame);
     draw_shader(out, frame);
     draw_cg(out, frame);

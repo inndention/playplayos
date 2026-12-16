@@ -67,6 +67,21 @@ struct Pen {
             q.push_back(xf(v));
         draw::fill_polygon(img, q, c);
     }
+    // Several outlines in one colour, filled together.
+    void fill_many(const std::vector<Path>& ps, Colour c) const {
+        if (c.a == 0 || ps.empty())
+            return;
+        std::vector<Path> q;
+        q.reserve(ps.size());
+        for (const Path& p : ps) {
+            Path t;
+            t.reserve(p.size());
+            for (const Pt& v : p)
+                t.push_back(xf(v));
+            q.push_back(std::move(t));
+        }
+        draw::fill_polygons(img, q, c);
+    }
 };
 
 Path ellipse(const Pen& pen, double cx, double cy, double rx, double ry, double rot = 0) {
@@ -102,7 +117,7 @@ Path round_rect(const Pen& pen, double x, double y, double w, double h, double r
     Path p;
     const double cx[4] = {x + w - r, x + r, x + r, x + w - r}, cy[4] = {y + r, y + r, y + h - r, y + h - r};
     const double a0[4] = {-kPi / 2, -kPi, kPi / 2, 0};
-    for (int k = 3; k >= 0; --k) {
+    for (int k = 0; k < 4; ++k) { // round the corners in turn: top right, top left, bottom left, bottom right
         for (int i = 0; i <= q; ++i) {
             const double a = a0[k] - kPi / 2 * i / q + kPi / 2;
             p.push_back({cx[k] + r * std::cos(a), cy[k] + r * std::sin(a)});
@@ -522,7 +537,8 @@ void draw_effects(const Pen& pen, const Rig& r, const PuppetPose& p, double co) 
     (void)r;
 }
 
-void draw_hand(const Pen& pen, Pt wrist, Pt dir, double side, const PuppetPose& p, std::size_t i, Colour skin) {
+void draw_hand(const Pen& pen, Pt wrist, Pt dir, double side, const PuppetPose& p, std::size_t i, Colour skin,
+               bool robot = false) {
     const Pt n0{-dir.y, dir.x};
     // The thumb goes toward the body's middle.
     const Pt nn = (n0.x * side > 0) ? Pt{-n0.x, -n0.y} : n0;
@@ -547,7 +563,17 @@ void draw_hand(const Pen& pen, Pt wrist, Pt dir, double side, const PuppetPose& 
         // Curling shortens the finger and folds its tip back toward the palm.
         const Pt mid{base.x + d.x * len[k] * 0.5 * (1 - 0.3 * c), base.y + d.y * len[k] * 0.5 * (1 - 0.3 * c)};
         const Pt tip{mid.x + d.x * len[k] * 0.5 * (1 - c) - dir.x * c * 7, mid.y + d.y * len[k] * 0.5 * (1 - c) - dir.y * c * 7};
-        pen.fill(stroke(pen, {base, mid, tip}, 9.5, 8), k == 0 ? shade : skin);
+        pen.fill(stroke(pen, {base, mid, tip}, robot ? 8.5 : 9.5, robot ? 7 : 8), k == 0 ? shade : skin);
+        if (robot) { // knuckle joints and a fingertip cap
+            const Colour joint = darker(skin, 40);
+            pen.fill(ellipse(pen, base.x, base.y, 3.6, 3.6), joint);
+            pen.fill(ellipse(pen, mid.x, mid.y, 3.0, 3.0), joint);
+            pen.fill(ellipse(pen, tip.x, tip.y, 2.2, 2.2), lighter(skin, 30));
+        }
+    }
+    if (robot) { // a bolt in the back of the hand
+        pen.fill(ellipse(pen, palm.x, palm.y, 4.5, 4.5), darker(skin, 35));
+        pen.fill(ellipse(pen, palm.x - 1, palm.y - 1, 1.6, 1.6), lighter(skin, 40));
     }
 }
 
@@ -592,8 +618,403 @@ void draw_arm(const Pen& pen, const Rig& r, const PuppetPose& p, std::size_t i) 
     fy /= fl;
     const Pt cuff{hand.x - fx * 12, hand.y - fy * 12};
     pen.fill(capsule(pen, elbow, cuff, 23, 19), sleeve);
-    pen.fill(capsule(pen, cuff, {hand.x - fx * 3, hand.y - fy * 3}, 19, 18), r.accent);
-    draw_hand(pen, hand, {fx, fy}, side, p, i, r.skin);
+    const bool robot = r.head == "screen";
+    if (robot) {
+        // A white shirt cuff, then a metal wrist joint.
+        pen.fill(capsule(pen, cuff, {hand.x - fx * 6, hand.y - fy * 6}, 20, 19), {236, 232, 222, 255});
+        pen.fill(capsule(pen, {hand.x - fx * 6, hand.y - fy * 6}, {hand.x - fx * 1, hand.y - fy * 1}, 10, 10),
+                 darker(r.skin, 25));
+    } else {
+        pen.fill(capsule(pen, cuff, {hand.x - fx * 3, hand.y - fy * 3}, 19, 18), r.accent);
+    }
+    draw_hand(pen, hand, {fx, fy}, side, p, i, robot ? darker(r.skin, 6) : r.skin, robot);
+}
+
+// --- Robots: an old monitor for a head, a face of glowing pixels ---------
+
+std::uint32_t mix32(std::uint32_t h) {
+    h ^= h >> 16;
+    h *= 0x7feb352du;
+    h ^= h >> 15;
+    h *= 0x846ca68bu;
+    h ^= h >> 16;
+    return h;
+}
+
+std::uint32_t name_hash(const std::string& name) {
+    std::uint32_t h = 2166136261u;
+    for (unsigned char c : name)
+        h = (h ^ c) * 16777619u;
+    return h;
+}
+
+// The cells of the screen's pixel grid, gathered by colour and filled
+// together. Centres sit on a grid that slides with the head's turn; cells
+// past the glass aren't drawn.
+struct Pixels {
+    double cs = 6.6, gap = 1.4, ox = 0, oy = 0;
+    double x0 = -76, x1 = 76, y0 = -72, y1 = 58;
+    std::vector<Path> cells;
+
+    template <class Lit> void scan(double bx0, double by0, double bx1, double by1, Lit lit) {
+        const int i0 = int(std::floor((bx0 - ox) / cs)), i1 = int(std::ceil((bx1 - ox) / cs));
+        const int j0 = int(std::floor((by0 - oy) / cs)), j1 = int(std::ceil((by1 - oy) / cs));
+        for (int j = j0; j <= j1; ++j)
+            for (int i = i0; i <= i1; ++i) {
+                const double cx = ox + (i + 0.5) * cs, cy = oy + (j + 0.5) * cs;
+                if (lit(cx, cy))
+                    add(cx, cy);
+            }
+    }
+    void add(double cx, double cy, double grow = 0) {
+        if (cx - cs / 2 < x0 || cx + cs / 2 > x1 || cy - cs / 2 < y0 || cy + cs / 2 > y1)
+            return;
+        const double h = (cs - gap) / 2 + grow;
+        cells.push_back({{cx - h, cy - h}, {cx + h, cy - h}, {cx + h, cy + h}, {cx - h, cy + h}});
+    }
+    // The lit cells with a soft glow round them.
+    void flush(const Pen& pen, Colour c, double glow = 0.22) {
+        if (glow > 0) {
+            std::vector<Path> halo = cells;
+            for (Path& q : halo) {
+                q[0].x -= 2.6, q[0].y -= 2.6, q[1].x += 2.6, q[1].y -= 2.6;
+                q[2].x += 2.6, q[2].y += 2.6, q[3].x -= 2.6, q[3].y += 2.6;
+            }
+            pen.fill_many(halo, alpha(c, glow));
+        }
+        pen.fill_many(cells, c);
+        cells.clear();
+    }
+};
+
+// Distance from q to the polyline pts.
+double dist_to(const Path& pts, Pt q) {
+    double best = 1e300;
+    for (std::size_t i = 1; i < pts.size(); ++i) {
+        const Pt a = pts[i - 1], b = pts[i];
+        const double vx = b.x - a.x, vy = b.y - a.y, l2 = vx * vx + vy * vy;
+        const double t = l2 > 0 ? clampd(((q.x - a.x) * vx + (q.y - a.y) * vy) / l2, 0, 1) : 0;
+        best = std::min(best, std::hypot(q.x - a.x - vx * t, q.y - a.y - vy * t));
+    }
+    return best;
+}
+
+// The monitor case: dented grey metal, a vent on top, round ear cans with
+// knobs, and an antenna with a blinking red light.
+void draw_monitor_case(const Pen& head, const Rig& r, const PuppetPose& p) {
+    const Colour metal = r.skin;
+    const double t = p.seconds, turn = p.turn;
+    const std::uint32_t seed = name_hash(r.name);
+
+    // The antenna, behind the case: it lags the head like hair does.
+    const Pt base{30 + turn * 6, -100};
+    const Pt tip{base.x + 26 + p.hair_dx * 1.6, base.y - 62 + p.hair_dy * 0.8};
+    head.fill(stroke(head, cubic(base, {base.x + 6, base.y - 24}, {tip.x - 8, tip.y + 20}, tip, 12), 4.2, 2.6),
+              darker(metal, 30));
+    const bool on = std::fmod(t * 0.9 + double(seed % 97) / 97.0, 1.0) < 0.55;
+    const Colour red{235, 40, 40, 255};
+    if (on)
+        head.fill(ellipse(head, tip.x, tip.y, 13, 13), {255, 60, 50, 70});
+    head.fill(ellipse(head, tip.x, tip.y, 6.4, 6.4), on ? red : darker(red, 55));
+    head.fill(ellipse(head, tip.x - 1.8, tip.y - 2, 2.0, 2.0), {255, 255, 255, u8(on ? 220 : 90)});
+    head.fill(round_rect(head, base.x - 9, base.y - 8, 18, 10, 3), darker(metal, 20));
+
+    // The ear cans and their knobs.
+    for (double sd : {-1.0, 1.0}) {
+        const double far = std::max(0.0, sd * turn);
+        const double x = sd * 112 - turn * 10, w = 22 * (1 - 0.5 * far);
+        head.fill(round_rect(head, x - w / 2, -36, w, 66, 9), darker(metal, 18));
+        head.fill(round_rect(head, x - w / 2, -36, w, 12, 6), alpha(lighter(metal, 25), 0.5));
+        const double kx = x + sd * 8 * (1 - far);
+        head.fill(ellipse(head, kx, -4, 8.5 * (1 - 0.5 * far), 8.5), darker(metal, 45));
+        head.fill(ellipse(head, kx, -4, 5.5 * (1 - 0.5 * far), 5.5), darker(metal, 25));
+        head.fill(stroke(head, {{kx, -4}, {kx + 3.5, -8.5}}, 2, 2), lighter(metal, 35));
+    }
+
+    // The case's depth shows as the head turns, then its face.
+    head.fill(round_rect(head, -104 - turn * 18, -98, 208, 190, 26), darker(metal, 38));
+    head.fill(round_rect(head, -104, -100, 208, 190, 26), metal);
+    // Light from the upper left.
+    head.fill(round_rect(head, -100, -97, 196, 20, 16), alpha(lighter(metal, 30), 0.45));
+    Path shade = round_rect(head, -104, -100, 208, 190, 26);
+    for (Pt& q : shade)
+        q.x = std::max(q.x, 62.0);
+    head.fill(shade, alpha(darker(metal, 35), 0.35));
+    // The vent on top.
+    head.fill(round_rect(head, -44 + turn * 6, -112, 76, 16, 5), darker(metal, 22));
+    std::vector<Path> slats;
+    for (int k = 0; k < 6; ++k) {
+        const double x = -38 + turn * 6 + k * 12.4;
+        slats.push_back(round_rect(head, x, -109, 6, 10, 2));
+    }
+    head.fill_many(slats, darker(metal, 55));
+    // Dents and scratches, the same on a rig every time.
+    for (int k = 0; k < 4; ++k) {
+        const std::uint32_t h = mix32(seed + std::uint32_t(k) * 7919u);
+        // On the frame round the screen: along the top, bottom or a side.
+        const int edge = int(h % 4);
+        const double u = double((h >> 8) % 1000) / 1000.0 * 2 - 1;
+        Pt c = edge == 0 ? Pt{u * 80, -90} : edge == 1 ? Pt{u * 80, 77} : Pt{(edge == 2 ? -1 : 1) * 93.0, u * 60};
+        const double rr = 5 + double((h >> 18) % 5);
+        head.fill(ellipse(head, c.x, c.y, rr * 1.3, rr, double(h % 31) / 10), alpha(darker(metal, 30), 0.55));
+        head.fill(stroke(head, cubic({c.x - rr, c.y - rr * 0.6}, {c.x - rr * 0.3, c.y - rr * 1.1},
+                                     {c.x + rr * 0.3, c.y - rr * 1.1}, {c.x + rr, c.y - rr * 0.6}, 6),
+                         1.6, 1.6),
+                  alpha(lighter(metal, 45), 0.7));
+    }
+    for (int k = 0; k < 3; ++k) {
+        const std::uint32_t h = mix32(seed ^ (0x9e3779b9u * std::uint32_t(k + 1)));
+        const double x = double(h % 160) - 80, y = (h & 256) ? -86 : 72;
+        head.fill(stroke(head, {{x, y}, {x + 10 + double((h >> 10) % 12), y + 3}}, 1.1, 1.1), alpha(lighter(metal, 40), 0.6));
+    }
+    // Screws at the corners.
+    for (double sx : {-1.0, 1.0})
+        for (double sy : {-1.0, 1.0}) {
+            const double x = sx * 92, y = sy > 0 ? 78 : -88;
+            head.fill(ellipse(head, x, y, 3.6, 3.6), darker(metal, 40));
+            head.fill(stroke(head, {{x - 2.4, y}, {x + 2.4, y}}, 1.1, 1.1), lighter(metal, 25));
+        }
+}
+
+// The face on the screen: pixel eyes with lids, brows, a mouth that lights
+// as the voice comes, and the cartoon effects as pixels.
+void draw_screen_face(const Pen& head, const Rig& r, const PuppetPose& p, double co) {
+    const Face& f = p.face;
+    const double t = p.seconds;
+    const Colour glow = r.eyes, hot = lighter(r.eyes, 55);
+    const Colour mouth_c = r.lips.a ? r.lips : r.eyes;
+
+    // The bezel and the dark glass.
+    head.fill(round_rect(head, -86, -82, 172, 150, 20), darker(r.skin, 48));
+    head.fill(round_rect(head, -78, -74, 156, 134, 16), {12, 13, 16, 255});
+    // The tube glows faintly in the face's colour; an angry face goes red.
+    head.fill(ellipse(head, p.turn * 20, -8, 70, 56), alpha(glow, 0.07));
+    const double vein = clampd(f[Vein], 0, 1.2);
+    if (vein > 0.05)
+        head.fill(round_rect(head, -78, -74, 156, 134, 16), {220, 30, 30, u8(55 * vein * (0.8 + 0.2 * std::sin(t * 9)))});
+
+    Pixels px;
+    px.ox = p.turn * 22;
+    px.oy = 0;
+    const double sx = p.turn * 22;
+
+    // The eyes. The resting lid sits half shut, for the deadpan look; a wide
+    // eye opens past it.
+    const double wide = clampd(f[EyeWide], -0.5, 1.5);
+    const double rest_lid = 0.32 * (1 - clampd(wide, 0, 1)) * (1 - clampd(f[CheekRaise], 0, 1) * 0.5);
+    for (double side : {-1.0, 1.0}) {
+        const bool L = side < 0;
+        const double ex = side * 36 + sx + p.gaze_x * 6, ey = -16 + p.gaze_y * 4;
+        const double w = 25 * (1 + 0.12 * wide) * (1 - 0.15 * side * p.turn);
+        const double hu = 16 * (1 + 0.6 * wide), hl = 13 * (1 + 0.3 * wide);
+        const double lid = clampd(f[L ? LidUpL : LidUpR], 0, 1);
+        const double close = clampd(std::max(p.blink, rest_lid + lid * 0.85 * (1 - rest_lid)), 0, 1);
+        const double lo = clampd(f[L ? LidLoL : LidLoR] * 0.6 + f[CheekRaise] * 0.45, -0.3, 1.4);
+        const double down = clampd(f[L ? BrowDownL : BrowDownR], 0, 1.2);
+        const double sad = clampd(f[L ? BrowInL : BrowInR] - f[L ? BrowOutL : BrowOutR], 0, 1.5);
+        auto inside = [&](double x, double y) {
+            const double dx = (x - ex) / w;
+            if (std::fabs(dx) > 1)
+                return false;
+            const double k = std::sqrt(1 - dx * dx), inner = (-side * dx + 1) / 2;
+            const double top = ey - hu * k, bottom = ey + hl * k * (1 - 1.6 * lo);
+            const double lid_y = top + (bottom - top) * close + down * 0.6 * hu * inner * k + sad * 0.4 * hu * (1 - inner) * k;
+            return y >= std::max(top, lid_y) && y <= bottom;
+        };
+        px.scan(ex - w, ey - hu, ex + w, ey + hl, inside);
+        px.flush(head, glow);
+        // The pupil: a hotter core where they look.
+        const double gx = ex + p.gaze_x * 5, gy = ey + 1 + p.gaze_y * 3;
+        const double rp = 7.5 * clampd(1 + 0.4 * f[Pupil], 0.4, 1.7);
+        px.scan(gx - rp, gy - rp, gx + rp, gy + rp,
+                [&](double x, double y) { return std::hypot(x - gx, y - gy) <= rp && inside(x, y); });
+        px.flush(head, hot, 0);
+        // Lashes: three pixels off the outer corner.
+        if (r.lashes && close < 0.9) {
+            const double cx = ex + side * w, cy = ey - hu * 0.15 + (hu + hl) * close * 0.3;
+            for (int k = 0; k < 3; ++k)
+                px.add(cx + side * px.cs * (0.6 + k * 0.7), cy - px.cs * (0.2 + k * 0.9));
+            px.flush(head, alpha(glow, 0.85), 0.15);
+        }
+    }
+
+    // The brows: a bar of pixels over each eye that slants with the face.
+    for (double side : {-1.0, 1.0}) {
+        const bool L = side < 0;
+        const double in = f[L ? BrowInL : BrowInR], out = f[L ? BrowOutL : BrowOutR], dn = f[L ? BrowDownL : BrowDownR];
+        const double kick = p.brow_kick;
+        const double tx = sx + p.gaze_x * 3;
+        const Pt a{side * 14 + tx, -46 - 10 * in + 11 * dn - 6 * kick - 4 * wide};
+        const Pt d{side * 58 + tx, -48 - 10 * out + 1 * dn - 4 * kick - 3 * wide};
+        const Path line = cubic(a, {a.x + (d.x - a.x) / 3, a.y + (d.y - a.y) / 3 - 3},
+                                {a.x + (d.x - a.x) * 2 / 3, a.y + (d.y - a.y) * 2 / 3 - 3}, d, 10);
+        const double strength = clampd(std::fabs(in) + std::fabs(out) + dn + kick + std::fabs(wide), 0, 1);
+        if (strength < 0.08)
+            continue; // a calm face shows no brows, as in the art
+        px.scan(std::min(a.x, d.x) - 6, std::min(a.y, d.y) - 10, std::max(a.x, d.x) + 6, std::max(a.y, d.y) + 6,
+                [&](double x, double y) { return dist_to(line, {x, y}) < px.cs * 0.62; });
+        px.flush(head, alpha(glow, 0.4 + 0.55 * strength), 0.18);
+    }
+
+    // The mouth: dark until the voice or the face moves it, then lit pixels
+    // in its shape, like a level meter.
+    const MouthShape m = mouth_of(p);
+    const Path up = mouth_upper(m), lo = mouth_lower(m);
+    const double shaped = std::fabs(f[SmileL]) + std::fabs(f[SmileR]) + f[FrownL] + f[FrownR] + f[Press] + f[Pucker] +
+                          std::fabs(f[MouthShift]) + f[UpperLip];
+    if (m.open) {
+        px.scan(m.lc.x, std::min(m.lc.y, m.top) - px.cs, m.rc.x, std::max(m.rc.y, m.bottom) + px.cs,
+                [&](double x, double y) {
+                    const double a = y_at(up, x), b = y_at(lo, x);
+                    return y >= std::min(a, b) - px.cs * 0.5 && y <= std::max(a, b) + px.cs * 0.3;
+                });
+        px.flush(head, mouth_c);
+        // Teeth: a brighter row along the top.
+        if (f[Teeth] > 0.3) {
+            px.scan(m.lc.x, m.top - px.cs, m.rc.x, m.bottom, [&](double x, double y) {
+                return std::fabs(y - (y_at(up, x) + px.cs * 0.2)) < px.cs * 0.5;
+            });
+            px.flush(head, hot, 0);
+        }
+    } else if (shaped > 0.18) {
+        px.scan(m.lc.x, std::min({m.lc.y, m.rc.y, m.top}) - px.cs, m.rc.x, std::max({m.lc.y, m.rc.y, m.top}) + px.cs,
+                [&](double x, double y) { return std::fabs(y - y_at(up, x)) < px.cs * 0.55; });
+        px.flush(head, alpha(mouth_c, clampd(0.35 + shaped * 0.6, 0, 1)));
+    }
+
+    // Blush: a pink patch under each eye.
+    const double blush = clampd(f[Blush], 0, 1.2);
+    if (blush > 0.05) {
+        for (double side : {-1.0, 1.0}) {
+            const double cx = side * 54 + sx, cy = 14;
+            px.scan(cx - 12, cy - 6, cx + 12, cy + 6, [&](double x, double y) {
+                return ((x - cx) / 12) * ((x - cx) / 12) + ((y - cy) / 6) * ((y - cy) / 6) <= 1;
+            });
+        }
+        px.flush(head, {255, 110, 150, u8(210 * clampd(blush, 0, 1))});
+    }
+    // Tears: pixels falling from the eyes.
+    const double tears = clampd(f[Tears], 0, 1.2);
+    if (tears > 0.05) {
+        for (double side : {-1.0, 1.0}) {
+            const double x = side * 46 + sx;
+            for (int k = 0; k < 4; ++k) {
+                const double ph = std::fmod(t * 1.3 + k * 0.25 + (side > 0 ? 0.13 : 0), 1.0);
+                px.add(x, -4 + ph * 60);
+            }
+            px.add(x, -4);
+        }
+        px.flush(head, {110, 190, 255, u8(235 * clampd(tears, 0, 1))});
+    }
+    // Sweat: a drop running down the screen's edge.
+    if (f[Sweat] > 0.05) {
+        for (int k = 0; k < 2; ++k) {
+            const double ph = std::fmod(t * 0.6 + k * 0.5, 1.0);
+            const double x = -co * (64 - k * 9) + sx * 0.3, y = -64 + 90 * ph;
+            px.add(x, y);
+            px.add(x, y - px.cs);
+        }
+        px.flush(head, {150, 205, 255, u8(220 * clampd(f[Sweat], 0, 1))});
+    }
+    // Anger: a pulsing mark in the top corner.
+    if (vein > 0.05) {
+        const double cx = co * 52 + sx * 0.5, cy = -60, k = std::sin(t * 9) > 0 ? 1.0 : 0.0;
+        for (int q = 0; q < 4; ++q) {
+            const double qx = (q & 1) ? 1 : -1, qy = (q & 2) ? 1 : -1;
+            px.add(cx + qx * px.cs * (1 + k * 0.2), cy + qy * px.cs * 2);
+            px.add(cx + qx * px.cs * 2, cy + qy * px.cs * (1 + k * 0.2));
+        }
+        px.flush(head, {255, 60, 60, u8(255 * clampd(vein, 0, 1))});
+    }
+    // Sparkle: little plus signs that twinkle.
+    if (f[Sparkle] > 0.05) {
+        const std::uint64_t slot = std::uint64_t(std::max(0.0, t / 0.7));
+        const double tw = std::sin(std::fmod(t / 0.7, 1.0) * kPi);
+        for (int k = 0; k < 3; ++k) {
+            const std::uint32_t h = mix32(std::uint32_t(slot * 2654435761u) ^ std::uint32_t(k * 40503 + 977));
+            const double x = double(h % 130) - 65, y = (h & 512) ? -60 : 46;
+            px.add(x, y);
+            if (tw > 0.4) {
+                px.add(x - px.cs, y);
+                px.add(x + px.cs, y);
+                px.add(x, y - px.cs);
+                px.add(x, y + px.cs);
+            }
+        }
+        px.flush(head, {255, 240, 175, u8(230 * clampd(f[Sparkle], 0, 1))});
+    }
+    // Shock: static across the screen.
+    const double shock = clampd(f[ShockLines], 0, 1.2);
+    if (shock > 0.05) {
+        const std::uint32_t frame = std::uint32_t(std::max(0.0, t * 30));
+        px.scan(-76, -72, 76, 58, [&](double x, double y) {
+            const std::uint32_t h = mix32(std::uint32_t(int(x * 3) * 73856093) ^ std::uint32_t(int(y * 3) * 19349663) ^ (frame * 83492791u));
+            return double(h % 1000) < shock * 160;
+        });
+        px.flush(head, {200, 205, 215, 150}, 0);
+        const Colour c{255, 255, 255, u8(210 * clampd(shock, 0, 1))};
+        for (int k = -1; k <= 1; ++k) {
+            const double a = -kPi / 2 + k * 0.5 + 0.04 * std::sin(t * 30 + k);
+            head.fill(stroke(head, {{std::cos(a) * 150, std::sin(a) * 150 - 6}, {std::cos(a) * 176, std::sin(a) * 176 - 6}}, 4.5, 2), c);
+        }
+    }
+
+    // Scanlines, a slow rolling band, and the curve of the glass.
+    std::vector<Path> lines;
+    for (double y = -73; y < 60; y += 4.4)
+        lines.push_back({{-78, y}, {78, y}, {78, y + 1.4}, {-78, y + 1.4}});
+    head.fill_many(lines, {0, 0, 0, 70});
+    const double band = -74 + std::fmod(t * 22, 150);
+    head.fill(round_rect(head, -76, band, 152, 12, 0), {255, 255, 255, 8});
+    head.fill(ellipse(head, -34, -50, 42, 16, -0.25), {255, 255, 255, 22});
+    head.fill(ellipse(head, -46, -58, 12, 5, -0.25), {255, 255, 255, 30});
+}
+
+// The rusty neck under a monitor head.
+void draw_robot_neck(const Pen& body, const Rig& r, const PuppetPose& p) {
+    const Colour rust{128, 86, 58, 255};
+    const double y0 = -48 - p.shoulder * 0.4;
+    body.fill(round_rect(body, -18, y0, 36, 64, 5), rust);
+    body.fill(round_rect(body, -18, y0, 12, 64, 5), alpha(lighter(rust, 25), 0.5));
+    for (int k = 0; k < 4; ++k)
+        body.fill(round_rect(body, -21, y0 + 8 + k * 13, 42, 5, 2), darker(rust, 30));
+    body.fill(ellipse(body, 9, y0 + 20, 4, 3), alpha(darker(r.skin, 10), 0.6));
+}
+
+// A suit over a white shirt and a tie (the accent colour), in the rig's
+// suit colour with a tweed weave.
+void draw_suit(const Pen& body, const Rig& r, double s) {
+    const Colour suit = r.shirt, shirt{236, 232, 222, 255}, tie = r.accent;
+    // The weave: short flecks in two directions, lighter and darker.
+    std::vector<Path> light, dark;
+    for (int j = 0; j < 9; ++j)
+        for (int i = 0; i < 9; ++i) {
+            const double x = -96 + i * 24 + (j % 2) * 12, y = 30 + j * 24;
+            if (std::fabs(x) < 40 * (1 - (y - 20) / 140.0) + 6)
+                continue; // under the shirt and tie
+            const double d = ((i + j) % 2) ? 1 : -1;
+            ((i * 3 + j) % 2 ? light : dark)
+                .push_back(stroke(body, {{x - 4, y - 4 * d}, {x + 4, y + 4 * d}}, 2.2, 2.2));
+        }
+    body.fill_many(light, alpha(lighter(suit, 25), 0.35));
+    body.fill_many(dark, alpha(darker(suit, 35), 0.35));
+    // The shirt and its collar points.
+    body.fill({{-32, -s + 1}, {32, -s + 1}, {0, 86 - s * 0.5}}, shirt);
+    body.fill({{-32, -s}, {-4, -s + 6}, {-20, 20}}, darker(shirt, 6));
+    body.fill({{32, -s}, {4, -s + 6}, {20, 20}}, darker(shirt, 6));
+    // The tie: a knot, then the blade into the jacket.
+    body.fill(round_rect(body, -8, -s + 4, 16, 14, 4), tie);
+    body.fill({{-6, -s + 16}, {6, -s + 16}, {12, 66}, {0, 80}, {-12, 66}}, tie);
+    body.fill({{-6, -s + 16}, {0, -s + 16}, {0, 80}, {-12, 66}}, alpha(lighter(tie, 15), 0.4));
+    // The lapels, wide, then the jacket's buttons.
+    body.fill({{-36, -s}, {-14, 30}, {-2, 96}, {-24, 70}, {-50, 34}}, darker(suit, 18));
+    body.fill({{36, -s}, {14, 30}, {2, 96}, {24, 70}, {50, 34}}, darker(suit, 24));
+    body.fill(stroke(body, {{-36, -s}, {-14, 30}, {-2, 96}}, 2, 2), alpha(darker(suit, 45), 0.7));
+    body.fill(stroke(body, {{36, -s}, {14, 30}, {2, 96}}, 2, 2), alpha(darker(suit, 45), 0.7));
+    for (double by : {120.0, 158.0})
+        body.fill(ellipse(body, 0, by, 4.2, 4.2), darker(suit, 45));
+    // A pocket square.
+    body.fill({{-82, 70}, {-60, 66}, {-66, 78}, {-74, 72}}, alpha(tie, 0.9));
 }
 
 } // namespace
@@ -626,10 +1047,15 @@ void draw_puppet(Image& img, const Scene& sc, const Rig& r, const PuppetPose& p)
     Pen floor{img, translate(r.x * sc.width + p.sway * fr.u, r.y * sc.height) * scale(fr.u, fr.u)};
     floor.fill(ellipse(floor, 0, 230, 130 + 6 * p.lean, 20), {0, 0, 0, 90});
 
-    draw_hair_back(head, r, p);
-    // Neck.
-    body.fill(round_rect(body, -24, -42 - p.shoulder * 0.4, 48, 58, 12), darker(skin, 12));
-    body.fill(ellipse(body, 0, -16 - p.shoulder * 0.4, 25, 9), alpha(darker(skin, 35), 0.45));
+    const bool robot = r.head == "screen";
+    if (robot) {
+        draw_robot_neck(body, r, p);
+    } else {
+        draw_hair_back(head, r, p);
+        // Neck.
+        body.fill(round_rect(body, -24, -42 - p.shoulder * 0.4, 48, 58, 12), darker(skin, 12));
+        body.fill(ellipse(body, 0, -16 - p.shoulder * 0.4, 25, 9), alpha(darker(skin, 35), 0.45));
+    }
 
     // The torso, breathing.
     const double bw = 1 + 0.012 * p.breath, s = p.shoulder + p.breath * 2;
@@ -649,6 +1075,14 @@ void draw_puppet(Image& img, const Scene& sc, const Rig& r, const PuppetPose& p)
     for (Pt& q : side)
         q.x = std::max(q.x, 58.0);
     body.fill(side, alpha(darker(r.shirt, 40), 0.35));
+    if (robot) {
+        draw_suit(body, r, s);
+        draw_monitor_case(head, r, p);
+        draw_screen_face(head, r, p, fr.co);
+        draw_arm(body, r, p, 0);
+        draw_arm(body, r, p, 1);
+        return;
+    }
     // Collar: a V of the accent colour, lapels and buttons.
     body.fill({{-30, -s + 1}, {30, -s + 1}, {0, 52 - s * 0.5}}, r.accent);
     body.fill(stroke(body, {{-34, -s}, {-14, 40}, {-6, 92}}, 4, 3), alpha(darker(r.shirt, 35), 0.8));

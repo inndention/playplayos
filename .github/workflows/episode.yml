@@ -5,7 +5,8 @@
 # "Episodes"): builds playplay-nhtv and the offline speech engine, fetches the
 # Kokoro voices from their release (checked against a pinned hash), voices
 # every line, lays the episode out and renders it to an MP4 with its stems.
-# Runs by hand, and on a push that changes an episode script or this file.
+# Runs by hand, and on a push that changes an episode script, the show's
+# scene (its look) or this file.
 # Nothing is aired or published; the files are kept as an artifact.
 name: episode
 
@@ -13,6 +14,7 @@ on:
   push:
     paths:
       - show/pack/**/ep*.json
+      - show/pack/**/scene.json
       - .github/workflows/episode.yml
   workflow_dispatch:
     inputs:
