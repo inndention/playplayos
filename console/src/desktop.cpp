@@ -105,6 +105,7 @@ const char* app_blurb(App a) {
     case App::Files: return "Files here and on the mesh: copy, send, ingest";
     case App::Assistant: return "Ask a model to run the console for you";
     case App::Automations: return "Run actions or jobs on a timer or an event";
+    case App::Settings: return "Model keys, the mesh, API token, clock, the assistant's limits";
     }
     return "";
 }
@@ -126,6 +127,7 @@ Colour app_colour(App a) {
     case App::Files: return {70, 180, 210, 255};
     case App::Assistant: return {120, 110, 240, 255};
     case App::Automations: return {110, 190, 60, 255};
+    case App::Settings: return {140, 150, 165, 255};
     }
     return kDim;
 }
@@ -147,6 +149,7 @@ const char* app_letter(App a) {
     case App::Files: return "F";
     case App::Assistant: return "?";
     case App::Automations: return "@";
+    case App::Settings: return "*";
     }
     return "?";
 }
@@ -163,7 +166,7 @@ const std::vector<Group>& groups() {
         {"MAKE", {App::StarEdit, App::SpotLab}},
         {"FILES", {App::Files}},
         {"OUTPUTS", {App::Cast}},
-        {"SYSTEM", {App::Health}},
+        {"SYSTEM", {App::Health, App::Settings}},
         {"CONTROL", {App::Assistant, App::Automations}},
     };
     return g;
@@ -275,6 +278,7 @@ enum class Act : std::uint8_t {
     AssistBtn,  // value: 0 ask, 1 stop, 2 clear, 3 allow, 4 deny, 5 older, 6 newer
     AutoBtn,    // value: 0 add
     AutoRow,    // value = row * 4 + (0 on/off, 1 run, 2 delete)
+    SetBtn,     // the Settings window (see settings_click)
 };
 
 } // namespace
@@ -296,6 +300,7 @@ const char* app_name(App a) noexcept {
     case App::Files: return "Files";
     case App::Assistant: return "Assistant";
     case App::Automations: return "Automations";
+    case App::Settings: return "Settings";
     }
     return "";
 }
@@ -354,8 +359,18 @@ Colour shade(Colour c, int pct) {
 
 } // namespace
 
+namespace {
+// The assistant, Star Edit and Spot Lab share one key file: the state
+// folder's, unless one was named.
+DesktopConfig with_key_file(DesktopConfig c) {
+    if (c.ai_key_file.empty() && !c.state_dir.empty())
+        c.ai_key_file = c.state_dir + "/ai-keys";
+    return c;
+}
+} // namespace
+
 Desktop::Desktop(DesktopConfig cfg)
-    : cfg_(std::move(cfg)), mv_(std::make_unique<Multiviewer>()), f_(std::make_unique<Fonts>()),
+    : cfg_(with_key_file(std::move(cfg))), mv_(std::make_unique<Multiviewer>()), f_(std::make_unique<Fonts>()),
       web_(std::make_unique<Web>()), sc_(std::make_unique<Sched>()),
       se_(std::make_unique<detail::StarEdit>(cfg_.edit_project, cfg_.ai_key_file)),
       sl_(std::make_unique<detail::SpotLab>(cfg_.spot_folder, cfg_.ai_key_file)),
@@ -415,16 +430,16 @@ Desktop::Desktop(DesktopConfig cfg)
     if (!cfg_.state_dir.empty())
         set_ = ConsoleSettings::load(cfg_.state_dir + "/console.conf");
     act_ = std::make_unique<Actions>();
-    std::string key_file = cfg_.ai_key_file;
-    if (key_file.empty() && !cfg_.state_dir.empty())
-        key_file = cfg_.state_dir + "/ai-keys";
-    const std::string route = set_.ai_route;
+    const std::string key_file = this->key_file();
+    ai_route_ = std::make_shared<AiRoute>();
+    ai_route_->set(set_.ai_route);
+    sv_ = std::make_unique<SetView>();
     ai_ = std::make_unique<Assistant>(
-        *act_, [key_file, route](const std::string& system, const std::vector<std::pair<std::string, std::string>>& msgs,
+        *act_, [key_file, route_of = ai_route_](const std::string& system, const std::vector<std::pair<std::string, std::string>>& msgs,
                                  std::string* error) {
             edit::ai::Harness h(edit::ai::Settings::from_env(key_file));
             edit::ai::Request r;
-            r.route = route;
+            r.route = route_of->get();
             r.system = system;
             r.max_tokens = 4096;
             for (const auto& [role, text] : msgs)
@@ -719,6 +734,7 @@ void Desktop::place_default(Win& w) {
     case App::Files: f = {0.06, 0.04, 0.84, 0.90}; break;
     case App::Assistant: f = {0.50, 0.04, 0.46, 0.90}; break;
     case App::Automations: f = {0.10, 0.08, 0.62, 0.80}; break;
+    case App::Settings: f = {0.20, 0.06, 0.60, 0.62}; break;
     }
     w.x = std::int32_t(f.x * W);
     w.y = std::int32_t(f.y * H);
@@ -1204,6 +1220,7 @@ void Desktop::click_hot(const Hot& h) {
         }
         break;
     case Act::AutoBtn: submit_automation(); break;
+    case Act::SetBtn: settings_click(h.value); break;
     case Act::AutoRow: {
         const auto items = auto_->list();
         const std::size_t row = h.value / 4;
@@ -1457,6 +1474,17 @@ void Desktop::submit_field(int field) {
         }
         edited_[AssistAsk] = false;
         break;
+    case SetOpenRouter:
+    case SetAnthropic:
+    case SetGemini:
+        save_model_keys();
+        break;
+    case SetMeshName:
+    case SetMeshBridge:
+    case SetMeshHub:
+    case SetMeshToken:
+        save_mesh();
+        break;
     case AutoName:
     case AutoWhen:
     case AutoDo:
@@ -1565,6 +1593,11 @@ void Desktop::key(const KeyPress& k) {
             // Across the automation form.
             else if (focus_field_ >= AutoName && focus_field_ <= AutoDo)
                 focus_field_ = AutoName + (focus_field_ - AutoName + (k.shift ? 2 : 1)) % 3;
+            // Down the model keys, and down the mesh's boxes.
+            else if (focus_field_ >= SetOpenRouter && focus_field_ <= SetGemini)
+                focus_field_ = SetOpenRouter + (focus_field_ - SetOpenRouter + (k.shift ? 2 : 1)) % 3;
+            else if (focus_field_ >= SetMeshName && focus_field_ <= SetMeshToken)
+                focus_field_ = SetMeshName + (focus_field_ - SetMeshName + (k.shift ? 3 : 1)) % 4;
             return;
         default:
             type_into(fields_[std::size_t(focus_field_)], k);
@@ -1830,7 +1863,14 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
         const bool focus = focus_field_ == idx && wins_.back().get() == &w;
         gfx::fill_rect_bgra(v, r, kField);
         frame_rect(v, r, focus ? 2 : 1, focus ? kAccent : kBorderOff);
-        const std::string& s = fields_[std::size_t(idx)];
+        std::string dots;
+        if (secret_field(idx)) {
+            // A key being typed shows as dots, one per character.
+            for (unsigned char c : fields_[std::size_t(idx)])
+                if ((c & 0xC0) != 0x80)
+                    dots += "\xE2\x80\xA2";
+        }
+        const std::string& s = secret_field(idx) ? dots : fields_[std::size_t(idx)];
         if (text) {
             // Show the end of a long entry, where the typing is.
             // Not typing: show the start.
@@ -2987,6 +3027,102 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
         }
         if (items.empty())
             put(sf, m, y, "None yet. The assistant can make them too: ask it \"every hour, ...\".", kFaint);
+        break;
+    }
+
+    case App::Settings: {
+        if (frame_ - sv_->read_frame > 120)
+            refresh_settings_view();
+        const SetView& sv = *sv_;
+        const Colour lit = app_colour(App::Settings);
+        const std::uint32_t lh = text ? sf.line_height() : 12;
+        const std::uint32_t hh = text ? bf.line_height() : 14;
+        const std::uint32_t gap = std::max(4u, m / 2);
+        const std::uint32_t lw = std::max(110u, VW / 7);
+        const std::uint32_t bw = std::max(80u, VW / 9);
+        std::uint32_t y = m;
+        auto heading = [&](const std::string& h) {
+            put(bf, m, y, h, kText);
+            y += hh + gap / 2;
+        };
+        auto on_off = [](bool b) { return std::string(b ? "On" : "Off"); };
+        auto toggle = [&](std::uint32_t x, std::uint32_t w2, const std::string& label, bool on, std::uint32_t value,
+                          const std::string& key) {
+            button({x, y, w2, bh}, label + ": " + on_off(on), Act::SetBtn, value, key,
+                   on ? std::optional<Colour>(shade(kGreen, 70)) : std::nullopt);
+        };
+
+        // Model keys: what is saved (last four only), a box for a new one,
+        // and a button to take it out.
+        heading("MODEL KEYS");
+        const std::string* now[] = {&sv.openrouter, &sv.anthropic, &sv.gemini};
+        const char* const who[] = {"OpenRouter", "Anthropic", "Gemini"};
+        const int box[] = {SetOpenRouter, SetAnthropic, SetGemini};
+        const std::uint32_t sw2 = std::max(120u, VW / 4);
+        const std::uint32_t fw = VW > lw + sw2 + bw + 5 * m ? VW - lw - sw2 - bw - 5 * m : VW / 3;
+        for (int i = 0; i < 3; ++i) {
+            put(uf, m, y + (bh - lh) / 2, who[i], kText);
+            put(sf, m + lw, y + (bh - lh) / 2, clip_text(sf, *now[i], sw2 - m), now[i]->rfind("not", 0) == 0 ? kFaint : kDim);
+            field({2 * m + lw + sw2, y, fw, bh}, box[i], std::string("Paste a new ") + who[i] + " key");
+            button({3 * m + lw + sw2 + fw, y, bw, bh}, "Clear", Act::SetBtn, 13 + std::uint32_t(i),
+                   "clear." + lower(who[i]));
+            y += bh + gap;
+        }
+        button({m, y, bw, bh}, "Save keys", Act::SetBtn, 0, "save_keys", lit);
+        button({2 * m + bw, y, 2 * bw, bh}, "Model ladder: " + set_.ai_route, Act::SetBtn, 1, "route");
+        put(sf, 3 * m + 3 * bw, y + (bh - lh) / 2,
+            clip_text(sf, "Star Edit, Spot Lab and the assistant all use these.", VW > 4 * m + 3 * bw ? VW - 4 * m - 3 * bw : 0),
+            kFaint);
+        y += bh + m;
+
+        // What the assistant (and automations) may do without asking.
+        heading("ASSISTANT");
+        const std::uint32_t tw2 = VW > 3 * m ? (VW - 3 * m) / 2 : VW;
+        toggle(m, tw2, "Put things on air without asking", set_.ai_on_air, 2, "ai_on_air");
+        toggle(2 * m + tw2, tw2, "Remove things without asking", set_.ai_remove, 3, "ai_remove");
+        y += bh + m;
+
+        heading("CLOCK AND ALERTS");
+        const std::uint32_t cw = std::max(90u, VW / 7);
+        toggle(m, cw, "24-hour", set_.clock_24h, 4, "clock_24h");
+        toggle(2 * m + cw, cw, "Seconds", set_.clock_seconds, 5, "clock_seconds");
+        toggle(3 * m + 2 * cw, cw, "Date", set_.clock_date, 6, "clock_date");
+        y += bh + gap;
+        const std::uint32_t sb = bh + gap;
+        auto wide = [&](const std::string& t2) { return (text ? uf.measure(t2) : std::uint32_t(8 * t2.size())) + m; };
+        const std::string cpu_l = "CPU alert at " + std::to_string(set_.cpu_alert_pct) + "%";
+        const std::string disk_l = "Disk alert at " + std::to_string(set_.disk_alert_pct) + "% full";
+        const std::uint32_t cl = std::max(wide("CPU alert at 100%"), wide(cpu_l));
+        put(uf, m, y + (bh - lh) / 2, cpu_l, kText);
+        button({m + cl, y, sb, bh}, "-", Act::SetBtn, 7, "cpu_down");
+        button({2 * m + cl + sb, y, sb, bh}, "+", Act::SetBtn, 8, "cpu_up");
+        const std::uint32_t dx = 4 * m + cl + 2 * sb;
+        const std::uint32_t dl = std::max(wide("Disk alert at 100% full"), wide(disk_l));
+        put(uf, dx, y + (bh - lh) / 2, disk_l, kText);
+        button({dx + dl, y, sb, bh}, "-", Act::SetBtn, 9, "disk_down");
+        button({dx + dl + m + sb, y, sb, bh}, "+", Act::SetBtn, 10, "disk_up");
+        y += bh + m;
+
+        // The mesh: what this box calls itself, and where it checks in.
+        heading("MESH");
+        const std::uint32_t mw = VW > 6 * m + bw ? (VW - 6 * m - bw) / 4 : VW / 5;
+        auto now_or = [](const std::string& label, const std::string& val) {
+            return label + (val.empty() ? " (not set)" : ": " + val);
+        };
+        field({m, y, mw, bh}, SetMeshName, now_or("Name", sv.mesh_name));
+        field({2 * m + mw, y, mw, bh}, SetMeshBridge, now_or("Bridge", sv.mesh_bridge));
+        field({3 * m + 2 * mw, y, mw, bh}, SetMeshHub, now_or("Hub", sv.mesh_hub));
+        field({4 * m + 3 * mw, y, mw, bh}, SetMeshToken, "Token: " + sv.mesh_token);
+        button({5 * m + 4 * mw, y, bw, bh}, "Save mesh", Act::SetBtn, 11, "save_mesh", lit);
+        y += bh + m;
+
+        heading("API AND PLAYPLAYCTL");
+        const std::string api_l = "API token: " + sv.api_token;
+        put(uf, m, y + (bh - lh) / 2, api_l, kText);
+        button({m + std::max(2 * lw, wide(api_l) + m), y, bw + m, bh}, "New token", Act::SetBtn, 12, "new_api_token");
+        y += bh + m;
+
+        put(sf, m, y, clip_text(sf, sv.status, VW - 2 * m), kAccent);
         break;
     }
 

@@ -48,7 +48,7 @@ void usage() {
                  "                        [--click NAME,..] [--pointer X,Y] [--multiviewer-only]\n"
                  "                        [--demo-screens] ...\n"
                  "       apps: multiviewer switcher graphics browser web health cast grid hour recipes edit spot files\n"
-                 "             assistant automations\n");
+                 "             assistant automations settings\n");
 }
 
 bool parse_size(const char* s, std::uint32_t& w, std::uint32_t& h) {
@@ -127,6 +127,8 @@ bool parse_apps(const std::string& s, std::vector<App>& out) {
             out.push_back(App::Assistant);
         else if (a == "automations")
             out.push_back(App::Automations);
+        else if (a == "settings")
+            out.push_back(App::Settings);
         else
             return false;
         at = comma + 1;
@@ -451,8 +453,10 @@ int main(int argc, char** argv) {
         const std::string token = api_token(dcfg.state_dir + "/api-token");
         if (token.empty())
             std::fprintf(stderr, "playplay-console: no API token, so the API is off\n");
-        else
+        else {
             web.set_actions(&desk.actions(), token);
+            desk.on_new_api_token = [&web](const std::string& t) { web.set_token(t); };
+        }
     }
     if (listen != "off") {
         if (web.start(listen, &err))

@@ -198,6 +198,8 @@ class WebControl {
     /// /api/v1/log and /mcp, each needing "Authorization: Bearer <token>".
     /// Call before start(). An empty token leaves the API off.
     void set_actions(Actions* actions, std::string token);
+    /// A new token (made in Settings); the old one stops working at once.
+    void set_token(std::string token);
     bool start(const std::string& listen, std::string* error = nullptr);
     void stop();
     /// One request (head and body) in, one response out (exposed for tests).
@@ -210,6 +212,8 @@ class WebControl {
                     const std::string& head, const std::string& body);
     ControlBus& bus_;
     Actions* actions_ = nullptr;
+    std::string token() const;
+    mutable std::mutex token_m_;
     std::string token_;
     int fd_ = -1;
     std::atomic<bool> stop_{false};

@@ -19,6 +19,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -46,8 +47,9 @@ enum class App : std::uint8_t {
     Files,    ///< the file manager: this box, the mesh, ingest and sends
     Assistant,   ///< talk to a model that drives the console through actions
     Automations, ///< actions or assistant jobs on a timer or an event
+    Settings,    ///< model keys, the mesh, the API token, the assistant's permissions, clock
 };
-inline constexpr std::size_t kAppCount = 15;
+inline constexpr std::size_t kAppCount = 16;
 
 namespace detail {
 class StarEdit;
@@ -192,6 +194,11 @@ class Desktop {
     void alert(const std::string& level, const std::string& text, const std::string& from = "console");
     const std::vector<Alert>& alerts() const noexcept { return alerts_; }
     void clear_alerts();
+    /// Called with the new token when the operator makes a new API token in
+    /// Settings (main hands it to the web server).
+    std::function<void(const std::string&)> on_new_api_token;
+    /// The model key file the assistant, Star Edit and Spot Lab share.
+    std::string key_file() const;
 
   private:
     struct Win;
@@ -218,6 +225,12 @@ class Desktop {
     void spot_brief();  ///< and its brief from the text boxes
     void register_actions();        ///< desktop_actions.cpp
     void submit_automation();       ///< the Automations window's form
+    void settings_click(std::uint32_t what); ///< the Settings window's buttons
+    void save_model_keys();
+    void save_mesh();
+    void save_settings();
+    std::string mesh_conf() const;
+    void refresh_settings_view();
 
     void draw_background(Frame& s);
     void draw_window(Frame& s, Win& w, const Switcher& sw, const State& st);
@@ -265,7 +278,7 @@ class Desktop {
 
     // Text boxes: which one has the keyboard (-1 = none) and their text.
     int focus_field_ = -1;
-    static constexpr std::size_t kFields = 19;
+    static constexpr std::size_t kFields = 26;
     std::array<std::string, kFields> fields_;
     std::array<bool, kFields> edited_{}; // typed into since last sent
     std::int64_t frame_ = 0;
@@ -281,6 +294,10 @@ class Desktop {
     std::int64_t clock_min_ = -1;
     std::size_t ai_top_ = 0;   // assistant lines scrolled back
     std::string auto_status_ = "Name it, say when, and say what to do";
+    struct AiRoute;                      // the model route, shared with model calls
+    std::shared_ptr<AiRoute> ai_route_;
+    struct SetView;                      // what the Settings window shows
+    std::unique_ptr<SetView> sv_;
 };
 
 } // namespace playplay::console

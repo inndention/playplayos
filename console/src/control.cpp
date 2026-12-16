@@ -191,15 +191,26 @@ std::string json_error(int code, const std::string& why) {
 
 void WebControl::set_actions(Actions* actions, std::string token) {
     actions_ = actions;
+    set_token(std::move(token));
+}
+
+void WebControl::set_token(std::string token) {
+    std::lock_guard<std::mutex> l(token_m_);
     token_ = std::move(token);
+}
+
+std::string WebControl::token() const {
+    std::lock_guard<std::mutex> l(token_m_);
+    return token_;
 }
 
 std::string WebControl::api(const std::string& method, const std::string& path, const std::string& query,
                             const std::string& head, const std::string& body) {
-    if (!actions_ || token_.empty())
+    const std::string want = token();
+    if (!actions_ || want.empty())
         return json_error(404, "the API is off on this console");
     const std::string auth = header(head, "Authorization");
-    if (auth.size() < 8 || lower_text(auth.substr(0, 7)) != "bearer " || !same_secret(auth.substr(7), token_))
+    if (auth.size() < 8 || lower_text(auth.substr(0, 7)) != "bearer " || !same_secret(auth.substr(7), want))
         return json_error(401, "this needs the console's API token (Authorization: Bearer ...)");
     std::map<std::string, std::string> args;
     std::size_t at = 0;

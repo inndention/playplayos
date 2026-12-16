@@ -110,3 +110,26 @@ the key file in the state folder. It answers in a small JSON format: what to
 say, which actions to call, and whether it is done. Results go back to it until
 it says it is done, up to twelve turns per job. The current local time is in
 its instructions, so "at six, put up the weather crawl" makes sense to it.
+
+## The Settings window
+
+Open **Settings** from the launcher (SYSTEM). Only the operator at the console
+changes what is here; none of it is an action, so the API, MCP, automations and
+the assistant can neither read nor change it.
+
+- **Model keys**: paste an OpenRouter, Anthropic or Gemini key and press Enter
+  or **Save keys**. Keys go to `ai-keys` in the state folder (mode 600), which
+  Star Edit, Spot Lab and the assistant share. The window shows only whether a
+  key is set and its last four characters; a key set in the service's
+  environment wins over the file. **Clear** takes a key out. **Model ladder**
+  picks which route the assistant uses (`sonnet`, `haiku`, `plan`, or any
+  `ROUTE_name=` line in the key file).
+- **Assistant**: whether the assistant and assistant automations may put things
+  on air, or remove things, without asking. Both start off.
+- **Clock and alerts**: the tray clock's format, and the CPU and disk levels
+  that raise an alert.
+- **Mesh**: this box's name, the bridge and hub it checks in with, and the
+  shared token, written to `mesh.conf` (mode 600). Empty boxes leave the saved
+  value alone. The mesh service reads them when it next starts.
+- **API**: **New token** makes a new API token at once; the old one stops
+  working, and `playplayctl` picks up the new one from the same file.

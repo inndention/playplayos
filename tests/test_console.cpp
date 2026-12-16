@@ -788,5 +788,59 @@ int main() {
         fs::remove_all(dir);
     }
 
+    // Settings: model keys go to a file only this user can read and show only
+    // as their last four; the mesh and the assistant's limits are kept too.
+    {
+        char tmpl[] = "/tmp/pp-settings-XXXXXX";
+        CHECK(mkdtemp(tmpl) != nullptr);
+        const std::string sdir = tmpl;
+        // The Settings window's text boxes, as the desktop numbers them.
+        constexpr int desk_field_anthropic = 20, desk_field_mesh_name = 22;
+        DesktopConfig dc;
+        dc.web = false;
+        dc.state_dir = sdir;
+        Desktop dk(dc);
+        CHECK(dk.key_file() == sdir + "/ai-keys");
+        std::string got_token;
+        dk.on_new_api_token = [&](const std::string& t) { got_token = t; };
+        std::vector<std::byte> px(std::size_t(1600) * 900 * 4);
+        Frame canvas;
+        canvas.desc = {1600, 900, core::PixelFormat::BGRA8};
+        canvas.data = px.data();
+        canvas.stride = 1600 * 4;
+        auto draw = [&]() { dk.draw(canvas, sw, sw.state()); };
+        dk.open(App::Settings);
+        draw();
+        CHECK(click(dk, "settings.field." + std::to_string(int(desk_field_anthropic))));
+        type(dk, "sk-test-0123456789abcd");
+        press(dk, KEY_ENTER);
+        struct stat kst{};
+        CHECK(stat((sdir + "/ai-keys").c_str(), &kst) == 0 && (kst.st_mode & 0777) == 0600);
+        std::ifstream kin(sdir + "/ai-keys");
+        std::string ktext((std::istreambuf_iterator<char>(kin)), std::istreambuf_iterator<char>());
+        CHECK(ktext.find("ANTHROPIC_API_KEY=sk-test-0123456789abcd\n") != std::string::npos);
+        draw();
+        CHECK(click(dk, "settings.ai_on_air"));
+        CHECK(dk.settings().ai_on_air);
+        CHECK(ConsoleSettings::load(sdir + "/console.conf").ai_on_air);
+        CHECK(click(dk, "settings.cpu_down"));
+        CHECK_EQ(dk.settings().cpu_alert_pct, 85);
+        CHECK(click(dk, "settings.route"));
+        CHECK(dk.settings().ai_route != "sonnet");
+        CHECK(click(dk, "settings.field." + std::to_string(int(desk_field_mesh_name))));
+        type(dk, "studio a");
+        press(dk, KEY_ENTER);
+        CHECK(conf_value(sdir + "/mesh.conf", "name", true) == "studio a");
+        draw();
+        CHECK(click(dk, "settings.new_api_token"));
+        CHECK(got_token.size() == 67 && got_token == api_token(sdir + "/api-token"));
+        draw();
+        CHECK(click(dk, "settings.clear.anthropic"));
+        std::ifstream kin2(sdir + "/ai-keys");
+        std::string ktext2((std::istreambuf_iterator<char>(kin2)), std::istreambuf_iterator<char>());
+        CHECK(ktext2.find("ANTHROPIC_API_KEY") == std::string::npos);
+        std::filesystem::remove_all(sdir);
+    }
+
     CHECK_DONE();
 }

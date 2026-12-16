@@ -9,6 +9,7 @@
 #include "playplay/sched/sched.hpp"
 
 #include <array>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <vector>
@@ -22,8 +23,38 @@ enum Field : int {
     SpotName, SpotHeadline, SpotPoints, SpotAction, SpotContact,
     FilesPath, FilesFilter, FilesName,
     AssistAsk, AutoName, AutoWhen, AutoDo,
+    SetOpenRouter, SetAnthropic, SetGemini,          // model keys (shown as dots)
+    SetMeshName, SetMeshBridge, SetMeshHub, SetMeshToken,
 };
+/// Text boxes that hold a secret: drawn as dots, emptied once saved.
+inline bool secret_field(int f) {
+    return f == SetOpenRouter || f == SetAnthropic || f == SetGemini || f == SetMeshToken;
+}
 } // namespace desk
+
+struct Desktop::AiRoute {
+    std::mutex m;
+    std::string route;
+    std::string get() {
+        std::lock_guard<std::mutex> l(m);
+        return route;
+    }
+    void set(std::string r) {
+        std::lock_guard<std::mutex> l(m);
+        route = std::move(r);
+    }
+};
+
+// What the Settings window shows, read from the files now and then (never
+// the secrets themselves: only whether each is set, and its last four).
+struct Desktop::SetView {
+    std::int64_t read_frame = -1000;
+    std::string openrouter, anthropic, gemini; // masked, or where they come from
+    std::vector<std::string> routes;
+    std::string mesh_name, mesh_bridge, mesh_hub, mesh_token; // token masked
+    std::string api_token; // masked
+    std::string status = "Keys are kept readable only by the console's user and are never shown again.";
+};
 
 struct Desktop::Win {
     App app;
