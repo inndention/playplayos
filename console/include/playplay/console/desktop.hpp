@@ -21,6 +21,10 @@
 #include <string>
 #include <vector>
 
+namespace playplay::spot {
+class Job;
+}
+
 namespace playplay::console {
 
 enum class App : std::uint8_t {
@@ -35,11 +39,13 @@ enum class App : std::uint8_t {
     HourLog,  ///< one planned hour, item by item
     Recipes,  ///< hour recipes and their parts
     StarEdit, ///< the non-linear editor and its model harness
+    SpotLab,  ///< the spot generator: brief, stages and review
 };
-inline constexpr std::size_t kAppCount = 11;
+inline constexpr std::size_t kAppCount = 12;
 
 namespace detail {
 class StarEdit;
+class SpotLab;
 }
 
 /// The app's name as the launcher and taskbar show it.
@@ -61,6 +67,9 @@ struct DesktopConfig {
     std::string edit_project;
     /// The model keys file; empty = ~/.config/playplay/ai-keys.
     std::string ai_key_file;
+    /// Where Spot Lab keeps its spots, one folder each; empty =
+    /// ~/PlayPlay/Spots.
+    std::string spot_folder;
 };
 
 /// One key from the keyboard, with the modifiers held at the time.
@@ -130,6 +139,12 @@ class Desktop {
     void star_seek(std::int64_t us);
     const std::string& star_status() const;
 
+    /// Spot Lab's spot and last message. spot_wait() waits for a stage run
+    /// to finish (tests and scripted snapshots).
+    const spot::Job& spot_job() const;
+    const std::string& spot_status() const;
+    void spot_wait();
+
   private:
     struct Win;
     struct Hot;
@@ -151,6 +166,8 @@ class Desktop {
     void type_into(std::string& field, const KeyPress& k);
     void submit_field(int field);
     void layout_defaults();
+    void spot_fields(); ///< fill Spot Lab's text boxes from its brief
+    void spot_brief();  ///< and its brief from the text boxes
 
     void draw_background(Frame& s);
     void draw_window(Frame& s, Win& w, const Switcher& sw, const State& st);
@@ -167,6 +184,7 @@ class Desktop {
     std::unique_ptr<Web> web_;
     std::unique_ptr<Sched> sc_;
     std::unique_ptr<detail::StarEdit> se_;
+    std::unique_ptr<detail::SpotLab> sl_;
     // Where the Star Edit timeline was drawn (screen pixels), for dragging.
     std::int32_t edit_x0_ = 0;          ///< x of view_start
     std::uint32_t edit_width_ = 0;
@@ -192,8 +210,8 @@ class Desktop {
 
     // Text boxes: which one has the keyboard (-1 = none) and their text.
     int focus_field_ = -1;
-    std::array<std::string, 7> fields_;
-    std::array<bool, 7> edited_{}; // typed into since last sent
+    std::array<std::string, 12> fields_;
+    std::array<bool, 12> edited_{}; // typed into since last sent
     std::int64_t frame_ = 0;
     std::vector<std::string> cast_ids_; // the Cast window's rows, last frame
 };

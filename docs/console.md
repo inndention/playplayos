@@ -33,6 +33,7 @@ The tools:
 | Hour log | What the picked hour will play, with time left and warnings |
 | Recipes | Edit the hour recipes: turns and parts |
 | Star Edit | Cut video: media list, preview, timeline, titles, and a model to ask (see [Star Edit](star-edit.md)) |
+| Spot Lab | Make an ad, promo or PSA from a short brief (see [the spot generator](spot-generator.md)) |
 
 The console starts with the multiviewer, switcher and graphics open.
 

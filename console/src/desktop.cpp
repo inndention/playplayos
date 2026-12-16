@@ -7,6 +7,7 @@
 // clickable in the last frame drawn.
 #include "playplay/console/desktop.hpp"
 
+#include "spot_lab.hpp"
 #include "star_edit.hpp"
 #include "playplay/gfx/pixels.hpp"
 #include "playplay/link/browser.hpp"
@@ -93,6 +94,7 @@ const char* app_blurb(App a) {
     case App::HourLog: return "Every item in the picked hour";
     case App::Recipes: return "What an hour is made of";
     case App::StarEdit: return "Cut video: timeline, titles and a model to ask";
+    case App::SpotLab: return "Make an ad, promo or PSA from a short brief";
     }
     return "";
 }
@@ -110,6 +112,7 @@ Colour app_colour(App a) {
     case App::HourLog: return {90, 160, 120, 255};
     case App::Recipes: return {200, 90, 150, 255};
     case App::StarEdit: return {240, 200, 40, 255};
+    case App::SpotLab: return {235, 95, 70, 255};
     }
     return kDim;
 }
@@ -127,6 +130,7 @@ const char* app_letter(App a) {
     case App::HourLog: return "L";
     case App::Recipes: return "R";
     case App::StarEdit: return "E";
+    case App::SpotLab: return "A";
     }
     return "?";
 }
@@ -140,7 +144,7 @@ const std::vector<Group>& groups() {
         {"AIR", {App::Switcher, App::Multiviewer, App::Graphics}},
         {"INPUTS", {App::BrowserInputs, App::WebPage}},
         {"SCHEDULE", {App::Grid, App::HourLog, App::Recipes}},
-        {"MAKE", {App::StarEdit}},
+        {"MAKE", {App::StarEdit, App::SpotLab}},
         {"OUTPUTS", {App::Cast}},
         {"SYSTEM", {App::Health}},
     };
@@ -197,7 +201,10 @@ std::string read_first_line(const char* path) {
 }
 
 // Text box numbers.
-enum Field : int { L3Name, L3Title, CrawlText, BrowserUrl, WebUrl, EditAsk, EditPath };
+enum Field : int {
+    L3Name, L3Title, CrawlText, BrowserUrl, WebUrl, EditAsk, EditPath,
+    SpotName, SpotHeadline, SpotPoints, SpotAction, SpotContact,
+};
 
 // What a clickable place does.
 enum class Act : std::uint8_t {
@@ -247,6 +254,7 @@ enum class Act : std::uint8_t {
     EditRuler,  // move the playhead
     EditMute,   // value = track
     EditLock,   // value = track
+    SpotBtn,    // value = what (see click_hot)
 };
 
 } // namespace
@@ -264,6 +272,7 @@ const char* app_name(App a) noexcept {
     case App::HourLog: return "Hour log";
     case App::Recipes: return "Recipes";
     case App::StarEdit: return "Star Edit";
+    case App::SpotLab: return "Spot Lab";
     }
     return "";
 }
@@ -373,7 +382,9 @@ Colour shade(Colour c, int pct) {
 Desktop::Desktop(DesktopConfig cfg)
     : cfg_(std::move(cfg)), mv_(std::make_unique<Multiviewer>()), f_(std::make_unique<Fonts>()),
       web_(std::make_unique<Web>()), sc_(std::make_unique<Sched>()),
-      se_(std::make_unique<detail::StarEdit>(cfg_.edit_project, cfg_.ai_key_file)) {
+      se_(std::make_unique<detail::StarEdit>(cfg_.edit_project, cfg_.ai_key_file)),
+      sl_(std::make_unique<detail::SpotLab>(cfg_.spot_folder, cfg_.ai_key_file)) {
+    spot_fields();
     sc_->path = cfg_.schedule_path;
     sc_->today = cfg_.today ? *cfg_.today : station_today();
     sc_->monday = monday_of(sc_->today);
@@ -426,6 +437,31 @@ edit::Editor& Desktop::star_editor() { return se_->editor; }
 std::int64_t Desktop::star_playhead() const { return se_->playhead; }
 void Desktop::star_seek(std::int64_t us) { se_->seek(us); }
 const std::string& Desktop::star_status() const { return se_->status; }
+
+const spot::Job& Desktop::spot_job() const { return sl_->job(); }
+const std::string& Desktop::spot_status() const { return sl_->status; }
+void Desktop::spot_wait() {
+    sl_->wait();
+    spot_fields();
+}
+
+void Desktop::spot_fields() {
+    const spot::Brief& b = sl_->job().brief();
+    fields_[SpotName] = b.name;
+    fields_[SpotHeadline] = b.headline;
+    fields_[SpotPoints] = detail::SpotLab::points_text(b);
+    fields_[SpotAction] = b.action;
+    fields_[SpotContact] = b.contact;
+    for (int i = SpotName; i <= SpotContact; ++i)
+        edited_[std::size_t(i)] = false;
+}
+
+void Desktop::spot_brief() {
+    sl_->edit_brief(detail::SpotLab::from_form(sl_->job().brief(), fields_[SpotName], fields_[SpotHeadline],
+                                               fields_[SpotPoints], fields_[SpotAction], fields_[SpotContact]));
+    for (int i = SpotName; i <= SpotContact; ++i)
+        edited_[std::size_t(i)] = false;
+}
 
 void Desktop::select_hour(int weekday, int hour) {
     sc_->dow = std::clamp(weekday, 0, 6);
@@ -563,6 +599,7 @@ void Desktop::place_default(Win& w) {
     case App::HourLog: f = {0.60, 0.02, 0.38, 0.62}; break;
     case App::Recipes: f = {0.60, 0.30, 0.38, 0.66}; break;
     case App::StarEdit: f = {0.015, 0.02, 0.97, 0.96}; break;
+    case App::SpotLab: f = {0.04, 0.03, 0.92, 0.93}; break;
     }
     w.x = std::int32_t(f.x * W);
     w.y = std::int32_t(f.y * H);
@@ -862,6 +899,63 @@ void Desktop::click_hot(const Hot& h) {
         }
         break;
     }
+    case Act::SpotBtn: {
+        detail::SpotLab& L = *sl_;
+        // Typed but not yet sent: take it into the brief first.
+        bool typed = false;
+        for (int i = SpotName; i <= SpotContact; ++i)
+            typed = typed || edited_[std::size_t(i)];
+        if (typed && h.value < 75)
+            spot_brief();
+        spot::Brief b = L.job().brief();
+        const std::uint32_t v = h.value;
+        auto pick = [&](auto list, std::uint32_t at, std::string& into) {
+            if (at < list.size())
+                into = std::string(list[at]);
+            L.edit_brief(b);
+        };
+        if (v < 4) {
+            b.seconds = spot::Limits::presets[v];
+            L.edit_brief(b);
+        } else if (v >= 10 && v < 14) {
+            pick(spot::kKinds, v - 10, b.kind);
+        } else if (v >= 20 && v < 32) {
+            pick(spot::kMoods, v - 20, b.mood);
+        } else if (v >= 40 && v < 44) {
+            pick(spot::kAspects, v - 40, b.aspect);
+        } else if (v >= 50 && v < 53) {
+            pick(spot::kLayouts, v - 50, b.look.layout);
+        } else if (v >= 80 && v < 80 + std::uint32_t(spot::kStageCount)) {
+            L.run(spot::Stage(v - 80));
+        } else {
+            switch (v) {
+            case 60: b.voice.engine = b.voice.engine == "none" ? "auto" : "none"; L.edit_brief(b); break;
+            case 61: b.writer = b.writer == "model" ? "rules" : "model"; L.edit_brief(b); break;
+            case 62: b.music.source = b.music.source == "none" ? "composed" : "none"; L.edit_brief(b); break;
+            case 63: b.look.dip = !b.look.dip; L.edit_brief(b); break;
+            case 64: b.seed = b.seed % 9999 + 1; L.edit_brief(b); break;
+            case 70: L.run(); break;
+            case 71: L.approve(); break;
+            case 72: L.ask_changes(); break;
+            case 73:
+                if (L.air(sc_->s))
+                    sc_->changed();
+                break;
+            case 74:
+                if (L.job().info(spot::Stage::Finish).state == spot::State::Done) {
+                    se_->open_path(L.job().project_path());
+                    open(App::StarEdit);
+                } else {
+                    L.status = "Make the spot first, then open it in Star Edit";
+                }
+                break;
+            case 75: L.new_spot(); spot_fields(); break;
+            case 76: L.open_next(); spot_fields(); break;
+            default: break;
+            }
+        }
+        break;
+    }
     case Act::EditMedia: se_->picked_media = h.value; break;
     case Act::EditClip: {
         int t = 0;
@@ -1051,6 +1145,13 @@ void Desktop::submit_field(int field) {
         se_->open_path(fields_[EditPath]);
         edited_[EditPath] = false;
         break;
+    case SpotName:
+    case SpotHeadline:
+    case SpotPoints:
+    case SpotAction:
+    case SpotContact:
+        spot_brief();
+        break;
     default:
         break;
     }
@@ -1103,6 +1204,9 @@ void Desktop::key(const KeyPress& k) {
             // Between the two lower-third boxes.
             if (focus_field_ == L3Name || focus_field_ == L3Title)
                 focus_field_ = focus_field_ == L3Name ? L3Title : L3Name;
+            // Down Spot Lab's brief (Shift+Tab back up).
+            else if (focus_field_ >= SpotName && focus_field_ <= SpotContact)
+                focus_field_ = SpotName + (focus_field_ - SpotName + (k.shift ? 4 : 1)) % 5;
             return;
         default:
             type_into(fields_[std::size_t(focus_field_)], k);
@@ -1212,6 +1316,8 @@ void Desktop::draw(Frame& screen, const Switcher& sw, const State& st) {
         }
     }
 
+    if (sl_->poll() && focus_field_ < SpotName)
+        spot_fields();
     if (find_win(App::StarEdit))
         se_->tick(now_ns());
     else
@@ -1297,6 +1403,38 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
     auto put = [&](gfx::TextRenderer& t, std::uint32_t x, std::uint32_t y_top, const std::string& str, Colour c) {
         if (text)
             t.draw(v, std::int32_t(x), std::int32_t(y_top + t.ascender()), str, c);
+    };
+    auto clip_text = [&](gfx::TextRenderer& t, std::string str, std::uint32_t room) {
+        if (!text)
+            return str;
+        while (!str.empty() && t.measure(str) > room) {
+            str.pop_back();
+            while (!str.empty() && (static_cast<unsigned char>(str.back()) & 0xC0) == 0x80)
+                str.pop_back();
+            if (!str.empty() && (static_cast<unsigned char>(str.back()) & 0xC0) == 0xC0)
+                str.pop_back();
+        }
+        return str;
+    };
+    auto wrap = [&](gfx::TextRenderer& t, const std::string& str, std::uint32_t room) {
+        std::vector<std::string> lines;
+        std::istringstream in(str);
+        std::string para;
+        while (std::getline(in, para)) {
+            std::istringstream words(para);
+            std::string word, line;
+            while (words >> word) {
+                const std::string next = line.empty() ? word : line + " " + word;
+                if (!line.empty() && text && t.measure(next) > room) {
+                    lines.push_back(line);
+                    line = word;
+                } else {
+                    line = next;
+                }
+            }
+            lines.push_back(line);
+        }
+        return lines;
     };
     auto hot = [&](core::Rect r, Act a, std::uint32_t value, const std::string& key) {
         // Keep only what shows inside the window.
@@ -1828,38 +1966,6 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
         const edit::Project& P = E.editor.project();
         const edit::Format& F = P.format;
         const std::uint32_t lh = text ? sf.line_height() : 12;
-        auto clip_text = [&](gfx::TextRenderer& t, std::string str, std::uint32_t room) {
-            if (!text)
-                return str;
-            while (!str.empty() && t.measure(str) > room) {
-                str.pop_back();
-                while (!str.empty() && (static_cast<unsigned char>(str.back()) & 0xC0) == 0x80)
-                    str.pop_back();
-                if (!str.empty() && (static_cast<unsigned char>(str.back()) & 0xC0) == 0xC0)
-                    str.pop_back();
-            }
-            return str;
-        };
-        auto wrap = [&](gfx::TextRenderer& t, const std::string& str, std::uint32_t room) {
-            std::vector<std::string> lines;
-            std::istringstream in(str);
-            std::string para;
-            while (std::getline(in, para)) {
-                std::istringstream words(para);
-                std::string word, line;
-                while (words >> word) {
-                    const std::string next = line.empty() ? word : line + " " + word;
-                    if (!line.empty() && text && t.measure(next) > room) {
-                        lines.push_back(line);
-                        line = word;
-                    } else {
-                        line = next;
-                    }
-                }
-                lines.push_back(line);
-            }
-            return lines;
-        };
         auto clip_name = [&](const edit::Clip& c) {
             if (c.card)
                 return c.card->text.empty() ? std::string(c.card->style) : c.card->text;
@@ -2190,6 +2296,216 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
                                                            "M marker, I O in out, T title, Del delete, Ctrl+Z undo",
                                                VW - 2 * m),
             kDim);
+        break;
+    }
+
+    case App::SpotLab: {
+        detail::SpotLab& L = *sl_;
+        const spot::Job& J = L.job();
+        const spot::Brief& B = J.brief();
+        const std::uint32_t lh = text ? sf.line_height() : 12;
+        const std::uint32_t status_h = lh + m;
+        const std::uint32_t left_w = std::max(240u, VW * 44 / 100);
+        const Colour lit = app_colour(App::SpotLab);
+        std::uint32_t y = m;
+
+        // The brief.
+        struct Box {
+            const char* label;
+            int idx;
+            const char* hint;
+        };
+        static const Box boxes[] = {
+            {"Name", SpotName, "The business, show or cause"},
+            {"Headline", SpotHeadline, "The one line that sums it up"},
+            {"Points", SpotPoints, "What to say, separated by ;"},
+            {"Call to action", SpotAction, "Empty: one that suits the kind"},
+            {"Contact", SpotContact, "Phone, web address or place"},
+        };
+        const std::uint32_t lw = text ? sf.measure("Call to action") + m : 110;
+        const std::uint32_t fw = left_w > lw + m ? left_w - lw - m : 40;
+        for (const Box& bx : boxes) {
+            put(sf, m, y + (bh > lh ? (bh - lh) / 2 : 0), bx.label, kDim);
+            field({m + lw, y, fw, bh}, bx.idx, bx.hint);
+            y += bh + m / 2;
+        }
+        y += m / 2;
+
+        // Choices: one row of buttons each, the one in use lit.
+        auto row = [&](const char* title, const std::vector<std::string>& items, const std::string& now,
+                       std::uint32_t base, const std::string& key, std::uint32_t per_row) {
+            const std::uint32_t count = std::uint32_t(items.size());
+            for (std::uint32_t r0 = 0; r0 < count; r0 += per_row) {
+                if (r0 == 0)
+                    put(sf, m, y + (bh > lh ? (bh - lh) / 2 : 0), title, kDim);
+                const std::uint32_t k = std::min(per_row, count - r0);
+                const std::uint32_t gap = m / 3;
+                const std::uint32_t bw = (fw - gap * (per_row - 1)) / per_row;
+                for (std::uint32_t i = 0; i < k; ++i) {
+                    const std::string& it = items[r0 + i];
+                    button({m + lw + i * (bw + gap), y, bw, bh}, it, Act::SpotBtn, base + r0 + i, key + "." + it,
+                           it == now ? std::optional<Colour>(lit) : std::nullopt);
+                }
+                y += bh + m / 3;
+            }
+        };
+        auto names = [](auto list) {
+            std::vector<std::string> out;
+            for (auto x : list)
+                out.emplace_back(x);
+            return out;
+        };
+        {
+            std::vector<std::string> lens;
+            for (int p : spot::Limits::presets)
+                lens.push_back(std::to_string(p) + " s");
+            row("Length", lens, std::to_string(B.seconds) + " s", 0, "len", 4);
+        }
+        row("Kind", names(spot::kKinds), B.kind, 10, "kind", 4);
+        row("Mood", names(spot::kMoods), B.mood, 20, "mood", 6);
+        row("Picture", names(spot::kAspects), B.aspect, 40, "aspect", 4);
+        row("Layout", names(spot::kLayouts), B.look.layout, 50, "layout", 3);
+        {
+            const std::uint32_t gap = m / 3, bw = (fw - 4 * gap) / 5;
+            put(sf, m, y + (bh > lh ? (bh - lh) / 2 : 0), "Sound", kDim);
+            const bool voice = B.voice.engine != "none", model = B.writer == "model";
+            const bool music = B.music.source != "none";
+            std::uint32_t x = m + lw;
+            button({x, y, bw, bh}, voice ? "Voice on" : "Voice off", Act::SpotBtn, 60, "voice",
+                   voice ? std::optional<Colour>(lit) : std::nullopt);
+            x += bw + gap;
+            button({x, y, bw, bh}, music ? "Music on" : "Music off", Act::SpotBtn, 62, "music",
+                   music ? std::optional<Colour>(lit) : std::nullopt);
+            x += bw + gap;
+            button({x, y, bw, bh}, "New tune", Act::SpotBtn, 64, "tune");
+            x += bw + gap;
+            button({x, y, bw, bh}, B.look.dip ? "Dips" : "Cuts", Act::SpotBtn, 63, "dip");
+            x += bw + gap;
+            button({x, y, bw, bh}, model ? "Model writes" : "Rules write", Act::SpotBtn, 61, "writer",
+                   model ? std::optional<Colour>(lit) : std::nullopt);
+            y += bh + m;
+        }
+        {
+            const std::uint32_t gap = m / 3, bw = (left_w - m - 3 * gap) / 4;
+            std::uint32_t x = m;
+            button({x, y, bw, bh}, L.busy() ? "Making..." : "Make it", Act::SpotBtn, 70, "make", kAccent);
+            x += bw + gap;
+            button({x, y, bw, bh}, "Approve", Act::SpotBtn, 71, "approve");
+            x += bw + gap;
+            button({x, y, bw, bh}, "Changes", Act::SpotBtn, 72, "changes");
+            x += bw + gap;
+            button({x, y, bw, bh}, "Add to schedule", Act::SpotBtn, 73, "air");
+            y += bh + m / 3;
+            x = m;
+            button({x, y, bw, bh}, "Open in Star Edit", Act::SpotBtn, 74, "staredit");
+            x += bw + gap;
+            button({x, y, bw, bh}, "New spot", Act::SpotBtn, 75, "new");
+            x += bw + gap;
+            button({x, y, bw, bh}, "Next saved", Act::SpotBtn, 76, "next");
+            y += bh + m;
+        }
+        for (const std::string& p : spot::validate(B)) {
+            if (y + lh > VH - status_h)
+                break;
+            put(sf, m, y, clip_text(sf, "To make it: " + p, left_w), kAccent);
+            y += lh;
+        }
+
+        // The stages, top to bottom, with what each one says.
+        const std::uint32_t rx = left_w + 2 * m;
+        const std::uint32_t rw = VW > rx + m ? VW - rx - m : 1;
+        std::uint32_t ry = m;
+        std::uint32_t name_w = 90;
+        if (text) {
+            name_w = 0;
+            for (int i = 0; i < spot::kStageCount; ++i)
+                name_w = std::max(name_w, bf.measure(spot::stage_label(spot::Stage(i))));
+            name_w += m;
+        }
+        const std::uint32_t pill_w = text ? sf.measure("Blocked") + m : 70;
+        const std::uint32_t run_w = std::max(60u, rw / 9);
+        const std::uint32_t row_h = std::max(bh, lh + m / 2);
+        for (int i = 0; i < spot::kStageCount; ++i) {
+            const spot::Stage stg = spot::Stage(i);
+            const spot::StageInfo in = J.info(stg);
+            Colour c = kFaint;
+            switch (in.state) {
+            case spot::State::Done: c = kGreen; break;
+            case spot::State::Ready: c = {60, 140, 230, 255}; break;
+            case spot::State::Stale: c = kAccent; break;
+            case spot::State::Failed: c = kRed; break;
+            case spot::State::Waiting: c = {150, 80, 210, 255}; break;
+            case spot::State::Void: c = {160, 70, 70, 255}; break;
+            case spot::State::Blocked: c = kBtn; break;
+            }
+            if (i % 2 == 0)
+                gfx::fill_rect_bgra(v, {rx, ry, rw, row_h}, {26, 29, 38, 255});
+            put(bf, rx + m / 2, ry + (row_h > lh ? (row_h - lh) / 2 : 0), spot::stage_label(stg), kText);
+            gfx::fill_rect_bgra(v, {rx + name_w, ry + row_h / 6, pill_w, row_h * 2 / 3}, c);
+            std::string pill = spot::to_string(in.state);
+            if (!pill.empty())
+                pill[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(pill[0])));
+            put(sf, rx + name_w + m / 3, ry + (row_h > lh ? (row_h - lh) / 2 : 0), pill, kText);
+            const bool runnable = i >= int(spot::Stage::Script) && i <= int(spot::Stage::Finish);
+            const std::uint32_t note_x = rx + name_w + pill_w + m / 2;
+            const std::uint32_t note_end = rx + rw - (runnable ? run_w + m / 2 : 0);
+            if (note_end > note_x)
+                put(sf, note_x, ry + (row_h > lh ? (row_h - lh) / 2 : 0), clip_text(sf, in.note, note_end - note_x), kDim);
+            if (runnable)
+                button({rx + rw - run_w, ry + 1, run_w, row_h - 2}, "Run", Act::SpotBtn, 80 + std::uint32_t(i),
+                       std::string("run.") + spot::to_string(stg));
+            ry += row_h;
+        }
+        ry += m;
+
+        // The scenes, as their pictures.
+        const auto& scenes = J.script().scenes;
+        if (scenes.empty()) {
+            put(sf, rx, ry, "No script yet. Make it writes one from the brief.", kDim);
+            ry += lh;
+        } else {
+            const auto [fw_px, fh_px] = spot::frame_size(B.aspect);
+            const std::uint32_t pw = std::uint32_t(std::max(1, fw_px)), ph = std::uint32_t(std::max(1, fh_px));
+            const std::uint32_t cols = pw >= ph ? 3 : 4;
+            const std::uint32_t tw = (rw - (cols - 1) * m) / cols;
+            const std::uint32_t th = std::uint32_t(std::uint64_t(tw) * ph / pw);
+            const std::uint32_t cell_h = th + 2 * lh + m;
+            for (std::size_t i = 0; i < scenes.size(); ++i) {
+                const std::uint32_t cx = rx + std::uint32_t(i % cols) * (tw + m);
+                const std::uint32_t cy = ry + std::uint32_t(i / cols) * cell_h;
+                if (cy + th > VH - status_h)
+                    break;
+                gfx::Image& im = L.thumb(int(i));
+                const core::Rect area{cx, cy, tw, th};
+                if (!im.px.empty()) {
+                    Frame f;
+                    im.view(f);
+                    blit_scaled(f, v, area);
+                } else {
+                    gfx::fill_rect_bgra(v, area, rgb(B.look.colour_a));
+                    put(sf, cx + m / 2, cy + m / 2, "Not drawn yet", kDim);
+                }
+                frame_rect(v, area, 1, kBorderOff);
+                const auto& t = J.times();
+                std::string cap = std::to_string(i + 1) + ". " + scenes[i].headline;
+                put(sf, cx, cy + th + m / 3, clip_text(sf, cap, tw), kText);
+                if (i < t.size()) {
+                    char b[32];
+                    std::snprintf(b, sizeof b, "%.1f s", t[i]);
+                    put(sf, cx, cy + th + m / 3 + lh, b, kFaint);
+                }
+            }
+            const std::uint32_t used_rows = std::uint32_t((scenes.size() + cols - 1) / cols);
+            ry += used_rows * cell_h;
+            for (const std::string& note : J.script().notes) {
+                if (ry + lh > VH - status_h)
+                    break;
+                put(sf, rx, ry, clip_text(sf, note, rw), kFaint);
+                ry += lh;
+            }
+        }
+
+        put(sf, m, VH - status_h + m / 2, clip_text(sf, L.status, VW - 2 * m), kDim);
         break;
     }
 

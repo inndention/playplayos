@@ -40,12 +40,12 @@ void usage() {
                  "                        [--screen WxH] [--no-display] [--selftest-file PATH]\n"
                  "                        [--cast-port PORT|off] [--cast-host ADDR] [--cast-kbps N]\n"
                  "                        [--schedule PATH|off] [--today YYYY-MM-DD]\n"
-                 "                        [--edit PROJECT.starproj] [--ai-keys PATH]\n"
+                 "                        [--edit PROJECT.starproj] [--ai-keys PATH] [--spots DIR]\n"
                  "       playplay-console --snapshot OUT.png [--frames N] [--ops preview:3,auto,l3,crawl]\n"
                  "                        [--open APP,..] [--close APP,..] [--launcher] [--search TEXT]\n"
                  "                        [--click NAME,..] [--pointer X,Y] [--multiviewer-only]\n"
                  "                        [--demo-screens] ...\n"
-                 "       apps: multiviewer switcher graphics browser web health cast grid hour recipes edit\n");
+                 "       apps: multiviewer switcher graphics browser web health cast grid hour recipes edit spot\n");
 }
 
 bool parse_size(const char* s, std::uint32_t& w, std::uint32_t& h) {
@@ -116,6 +116,8 @@ bool parse_apps(const std::string& s, std::vector<App>& out) {
             out.push_back(App::Recipes);
         else if (a == "edit")
             out.push_back(App::StarEdit);
+        else if (a == "spot")
+            out.push_back(App::SpotLab);
         else
             return false;
         at = comma + 1;
@@ -156,7 +158,7 @@ int main(int argc, char** argv) {
     std::vector<Command> ops;
     std::vector<App> open_apps, close_apps;
     std::vector<std::string> clicks;
-    std::string search, schedule, edit_project, ai_keys;
+    std::string search, schedule, edit_project, ai_keys, spots;
     std::optional<playplay::sched::Date> today;
     std::int32_t pointer_x = -1, pointer_y = -1;
     for (int i = 1; i < argc; ++i) {
@@ -211,6 +213,8 @@ int main(int argc, char** argv) {
             edit_project = need();
         } else if (a == "--ai-keys") {
             ai_keys = need();
+        } else if (a == "--spots") {
+            spots = need();
         } else if (a == "--today") {
             today = sched::parse_date(need());
             if (!today) {
@@ -286,6 +290,7 @@ int main(int argc, char** argv) {
     dcfg.schedule_path = schedule == "off" ? std::string() : schedule;
     dcfg.edit_project = edit_project;
     dcfg.ai_key_file = ai_keys;
+    dcfg.spot_folder = spots;
     dcfg.today = today;
     Desktop desk(dcfg);
 

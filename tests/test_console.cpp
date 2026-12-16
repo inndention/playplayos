@@ -9,10 +9,12 @@
 #include "playplay/console/console.hpp"
 #include "playplay/console/desktop.hpp"
 #include "playplay/edit/project.hpp"
+#include "playplay/spot/spot.hpp"
 
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <unistd.h>
 #include <linux/input-event-codes.h>
 #include <string>
@@ -543,6 +545,73 @@ int main() {
         std::remove(dc.edit_project.c_str());
         std::remove(clip.c_str());
         rmdir(dir);
+    }
+
+    // Spot Lab: type a brief, pick a length and mood, make the spot,
+    // approve it, put it in the schedule's library and open it in Star Edit.
+    {
+        char dir[] = "/tmp/playplay-spots-XXXXXX";
+        CHECK(mkdtemp(dir) != nullptr);
+        DesktopConfig dc;
+        dc.web = false;
+        dc.spot_folder = dir;
+        dc.ai_key_file = std::string(dir) + "/no-keys";
+        Desktop dk(dc);
+        std::vector<std::byte> px(std::size_t(1920) * 1080 * 4);
+        Frame canvas;
+        canvas.desc = {1920, 1080, core::PixelFormat::BGRA8};
+        canvas.data = px.data();
+        canvas.stride = 1920 * 4;
+        auto draw = [&]() { dk.draw(canvas, sw, sw.state()); };
+        dk.open(App::SpotLab);
+        draw();
+        CHECK(dk.focused() == App::SpotLab);
+        CHECK(click(dk, "spot lab.field.7"));
+        type(dk, "Corner Bakery");
+        press(dk, KEY_TAB);
+        type(dk, "Fresh bread every morning");
+        press(dk, KEY_TAB);
+        type(dk, "Open at 6 AM; Sourdough and rye");
+        press(dk, KEY_ENTER);
+        const spot::Brief& b = dk.spot_job().brief();
+        CHECK(b.name == "Corner Bakery");
+        CHECK(b.headline == "Fresh bread every morning");
+        CHECK_EQ(b.points.size(), 2u);
+        draw();
+        CHECK(click(dk, "spot lab.len.15 s"));
+        CHECK_EQ(dk.spot_job().brief().seconds, 15);
+        draw();
+        CHECK(click(dk, "spot lab.mood.bright"));
+        CHECK(dk.spot_job().brief().mood == "bright");
+        draw();
+        CHECK(click(dk, "spot lab.voice")); // no voice engine in the tests
+        CHECK(dk.spot_job().brief().voice.engine == "none");
+        draw();
+        CHECK(click(dk, "spot lab.make"));
+        dk.spot_wait();
+        CHECK(dk.spot_job().info(spot::Stage::Finish).state == spot::State::Done);
+        CHECK(dk.spot_job().info(spot::Stage::Review).state == spot::State::Waiting);
+        draw(); // the scene pictures
+        CHECK(click(dk, "spot lab.air")); // not approved yet
+        CHECK(dk.schedule().library.find(dk.spot_job().asset_id()) == nullptr);
+        draw();
+        CHECK(click(dk, "spot lab.approve"));
+        CHECK(dk.spot_job().info(spot::Stage::Review).state == spot::State::Done);
+        draw();
+        CHECK(click(dk, "spot lab.air"));
+        const sched::Asset* a = dk.schedule().library.find("spot-corner-bakery");
+        CHECK(a != nullptr);
+        CHECK(a && a->length == 15000 && a->category == "ad");
+        draw();
+        CHECK(click(dk, "spot lab.staredit"));
+        CHECK(dk.focused() == App::StarEdit);
+        CHECK(!dk.star_editor().project().tracks.empty() && !dk.star_editor().project().tracks[0].clips.empty());
+        {
+            // The window comes back to the newest spot.
+            Desktop again(dc);
+            CHECK(again.spot_job().brief().name == "Corner Bakery");
+        }
+        std::filesystem::remove_all(dir);
     }
 
     CHECK_DONE();
