@@ -15,6 +15,7 @@
 #include "playplay/console/heal.hpp"
 #include "playplay/console/io.hpp"
 #include "playplay/console/net.hpp"
+#include "playplay/console/local_view.hpp"
 #include "playplay/console/remote.hpp"
 #include "playplay/console/settings.hpp"
 
@@ -606,6 +607,13 @@ int main(int argc, char** argv) {
     }
 
     // Remote desktop: on when Settings says so and a password is set.
+    // PlayPlay and Star Edit in windows on the Plasma desktop (playplay-view).
+    LocalView local_view(view::default_socket());
+    if (display) {
+        std::string why;
+        if (!local_view.start(&why))
+            std::fprintf(stderr, "playplay-console: no desktop windows (%s)\n", why.c_str());
+    }
     std::unique_ptr<RemoteDesktop> remote;
     bool remote_failed = false;
     auto remote_check = [&](bool look_up_addresses) {
@@ -740,6 +748,22 @@ int main(int argc, char** argv) {
             for (const RemoteDesktop::Note& n : remote->take_notes())
                 desk.alert(n.level, n.text, "remote");
         }
+        local_view.poll();
+        for (const ViewInput& in : local_view.take_input()) {
+            if (in.kind == ViewInput::Kind::Move)
+                desk.pointer_move(in.x, in.y);
+            else if (in.kind == ViewInput::Kind::Button) {
+                if (in.button == view::kBtnLeft)
+                    desk.pointer_button(in.down);
+            } else if (in.kind == ViewInput::Kind::Key)
+                desk.key(in.key);
+            else {
+                std::vector<App> apps;
+                if (parse_apps(in.app, apps))
+                    for (App a : apps)
+                        desk.open(a);
+            }
+        }
         for (const Command& c : desk.take_commands())
             if (!hub.apply(c))
                 sw.apply(c);
@@ -796,15 +820,19 @@ int main(int argc, char** argv) {
         core::Frame& canvas = screen.ok() ? screen.canvas() : headless;
         const bool share = index % 20 == 0;
         const bool remote_due = remote && remote->frame_due(now_ns());
+        const bool view_due = local_view.frame_due(now_ns());
         // Draw the screen only when there is time left in this frame.
-        // (While the desktop has the screen, draw only for the web page and
-        // the remote desktop, as without a screen.)
-        if ((screen.shown() && now_ns() < due - period / 3) || (!screen.shown() && (share || remote_due))) {
+        // (While the desktop has the screen, draw only for the web page, the
+        // remote desktop and windows on the desktop, as without a screen.)
+        if ((screen.shown() && now_ns() < due - period / 3) ||
+            (!screen.shown() && (share || remote_due || view_due))) {
             desk.draw(canvas, sw, st);
             screen.present();
         }
         if (remote_due)
             remote->offer(canvas, now_ns());
+        if (view_due)
+            local_view.offer(canvas, now_ns());
         if (share) {
             blit_scaled(canvas, small, {0, 0, 960, 540});
             bus.publish(st, &small);

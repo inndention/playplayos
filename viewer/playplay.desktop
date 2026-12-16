@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=PlayPlay
+GenericName=Broadcast console
+Comment=The PlayPlay console in a window: switcher, playout, grid and every PlayPlay app
+Exec=playplay-view --title PlayPlay --app-id playplay
+Icon=playplay
+Terminal=false
+StartupWMClass=playplay
+Categories=AudioVideo;Video;
+Keywords=playplay;broadcast;playout;switcher;console;

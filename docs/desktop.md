@@ -43,6 +43,30 @@ media folder (`~/Media`) through the `playplay` group.
 There is no login manager: nothing but the console decides when the desktop
 appears.
 
+## PlayPlay and PlayPlay Edit in Plasma
+
+Plasma's app menu (under Multimedia, or by typing the name) has
+**PlayPlay** and **PlayPlay Edit**. Each opens the console in a window:
+PlayPlay shows the whole console, PlayPlay Edit brings Star Edit to the
+front. Both can be open at once, resized, maximized and put on any screen
+Plasma has.
+
+The console doesn't move into the window. It keeps running as before, with
+program, the outputs and the recording, and the window only shows its
+screen and passes the mouse and keys back (`playplay-view`, see
+`console/include/playplay/console/view_proto.hpp`). Closing the window
+changes nothing on the console. If the console restarts, the window keeps
+its last picture and picks up again when the console is back.
+
+How it works: the console listens on `/run/playplay-air/view.sock`, which
+only the `playplay` group (the console and the desktop user `studio`) can
+open; nothing goes over the network. Each window gets a block of shared
+memory with room for two pictures, which goes straight to KWin as the
+window's buffers, so the picture is never copied on the desktop side. The
+console fills a buffer only after KWin has finished with it, at up to 30
+pictures a second, and a window that isn't drawing (minimized, or on a
+screen nobody sees) costs the console nothing. Up to four windows at once.
+
 ## Apps
 
 GIMP, VLC, Dolphin, Konsole, KWrite, Ark (archives) and Gwenview. They come

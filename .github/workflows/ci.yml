@@ -94,7 +94,7 @@ jobs:
           apt-get update
           apt-get install -y --no-install-recommends build-essential cmake ninja-build pkg-config python3 git \
             ca-certificates libfreetype-dev libpng-dev fonts-dejavu-core procps libdrm-dev libssl-dev \
-            libwpewebkit-2.0-dev libwpe-1.0-dev libwpebackend-fdo-1.0-dev libwayland-dev
+            libwpewebkit-2.0-dev libwpe-1.0-dev libwpebackend-fdo-1.0-dev libwayland-dev wayland-protocols
       - uses: actions/checkout@v4
       - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DPLAYPLAY_WERROR=ON -DPLAYPLAY_BROWSER_WPE=ON
       - run: cmake --build build
