@@ -308,6 +308,34 @@ int main() {
         const auto info = a.call("system.info", obj("{}"), "test");
         CHECK(info.ok && info.value["cpus"].as_int(0) > 0);
 
+        // The CG editor's actions: make one from a brief, save it, air it, take it out.
+        for (const char* n : {"cg.presets", "cg.list", "cg.get", "cg.generate", "cg.save", "cg.take_in", "cg.take_out",
+                              "cg.set_field"})
+            CHECK(a.has(n));
+        CHECK(a.spec("cg.take_in")->risk == Risk::OnAir && a.spec("cg.generate")->risk == Risk::Change);
+        CHECK(a.call("cg.presets", obj("{}"), "test").value["kinds"].size() >= 10);
+        const auto made = a.call("cg.generate", obj(R"({"kind":"breaking","title":"Storm warning","accent":"blue"})"),
+                                 "test");
+        CHECK(made.ok);
+        CHECK(!a.call("cg.generate", obj(R"({"kind":"fireworks","title":"x"})"), "test").ok);
+        CHECK(a.call("cg.save", obj("{}"), "test").ok);
+        const auto listed = a.call("cg.list", obj("{}"), "test");
+        CHECK(listed.ok && listed.value["library"].size() == 1 && !listed.value["unsaved"].as_bool(true));
+        const auto got = a.call("cg.get", obj("{}"), "test");
+        CHECK(got.ok && has(json::dump(got.value), "Storm warning"));
+        CHECK(!a.call("cg.save", obj(R"({"graphic":{"name":""}})"), "test").ok);
+        dk.take_commands();
+        CHECK(a.call("cg.take_in", obj("{}"), "test").ok);
+        cmds = dk.take_commands();
+        CHECK(cmds.size() == 2 && cmds[0].op == Op::CgLoad && cmds[1].op == Op::CgIn);
+        CHECK(a.call("cg.set_field", obj(R"({"field":"title","value":"Flood watch"})"), "test").ok);
+        cmds = dk.take_commands();
+        CHECK(cmds.size() == 1 && cmds[0].op == Op::CgField && cmds[0].text2 == "Flood watch");
+        CHECK(a.call("cg.take_out", obj("{}"), "test").ok);
+        cmds = dk.take_commands();
+        CHECK(cmds.size() == 1 && cmds[0].op == Op::CgOut);
+        CHECK(a.call("window.open", obj(R"({"app":"cg"})"), "test").ok);
+
         ControlBus bus;
         WebControl web(bus);
         const std::string token = api_token(dir + "/api-token");

@@ -51,8 +51,9 @@ enum class App : std::uint8_t {
     Automations, ///< actions or assistant jobs on a timer or an event
     Settings,    ///< model keys, the mesh, the API token, the assistant's permissions, clock
     IO,          ///< cameras, control surfaces, devices and outputs
+    CG,          ///< graphics with animations in, out and loops, and the CG channel
 };
-inline constexpr std::size_t kAppCount = 17;
+inline constexpr std::size_t kAppCount = 18;
 
 class IoHub;
 class NetHub;
@@ -62,6 +63,7 @@ namespace detail {
 class StarEdit;
 class SpotLab;
 class Files;
+class CgEdit;
 }
 
 /// The app's name as the launcher and taskbar show it.
@@ -93,6 +95,9 @@ struct DesktopConfig {
     /// The mesh service's config (for the token, the bridge and the named
     /// nodes); empty = /var/lib/playplay/mesh.conf.
     std::string mesh_config;
+    /// The CG editor's graphics library; empty = <state_dir>/graphics, or
+    /// ~/PlayPlay/Graphics without a state folder.
+    std::string graphics_folder;
     /// Where the console keeps its settings, automations and API token; empty
     /// = nothing is saved (tests and snapshots).
     std::string state_dir;
@@ -263,6 +268,10 @@ class Desktop {
     std::string io_bind(const std::string& trigger, const std::string& action, const std::string& args,
                         const std::string& label);
     void draw_alerts(Frame& s);
+    void register_cg_actions();            ///< desktop_cg.cpp
+    void cg_click(std::uint32_t what);     ///< the CG editor's buttons
+    void cg_submit(int field);
+    void cg_fields();                      ///< the text boxes from the graphic and its picked element
 
     void draw_background(Frame& s);
     void draw_window(Frame& s, Win& w, const Switcher& sw, const State& st);
@@ -281,6 +290,7 @@ class Desktop {
     std::unique_ptr<detail::StarEdit> se_;
     std::unique_ptr<detail::SpotLab> sl_;
     std::unique_ptr<detail::Files> fm_;
+    std::unique_ptr<detail::CgEdit> cg_;
     std::string files_cat_ = "program"; // what ingest files things as
     std::size_t files_node_ = 0;        // which node Send goes to
     std::size_t files_top_ = 0;         // first row shown
@@ -310,7 +320,7 @@ class Desktop {
 
     // Text boxes: which one has the keyboard (-1 = none) and their text.
     int focus_field_ = -1;
-    static constexpr std::size_t kFields = 37;
+    static constexpr std::size_t kFields = 43;
     std::array<std::string, kFields> fields_;
     std::array<bool, kFields> edited_{}; // typed into since last sent
     std::int64_t frame_ = 0;

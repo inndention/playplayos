@@ -7,6 +7,7 @@
 // clickable in the last frame drawn.
 #include "playplay/console/desktop.hpp"
 
+#include "cg_edit.hpp"
 #include "desktop_parts.hpp"
 #include "files.hpp"
 #include "spot_lab.hpp"
@@ -108,6 +109,7 @@ const char* app_blurb(App a) {
     case App::Automations: return "Run actions or jobs on a timer or an event";
     case App::Settings: return "Model keys, the mesh, API token, clock, the assistant's limits";
     case App::IO: return "Cameras, control surfaces, devices and outputs";
+    case App::CG: return "Graphics with animations in, out and loops";
     }
     return "";
 }
@@ -131,6 +133,7 @@ Colour app_colour(App a) {
     case App::Automations: return {110, 190, 60, 255};
     case App::Settings: return {140, 150, 165, 255};
     case App::IO: return {60, 200, 170, 255};
+    case App::CG: return {230, 70, 150, 255};
     }
     return kDim;
 }
@@ -154,6 +157,7 @@ const char* app_letter(App a) {
     case App::Automations: return "@";
     case App::Settings: return "*";
     case App::IO: return "I";
+    case App::CG: return "T";
     }
     return "?";
 }
@@ -164,7 +168,7 @@ struct Group {
 };
 const std::vector<Group>& groups() {
     static const std::vector<Group> g = {
-        {"AIR", {App::Switcher, App::Multiviewer, App::Graphics}},
+        {"AIR", {App::Switcher, App::Multiviewer, App::Graphics, App::CG}},
         {"INPUTS", {App::IO, App::BrowserInputs, App::WebPage}},
         {"SCHEDULE", {App::Grid, App::HourLog, App::Recipes}},
         {"MAKE", {App::StarEdit, App::SpotLab}},
@@ -285,6 +289,7 @@ enum class Act : std::uint8_t {
     AutoRow,    // value = row * 4 + (0 on/off, 1 run, 2 delete)
     SetBtn,     // the Settings window (see settings_click)
     IoBtn,      // the I/O window (see io_click)
+    CgBtn,      // the CG editor (see cg_click)
 };
 
 } // namespace
@@ -308,6 +313,7 @@ const char* app_name(App a) noexcept {
     case App::Automations: return "Automations";
     case App::Settings: return "Settings";
     case App::IO: return "Inputs and outputs";
+    case App::CG: return "CG editor";
     }
     return "";
 }
@@ -390,8 +396,17 @@ Desktop::Desktop(DesktopConfig cfg)
                                                                  const char* h = std::getenv("HOME");
                                                                  return std::string(h && *h ? h : "/tmp") + "/StarEdit";
                                                              }(),
-                                                             cfg_.mesh_config})) {
+                                                             cfg_.mesh_config})),
+      cg_(std::make_unique<detail::CgEdit>([&] {
+          if (!cfg_.graphics_folder.empty())
+              return cfg_.graphics_folder;
+          if (!cfg_.state_dir.empty())
+              return cfg_.state_dir + "/graphics";
+          const char* h = std::getenv("HOME");
+          return std::string(h && *h ? h : "/tmp") + "/PlayPlay/Graphics";
+      }())) {
     spot_fields();
+    cg_fields();
     sc_->path = cfg_.schedule_path;
     sc_->today = cfg_.today ? *cfg_.today : station_today();
     sc_->monday = monday_of(sc_->today);
@@ -475,6 +490,7 @@ Desktop::Desktop(DesktopConfig cfg)
     auto_->attach();
     register_actions();
     register_io_actions();
+    register_cg_actions();
 }
 
 Desktop::~Desktop() = default;
@@ -810,6 +826,7 @@ void Desktop::place_default(Win& w) {
     case App::Automations: f = {0.10, 0.08, 0.62, 0.80}; break;
     case App::Settings: f = {0.20, 0.06, 0.60, 0.62}; break;
     case App::IO: f = {0.12, 0.05, 0.72, 0.80}; break;
+    case App::CG: f = {0.05, 0.04, 0.90, 0.90}; break;
     }
     w.x = std::int32_t(f.x * W);
     w.y = std::int32_t(f.y * H);
@@ -1317,6 +1334,7 @@ void Desktop::click_hot(const Hot& h) {
     case Act::AutoBtn: submit_automation(); break;
     case Act::SetBtn: settings_click(h.value); break;
     case Act::IoBtn: io_click(h.value); break;
+    case Act::CgBtn: cg_click(h.value); break;
     case Act::AutoRow: {
         const auto items = auto_->list();
         const std::size_t row = h.value / 4;
@@ -1617,6 +1635,14 @@ void Desktop::submit_field(int field) {
     case NetPass:
     case NetPtzHost:
         io_click(1102);
+        break;
+    case CgName:
+    case CgText:
+    case CgFieldName:
+    case CgFieldValue:
+    case CgTitle:
+    case CgSubtitle:
+        cg_submit(field);
         break;
     default:
         break;
@@ -3615,6 +3641,282 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
                 put(sf, m, y, "No outputs yet. Add a UDP stream (multicast works) or a recording.", kFaint);
         }
         put(sf, m, status_y, clip_text(sf, io_status_, VW - 2 * m), kAccent);
+        break;
+    }
+
+    case App::CG: {
+        auto& E = *cg_;
+        const Colour lit = app_colour(App::CG);
+        const std::uint32_t lh = text ? sf.line_height() : 12;
+        const std::uint32_t gap = std::max(4u, m / 2);
+        auto wide = [&](const std::string& t2) { return (text ? uf.measure(t2) : std::uint32_t(8 * t2.size())) + 2 * m; };
+        const auto kinds = cg::presets();
+        // A row of buttons that wraps; returns the x after the last one.
+        std::uint32_t x = m, y = m;
+        auto btn = [&](const std::string& label, std::uint32_t what, const std::string& key,
+                       std::optional<Colour> c = std::nullopt, std::uint32_t right = 0) {
+            const std::uint32_t bw2 = wide(label);
+            const std::uint32_t edge = right ? right : VW;
+            if (x + bw2 + m > edge)
+                return;
+            button({x, y, bw2, bh}, label, Act::CgBtn, what, key, c);
+            x += bw2 + gap;
+        };
+        auto label_at = [&](const std::string& t2, Colour c = kDim) {
+            put(sf, x, y + (bh > lh ? (bh - lh) / 2 : 0), t2, c);
+            x += (text ? sf.measure(t2) : std::uint32_t(7 * t2.size())) + gap;
+        };
+        // Making: a kind, a brief, New and Generate.
+        btn("Kind: " + kinds[E.kind % kinds.size()], 2, "kind", shade(lit, 55));
+        btn("New", 1, "new");
+        {
+            const std::uint32_t fw = std::max(120u, VW / 7);
+            if (x + 2 * (fw + gap) + m < VW) {
+                field({x, y, fw, bh}, CgTitle, "Title for Generate");
+                x += fw + gap;
+                field({x, y, fw, bh}, CgSubtitle, "Second line");
+                x += fw + gap;
+            }
+        }
+        btn(std::string("Pace: ") + detail::kCgStyles[E.style % 3], 4, "style");
+        btn(std::string("Colour: ") + detail::cg_accents()[E.accent % detail::cg_accents().size()].name, 5, "accent");
+        btn("Generate", 3, "generate", shade(lit, 75));
+        y += bh + gap;
+        x = m;
+        // Keeping and airing it.
+        {
+            const std::uint32_t fw = std::max(140u, VW / 6);
+            field({x, y, fw, bh}, CgName, "Graphic name");
+            x += fw + gap;
+        }
+        btn(E.unsaved ? "Save*" : "Save", 6, "save");
+        btn("Duplicate", 7, "duplicate");
+        btn("To trash", 8, "trash");
+        x += m;
+        btn("Send to CG", 10, "send");
+        btn("Take in", 11, "take_in", Colour{20, 120, 52, 255});
+        btn("Take out", 12, "take_out", Colour{160, 24, 32, 255});
+        {
+            const std::string on = st.cg_name.empty() ? std::string("CG channel: empty")
+                                                      : "CG: " + st.cg_name + " (" + st.cg_phase + ")";
+            const bool live = st.cg_phase == "on" || st.cg_phase == "in" || st.cg_phase == "out";
+            if (x + m < VW)
+                put(sf, x, y + (bh > lh ? (bh - lh) / 2 : 0), clip_text(sf, on, VW - x - m), live ? kRed : kDim);
+        }
+        y += bh + m;
+
+        const std::uint32_t status_y = VH > lh + m ? VH - lh - m : y;
+        const std::uint32_t body_top = y;
+        const std::uint32_t lw = std::max(150u, VW / 7);
+        const std::uint32_t rw = std::max(320u, VW * 3 / 10);
+        const std::uint32_t cx = m + lw + m;
+        const std::uint32_t cw = VW > lw + rw + 4 * m ? VW - lw - rw - 4 * m : 0;
+        const std::uint32_t rx = cx + cw + m;
+
+        // The library.
+        put(bf, m, y, "LIBRARY", kText);
+        y += (text ? bf.line_height() : 14) + gap;
+        const auto& names = E.names();
+        if (names.empty()) {
+            for (const auto& l2 : wrap(sf, "Nothing saved yet. Save a graphic and it shows here.", lw))
+                if (y + lh < status_y) {
+                    put(sf, m, y, l2, kFaint);
+                    y += lh;
+                }
+        }
+        if (E.top >= names.size())
+            E.top = names.size() > 5 ? names.size() - 5 : 0;
+        for (std::size_t i = E.top; i < names.size() && y + 2 * bh + gap < status_y; ++i) {
+            const bool open = names[i] == E.file;
+            button({m, y, lw, bh}, clip_text(uf, names[i], lw - 2 * m), Act::CgBtn, 100 + std::uint32_t(i),
+                   "lib." + lower(names[i]), open ? std::optional<Colour>(shade(lit, 55)) : std::nullopt);
+            y += bh + gap;
+        }
+        if (names.size() > 5 && y + bh < status_y) {
+            const std::uint32_t hw = (lw - gap) / 2;
+            button({m, y, hw, bh}, "Up", Act::CgBtn, 370, "lib.up");
+            button({m + hw + gap, y, hw, bh}, "Down", Act::CgBtn, 371, "lib.down");
+        }
+
+        // The preview, animated, with the picked element outlined.
+        y = body_top;
+        std::uint32_t pvw = cw, pvh = cw * 9 / 16;
+        const std::uint32_t room_h = status_y > body_top + 6 * bh ? status_y - body_top - 4 * bh - 2 * m : 0;
+        if (pvh > room_h) {
+            pvh = room_h;
+            pvw = pvh * 16 / 9;
+        }
+        if (pvw > 16 && pvh > 16) {
+            // A checker shows what is see-through.
+            const std::uint32_t sq = std::max(8u, pvh / 18);
+            for (std::uint32_t yy = 0; yy < pvh; yy += sq)
+                for (std::uint32_t xx = 0; xx < pvw; xx += sq)
+                    gfx::fill_rect_bgra(v, {cx + xx, y + yy, std::min(sq, pvw - xx), std::min(sq, pvh - yy)},
+                                        ((xx / sq + yy / sq) % 2) ? Colour{48, 52, 62, 255} : Colour{36, 40, 48, 255});
+            double t = 0, clock = 0;
+            const auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                 std::chrono::steady_clock::now().time_since_epoch())
+                                 .count();
+            const cg::Phase ph = E.preview_at(now, t, clock);
+            gfx::Image pic(pvw, pvh);
+            E.preview.draw(E.g, {}, ph, t, clock, pic);
+            gfx::draw_image(v, pic, std::int32_t(cx), std::int32_t(y));
+            if (E.sel < E.g.elements.size() && E.g.width > 0 && E.g.height > 0) {
+                const auto& el = E.g.elements[E.sel];
+                const double sx = double(pvw) / E.g.width, sy = double(pvh) / E.g.height;
+                const auto ex = std::int64_t(el.x * sx), ey = std::int64_t(el.y * sy);
+                const auto ew = std::int64_t(el.w * sx), eh = std::int64_t(el.h * sy);
+                const std::int64_t x0 = std::clamp<std::int64_t>(ex, 0, pvw - 1),
+                                   y0 = std::clamp<std::int64_t>(ey, 0, pvh - 1);
+                const std::int64_t x1 = std::clamp<std::int64_t>(ex + ew, x0 + 1, pvw),
+                                   y1 = std::clamp<std::int64_t>(ey + eh, y0 + 1, pvh);
+                frame_rect(v, {cx + std::uint32_t(x0), y + std::uint32_t(y0), std::uint32_t(x1 - x0), std::uint32_t(y1 - y0)},
+                           1, kAccent);
+            }
+            frame_rect(v, {cx, y, pvw, pvh}, 1, kBorderOff);
+            static const char* const kPh[] = {"off", "in", "on", "out"};
+            put(sf, cx + gap, y + pvh + gap / 2,
+                std::string("Preview: ") + (E.preview_loop ? kPh[int(ph)] : "holding on") + "   " +
+                    std::to_string(cg::in_ms(E.g)) + " ms in, " + std::to_string(cg::out_ms(E.g)) + " ms out",
+                kDim);
+            y += pvh + lh + gap;
+        }
+        x = cx;
+        btn(E.preview_loop ? "Hold on" : "Play in and out", 9, "preview", std::nullopt, cx + cw);
+        btn("+ Box", 383, "add_box", std::nullopt, cx + cw);
+        btn("+ Text", 384, "add_text", std::nullopt, cx + cw);
+        y += bh + gap;
+        // The elements, bottom layer first.
+        x = cx;
+        for (std::size_t i = 0; i < E.g.elements.size(); ++i) {
+            const auto& el = E.g.elements[i];
+            const std::string l2 = std::to_string(i + 1) + " " + (el.name.empty() ? cg::name_of(el.kind) : el.name);
+            const std::uint32_t bw2 = std::min(wide(l2), cw / 2);
+            if (x + bw2 > cx + cw) {
+                x = cx;
+                y += bh + gap;
+            }
+            if (y + bh >= status_y)
+                break;
+            button({x, y, bw2, bh}, clip_text(uf, l2, bw2 - 2 * m), Act::CgBtn, 200 + std::uint32_t(i),
+                   "el." + std::to_string(i + 1), i == E.sel ? std::optional<Colour>(shade(lit, 55)) : std::nullopt);
+            x += bw2 + gap;
+        }
+
+        // The picked element and the graphic's own settings.
+        y = body_top;
+        if (rx + 100 < VW) {
+            const std::uint32_t right = VW - m;
+            cg::Element* el = E.sel < E.g.elements.size() ? &E.g.elements[E.sel] : nullptr;
+            auto ms_text = [](int ms) {
+                return ms % 1000 == 0 ? std::to_string(ms / 1000) + " s" : std::to_string(ms) + " ms";
+            };
+            if (el) {
+                put(bf, rx, y, clip_text(bf, std::string(cg::name_of(el->kind)) + ": " + el->name, right - rx), kText);
+                y += (text ? bf.line_height() : 14) + gap;
+                if (el->kind == cg::Element::Kind::Text) {
+                    field({rx, y, right - rx, bh}, CgText, "Text, with {field} for a field");
+                    y += bh + gap;
+                }
+                auto anim_row = [&](const char* what, const cg::Anim& a, std::uint32_t base, const std::string& key) {
+                    x = rx;
+                    label_at(what, kText);
+                    btn(cg::name_of(a.move), base, key + ".move", shade(lit, 45), right);
+                    btn(cg::name_of(a.ease), base + 1, key + ".ease", std::nullopt, right);
+                    btn("-", base + 2, key + ".shorter", std::nullopt, right);
+                    label_at(ms_text(a.duration_ms));
+                    btn("+", base + 3, key + ".longer", std::nullopt, right);
+                    y += bh + gap;
+                    x = rx;
+                    label_at("   after", kDim);
+                    btn("-", base + 4, key + ".sooner", std::nullopt, right);
+                    label_at(ms_text(a.delay_ms));
+                    btn("+", base + 5, key + ".later", std::nullopt, right);
+                    y += bh + gap;
+                };
+                anim_row("IN ", el->in, 300, "in");
+                anim_row("OUT", el->out, 310, "out");
+                x = rx;
+                label_at("LOOP", kText);
+                btn(cg::name_of(el->loop.kind), 320, "loop", shade(lit, 45), right);
+                if (el->loop.kind != cg::LoopKind::None) {
+                    btn("-", 321, "loop.faster", std::nullopt, right);
+                    label_at(ms_text(el->loop.period_ms));
+                    btn("+", 322, "loop.slower", std::nullopt, right);
+                    btn("-", 323, "loop.less", std::nullopt, right);
+                    label_at(std::to_string(int(el->loop.amount * 100 + 0.5)) + "%");
+                    btn("+", 324, "loop.more", std::nullopt, right);
+                }
+                y += bh + gap;
+                x = rx;
+                label_at("Move", kText);
+                btn("<", 330, "left", std::nullopt, right);
+                btn(">", 331, "right", std::nullopt, right);
+                btn("^", 332, "up", std::nullopt, right);
+                btn("v", 333, "down", std::nullopt, right);
+                label_at("Size", kText);
+                btn("W-", 334, "narrower", std::nullopt, right);
+                btn("W+", 335, "wider", std::nullopt, right);
+                btn("H-", 336, "shorter", std::nullopt, right);
+                btn("H+", 337, "taller", std::nullopt, right);
+                y += bh + gap;
+                x = rx;
+                btn("Fill " + cg::hex(el->fill), 338, "fill", std::nullopt, right);
+                if (el->kind == cg::Element::Kind::Text || el->kind == cg::Element::Kind::Clock) {
+                    btn("Text " + cg::hex(el->colour), 339, "colour", std::nullopt, right);
+                    btn("A-", 340, "smaller", std::nullopt, right);
+                    btn("A+", 341, "bigger", std::nullopt, right);
+                    static const char* const kAlign[] = {"Left", "Centre", "Right"};
+                    btn(kAlign[int(el->align) % 3], 342, "align", std::nullopt, right);
+                }
+                y += bh + gap;
+                x = rx;
+                btn("Layer down", 380, "lower", std::nullopt, right);
+                btn("Layer up", 381, "raise", std::nullopt, right);
+                btn("Delete", 382, "delete", std::nullopt, right);
+                y += bh + m;
+            } else {
+                put(sf, rx, y, "No element picked. Add a box or text.", kFaint);
+                y += lh + m;
+            }
+            put(bf, rx, y, "THE WHOLE GRAPHIC", kText);
+            y += (text ? bf.line_height() : 14) + gap;
+            x = rx;
+            label_at("Hold", kText);
+            btn("-", 350, "hold.less", std::nullopt, right);
+            label_at(E.g.hold_ms ? ms_text(E.g.hold_ms) : std::string("until taken out"));
+            btn("+", 351, "hold.more", std::nullopt, right);
+            y += bh + gap;
+            x = rx;
+            label_at("Repeat", kText);
+            const int rc = E.g.repeat.count;
+            btn(rc == 0 ? std::string("once") : rc < 0 ? std::string("forever") : std::to_string(rc) + " more", 352,
+                "repeat", std::nullopt, right);
+            if (rc != 0) {
+                label_at("wait", kDim);
+                btn("-", 353, "gap.less", std::nullopt, right);
+                label_at(ms_text(E.g.repeat.gap_ms));
+                btn("+", 354, "gap.more", std::nullopt, right);
+            }
+            y += bh + gap;
+            if (y + bh < status_y) {
+                const std::uint32_t fw = (right - rx - 2 * gap) * 2 / 5;
+                field({rx, y, fw, bh}, CgFieldName, "Field");
+                field({rx + fw + gap, y, fw, bh}, CgFieldValue, "Its words");
+                x = rx + 2 * (fw + gap);
+                btn("Set", 360, "field.set", std::nullopt, right + 1);
+                y += bh + gap;
+            }
+            std::string fl;
+            for (const auto& [k, val] : E.g.fields)
+                fl += (fl.empty() ? "" : "   ") + k + " = " + val;
+            for (const auto& l2 : wrap(sf, fl, right - rx))
+                if (y + lh < status_y) {
+                    put(sf, rx, y, l2, kDim);
+                    y += lh;
+                }
+        }
+        put(sf, m, status_y, clip_text(sf, E.status, VW - 2 * m), kAccent);
         break;
     }
 

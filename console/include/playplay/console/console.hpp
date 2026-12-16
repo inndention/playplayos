@@ -7,6 +7,7 @@
 // operator interface comes with the phase 2 control surface.
 #pragma once
 
+#include "playplay/cg/cg.hpp"
 #include "playplay/core/frame_pool.hpp"
 #include "playplay/core/graph.hpp"
 #include "playplay/gfx/image.hpp"
@@ -77,6 +78,11 @@ enum class Op : std::uint8_t {
     CastScan,     ///< look for screens on the network now
     CastStart,    ///< text = screen id: send program to it
     CastStop,     ///< text = screen id
+    CgLoad,       ///< text = a graphic as JSON (.ppcg); takes the one on air off at once
+    CgIn,         ///< take the CG graphic in
+    CgOut,        ///< take it out
+    CgToggle,
+    CgField,      ///< text = field, text2 = value
 };
 
 struct Command {
@@ -99,6 +105,8 @@ struct State {
     bool in_transition = false;
     bool lower_third = false, crawl = false;
     std::string l3_name, l3_title, crawl_text;
+    std::string cg_name;  ///< the graphic loaded on the CG channel
+    std::string cg_phase; ///< "off", "in", "on" or "out"
     std::string format;    ///< e.g. "1280x720 29.97"
     std::string browser;   ///< browser input status
     std::string browser_url; ///< the page the browser input shows
@@ -148,6 +156,8 @@ class Switcher {
     std::vector<std::unique_ptr<core::FramePool>> pools_;
     std::unique_ptr<gfx::GraphicLayer> l3_layer_;
     std::unique_ptr<gfx::Template> l3_;
+    std::unique_ptr<gfx::GraphicLayer> cg_layer_;
+    std::unique_ptr<cg::Player> cg_;
     std::unique_ptr<link::BrowserInput> browser_;
     std::string browser_status_ = "off";
     std::string browser_url_;
@@ -155,7 +165,7 @@ class Switcher {
     std::vector<core::NodeId> sources_;
     std::vector<std::string> names_;
     std::vector<CameraSource*> cams_;
-    core::NodeId bus_[2]{}, mix_{}, dsk1_{}, crawl_{}, dsk2_{};
+    core::NodeId bus_[2]{}, mix_{}, dsk1_{}, crawl_{}, dsk2_{}, dsk3_{};
     std::string l3_name_ = "PlayPlay OS", l3_title_ = "Operator console", crawl_text_;
     bool l3_on_ = false, crawl_on_ = false;
     std::uint64_t frames_ = 0;

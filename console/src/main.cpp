@@ -134,6 +134,8 @@ bool parse_apps(const std::string& s, std::vector<App>& out) {
             out.push_back(App::Settings);
         else if (a == "io")
             out.push_back(App::IO);
+        else if (a == "cg")
+            out.push_back(App::CG);
         else
             return false;
         at = comma + 1;

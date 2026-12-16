@@ -23,6 +23,7 @@
 #include <unistd.h>
 #include <linux/input-event-codes.h>
 #include <string>
+#include <thread>
 
 using namespace playplay;
 using namespace playplay::console;
@@ -163,6 +164,40 @@ int main() {
     CHECK(st.crawl_text == "Weather alert");
     CHECK(sw.program());
     CHECK_EQ(st.frames, static_cast<std::uint64_t>(i));
+
+    // The CG channel: load a graphic, take it in, see it on program, take it out.
+    {
+        auto copy_program = [&] {
+            const core::Frame& f = *sw.program();
+            const auto* b = reinterpret_cast<const unsigned char*>(f.data);
+            return std::vector<unsigned char>(b, b + std::size_t(f.stride) * f.desc.height);
+        };
+        const auto before = copy_program();
+        const std::string g = R"({"playplay_cg":1,"name":"Full","width":320,"height":180,
+            "elements":[{"kind":"box","x":0,"y":0,"w":320,"h":180,"fill":"#ffffff","in":{"move":"cut"},"out":{"move":"cut"}}]})";
+        sw.apply({Op::CgLoad, 0, g, {}});
+        sw.apply({Op::CgIn, 0, {}, {}});
+        bool on = false;
+        for (int k = 0; k < 200 && !on; ++k) {
+            run(sw, i, 1);
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            on = sw.state().cg_phase == "on" && copy_program() != before;
+        }
+        CHECK(on);
+        CHECK(sw.state().cg_name == "Full");
+        sw.apply({Op::CgOut, 0, {}, {}});
+        bool off = false;
+        for (int k = 0; k < 200 && !off; ++k) {
+            run(sw, i, 1);
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            off = sw.state().cg_phase == "off";
+        }
+        CHECK(off);
+        // A broken graphic is refused and changes nothing.
+        sw.apply({Op::CgLoad, 0, "{not json", {}});
+        run(sw, i, 1);
+        CHECK(sw.state().cg_name == "Full");
+    }
 
     // A preview past the last source is ignored.
     sw.apply({Op::Preview, 9, {}, {}});

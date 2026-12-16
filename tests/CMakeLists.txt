@@ -48,6 +48,10 @@ add_executable(test_mesh_connect test_mesh_connect.cpp)
 target_link_libraries(test_mesh_connect PRIVATE playplay::mesh playplay::edit playplay_warnings)
 add_test(NAME test_mesh_connect COMMAND test_mesh_connect)
 
+add_executable(test_cg test_cg.cpp)
+target_link_libraries(test_cg PRIVATE playplay::cg playplay_warnings)
+add_test(NAME test_cg COMMAND test_cg)
+
 add_executable(test_console test_console.cpp)
 target_link_libraries(test_console PRIVATE playplay::console playplay_warnings)
 add_test(NAME test_console COMMAND test_console)

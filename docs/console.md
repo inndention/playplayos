@@ -26,6 +26,7 @@ The tools:
 | Multiviewer | Preview, program and every source |
 | Switcher | Preview and program rows, CUT / AUTO / WIPE, lower third and crawl |
 | Graphics | Edit the lower third and crawl text, show or hide them |
+| CG editor | Make animated graphics (lower thirds, bugs, banners, clocks) and take them to air on the CG channel (see [CG editor](cg.md)) |
 | Browser inputs | Change the page the browser source shows, reload it, put it on preview |
 | Web page | Look at any web page; "Use as browser input" sends it to the browser source |
 | System health | Self-test, timing, late frames, load, memory, kernel |

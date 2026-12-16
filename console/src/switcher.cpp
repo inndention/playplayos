@@ -132,7 +132,18 @@ bool Switcher::build(std::string* error) {
     dsk2_ = g_.add(std::make_unique<gfx::DownstreamKeyer>("dsk2", pool(video_, 4)));
     g_.connect(dsk1_, dsk2_, 0);
     g_.connect(crawl_, dsk2_, 1);
-    g_.mark_air(dsk2_);
+
+    // The CG channel: its player draws only while a graphic moves, and its
+    // keyer stays on (an empty picture keys nothing).
+    cg_layer_ = std::make_unique<gfx::GraphicLayer>(pool(bgra_, 4));
+    const double fps = cfg_.rate.valid() ? double(cfg_.rate.num) / double(cfg_.rate.den) : 30.0;
+    cg_ = std::make_unique<cg::Player>(*cg_layer_, fps);
+    auto cgs = g_.add(std::make_unique<gfx::LayerSource>("cg", *cg_layer_));
+    dsk3_ = g_.add(std::make_unique<gfx::DownstreamKeyer>("dsk3", pool(video_, 4)));
+    g_.connect(dsk2_, dsk3_, 0);
+    g_.connect(cgs, dsk3_, 1);
+    static_cast<gfx::DownstreamKeyer&>(g_.node(dsk3_)).cut_on();
+    g_.mark_air(dsk3_);
     return g_.build(error);
 }
 
@@ -204,6 +215,29 @@ void Switcher::apply(const Command& c) {
     case Op::CastStart:
     case Op::CastStop:
         break; // the console's cast hub handles these
+    case Op::CgLoad:
+        if (cg_) {
+            if (auto v = json::parse(c.text))
+                if (auto gr = cg::from_json(*v))
+                    cg_->load(std::move(*gr));
+        }
+        break;
+    case Op::CgIn:
+        if (cg_)
+            cg_->take_in();
+        break;
+    case Op::CgOut:
+        if (cg_)
+            cg_->take_out();
+        break;
+    case Op::CgToggle:
+        if (cg_)
+            cg_->toggle();
+        break;
+    case Op::CgField:
+        if (cg_ && !c.text.empty())
+            cg_->set_field(c.text, c.text2);
+        break;
     }
 }
 
@@ -219,7 +253,7 @@ void Switcher::poll() {
 }
 
 const FrameRef& Switcher::source(std::size_t i) const noexcept { return g_.output(sources_[i]); }
-const FrameRef& Switcher::program() const noexcept { return g_.output(dsk2_); }
+const FrameRef& Switcher::program() const noexcept { return g_.output(dsk3_); }
 const FrameRef& Switcher::preview() const noexcept { return g_.output(bus_[preview_bus()]); }
 
 State Switcher::state() const {
@@ -236,6 +270,12 @@ State Switcher::state() const {
     s.l3_name = l3_name_;
     s.l3_title = l3_title_;
     s.crawl_text = crawl_text_;
+    if (cg_) {
+        const auto ps = cg_->state();
+        s.cg_name = ps.graphic;
+        static const char* const kPhase[] = {"off", "in", "on", "out"};
+        s.cg_phase = kPhase[static_cast<int>(ps.phase)];
+    }
     s.format = std::to_string(cfg_.width) + "x" + std::to_string(cfg_.height) + " " + rate_text(cfg_.rate);
     s.browser = browser_ ? browser_status_ : "off";
     s.browser_url = browser_url_;

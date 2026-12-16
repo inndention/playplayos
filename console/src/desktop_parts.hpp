@@ -31,6 +31,7 @@ enum Field : int {
     SetMeshJoin,                                      // a join code (as secret as the token)
     IoAction, IoArgs, IoOutName, IoOutTarget, IoOutRate,
     NetName, NetUrl, NetOnvif, NetUser, NetPass, NetPtzHost, // a network camera
+    CgName, CgText, CgFieldName, CgFieldValue, CgTitle, CgSubtitle,
 };
 /// Text boxes that hold a secret: drawn as dots, emptied once saved.
 inline bool secret_field(int f) {
