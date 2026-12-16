@@ -4,7 +4,7 @@
 # The ATSC 1.0 transport: PSIP tables (A/65) and the constant-rate 19.39 Mb/s
 # multiplexer (A/53). Plain C++ with no outside libraries, so it is always
 # built. TSDuck checks its output in CI and on the box.
-add_library(playplay_atsc src/psip.cpp src/mux.cpp)
+add_library(playplay_atsc src/psip.cpp src/mux.cpp src/statmux.cpp)
 add_library(playplay::atsc ALIAS playplay_atsc)
 target_include_directories(playplay_atsc PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)

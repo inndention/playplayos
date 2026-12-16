@@ -96,8 +96,18 @@ add_executable(test_atsc test_atsc.cpp)
 target_link_libraries(test_atsc PRIVATE playplay::atsc playplay_warnings)
 add_test(NAME test_atsc COMMAND test_atsc)
 
+add_executable(test_statmux test_statmux.cpp)
+target_link_libraries(test_statmux PRIVATE playplay::atsc playplay_warnings)
+add_test(NAME test_statmux COMMAND test_statmux)
+
 if(PLAYPLAY_HAVE_MPEG2 AND PLAYPLAY_HAVE_AC3)
   add_executable(test_atsc_encode test_atsc_encode.cpp)
   target_link_libraries(test_atsc_encode PRIVATE playplay::atsc playplay::encode playplay_warnings)
   add_test(NAME test_atsc_encode COMMAND test_atsc_encode)
+endif()
+
+if(PLAYPLAY_HAVE_MPEG2)
+  add_executable(test_statmux_encode test_statmux_encode.cpp)
+  target_link_libraries(test_statmux_encode PRIVATE playplay::atsc playplay::encode playplay_warnings)
+  add_test(NAME test_statmux_encode COMMAND test_statmux_encode)
 endif()

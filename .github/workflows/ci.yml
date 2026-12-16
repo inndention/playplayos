@@ -138,6 +138,12 @@ jobs:
           ffprobe -v error -show_entries stream=codec_name,width,height,channels -of compact atsc.ts | tee atsc.txt
           grep -q "codec_name=mpeg2video|width=704|height=480" atsc.txt
           grep -q "codec_name=ac3|channels=2" atsc.txt
+      - name: An outside decoder reads the three-channel statmux stream cleanly
+        run: |
+          build/tests/test_statmux_encode statmux.ts
+          ffmpeg -v error -xerror -i statmux.ts -map 0 -f null -
+          ffprobe -v error -select_streams v -show_entries stream=index,codec_name -of csv=p=0 statmux.ts | grep . | sort -u | tee statmux.txt
+          test "$(grep -c mpeg2video statmux.txt)" -eq 3
       - name: Cache TSDuck (pinned in tools/build-tsduck.sh)
         id: tsduck-cache
         uses: actions/cache@v4
@@ -149,6 +155,8 @@ jobs:
         run: tools/build-tsduck.sh "$PWD/tsduck"
       - name: TSDuck checks the ATSC stream (rate, continuity, PCR, PSIP)
         run: tools/check-atsc-ts.sh "$PWD/tsduck/bin" atsc.ts 30.1 PLAYSD
+      - name: TSDuck checks the statmux stream
+        run: tools/check-atsc-ts.sh "$PWD/tsduck/bin" statmux.ts 30.3 DETAIL
 
   licence-and-secrets:
     name: licence headers and secrets scan
