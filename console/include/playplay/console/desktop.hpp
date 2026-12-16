@@ -239,6 +239,8 @@ class Desktop {
         std::string error;
     };
     RemoteView remote_view;
+    /// How the CPUs are shared out (shown in System health), set by main.
+    std::string cpu_plan_line;
     /// Where the remote desktop's password hash is kept ("" without a state
     /// folder: then there is no remote desktop).
     std::string remote_password_file() const;

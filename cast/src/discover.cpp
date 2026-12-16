@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The PlayPlay OS authors
 #include "playplay/cast/discover.hpp"
+#include "playplay/core/tiers.hpp"
 
 #include <arpa/inet.h>
 #include <fcntl.h>
@@ -504,7 +505,7 @@ void Discovery::start() {
     if (th_.joinable())
         return;
     stop_ = false;
-    th_ = std::thread([this] { run(); });
+    th_ = std::thread([this] { playplay::core::set_thread_tier(playplay::core::Tier::Ui); run(); });
 }
 
 void Discovery::stop() {

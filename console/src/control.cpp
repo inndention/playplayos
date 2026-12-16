@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The PlayPlay OS authors
 #include "playplay/console/console.hpp"
+#include "playplay/core/tiers.hpp"
 #include "playplay/console/actions.hpp"
 #include "playplay/console/settings.hpp"
 
@@ -399,7 +400,7 @@ bool WebControl::start(const std::string& listen, std::string* error) {
         return false;
     }
     stop_ = false;
-    th_ = std::thread([this] { run(); });
+    th_ = std::thread([this] { playplay::core::set_thread_tier(playplay::core::Tier::Ui); run(); });
     return true;
 }
 
@@ -438,6 +439,7 @@ void WebControl::run() {
         // A call to an action can wait a frame or more for the main loop, so
         // each connection gets its own short-lived thread.
         std::thread([this, c] {
+            playplay::core::set_thread_tier(playplay::core::Tier::Ui);
             serve(c);
             std::lock_guard<std::mutex> l(conn_m_);
             --conns_;

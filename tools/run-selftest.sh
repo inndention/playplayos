@@ -10,9 +10,11 @@ out=/var/log/playplay
 mkdir -p "$out" 2>/dev/null || out=/tmp
 echo "PlayPlay OS self-test on $(uname -n), kernel $(uname -r)"
 fail=0
+# The CPU plan playplay-tune.service applied at boot.
+if command -v playplay-tune >/dev/null 2>&1; then echo "  info  CPU plan $(playplay-tune plan)"; fi
 # Each test gets a time limit, so one stuck test can't hold up the rest.
 limit=300
-for t in test_time test_pool test_graph test_air_path test_gfx test_gfx_gate test_console test_command test_tray test_io test_net test_cast test_atsc test_statmux test_sched test_edit test_ai test_spot test_mesh test_mesh_connect test_cg; do
+for t in test_time test_pool test_graph test_tiers test_air_path test_gfx test_gfx_gate test_console test_command test_tray test_io test_net test_cast test_atsc test_statmux test_sched test_edit test_ai test_spot test_mesh test_mesh_connect test_cg; do
     if timeout "$limit" "$dir/$t" >/dev/null 2>"$out/$t.err"; then echo "  pass  $t"; else echo "  FAIL  $t"; head -n 30 "$out/$t.err"; fail=1; fi
 done
 for t in test_mpeg2 test_cast_encode test_atsc_encode test_statmux_encode; do

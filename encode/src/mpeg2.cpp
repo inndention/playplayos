@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The PlayPlay OS authors
 #include "playplay/encode/mpeg2.hpp"
+#include "playplay/core/tiers.hpp"
 
 #include <algorithm>
 #include <array>
@@ -334,7 +335,7 @@ bool Mpeg2Encoder::set_rate(int bitrate_kbps, int vbv_maxrate_kbps) noexcept {
 Mpeg2EncodeNode::Mpeg2EncodeNode(std::string name, std::unique_ptr<Mpeg2Encoder> enc, EsSink& sink,
                                  std::size_t queue_frames)
     : core::Node(std::move(name), 1), enc_(std::move(enc)), sink_(sink), queue_(queue_frames) {
-    thread_ = std::thread([this] { run(); });
+    thread_ = std::thread([this] { playplay::core::set_thread_tier(playplay::core::Tier::Air); run(); });
 }
 
 Mpeg2EncodeNode::~Mpeg2EncodeNode() { finish(); }

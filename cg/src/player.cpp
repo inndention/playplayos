@@ -5,6 +5,7 @@
 // out and off (and its repeats) and publishes a new picture to the layer
 // only while something moves or changes.
 #include "playplay/cg/cg.hpp"
+#include "playplay/core/tiers.hpp"
 
 #include <chrono>
 
@@ -52,7 +53,7 @@ struct Player::Impl {
 
 Player::Player(gfx::GraphicLayer& layer, double fps, std::string font)
     : impl_(std::make_unique<Impl>(layer, fps > 0 ? fps : 30, std::move(font))) {
-    thread_ = std::thread([this] { run(); });
+    thread_ = std::thread([this] { playplay::core::set_thread_tier(playplay::core::Tier::Air); run(); });
 }
 
 Player::~Player() {

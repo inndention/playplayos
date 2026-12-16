@@ -5,6 +5,7 @@
 // reader and the net hub that searches, keeps the camera list and runs PTZ
 // commands on its own thread.
 #include "playplay/cast/discover.hpp"
+#include "playplay/core/tiers.hpp"
 #include "playplay/console/net.hpp"
 #include "playplay/console/ndi.hpp"
 #include "playplay/console/settings.hpp"
@@ -1034,7 +1035,7 @@ void NetHub::start() {
         return;
     i.started = true;
     i.quit = false;
-    i.th = std::thread([this] { impl_->run(); });
+    i.th = std::thread([this] { playplay::core::set_thread_tier(playplay::core::Tier::Ui); impl_->run(); });
 }
 
 void NetHub::stop() {

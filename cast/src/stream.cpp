@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The PlayPlay OS authors
 #include "playplay/cast/stream.hpp"
+#include "playplay/core/tiers.hpp"
 
 #include <netinet/in.h>
 #include <netinet/tcp.h>
@@ -191,7 +192,7 @@ bool StreamServer::start(std::uint16_t port, std::string* error) {
     ::getsockname(fd_, reinterpret_cast<sockaddr*>(&a), &len);
     port_ = ntohs(a.sin_port);
     stop_ = false;
-    th_ = std::thread([this] { accept_loop(); });
+    th_ = std::thread([this] { playplay::core::set_thread_tier(playplay::core::Tier::Ui); accept_loop(); });
     return true;
 }
 
@@ -227,6 +228,7 @@ void StreamServer::accept_loop() {
         ++active_;
         std::lock_guard<std::mutex> l(cm_);
         conns_.emplace_back([this, c] {
+            playplay::core::set_thread_tier(playplay::core::Tier::Ui);
             serve(c);
             ::close(c);
             --active_;

@@ -4405,6 +4405,7 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
             {"Up time", uptime},
             {"Load (1, 5, 15 min)", load},
             {"Memory", memory},
+            {"CPUs", cpu_plan_line.empty() ? "shared, not planned" : cpu_plan_line},
             {"Kernel", kernel},
         };
         std::uint32_t y = m;

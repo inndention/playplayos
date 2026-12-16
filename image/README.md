@@ -14,13 +14,16 @@ sudo mkosi -f --profile pilot-vm build    # VM pilot: console autologin, SSH
 | Packages, kernel command line, build of the engine | `mkosi.conf`, `mkosi.build.chroot` |
 | Disk layout: ESP, system slot A, empty slot B | `mkosi.repart/` |
 | Data partition on `/var`, built in at 2 GB and grown over the disk on first boot | `mkosi.repart/30-data.conf`, `mkosi.extra/etc/fstab`, `mkosi.extra/usr/lib/repart.d/50-data.conf` |
+| CPU plan at boot (`playplay-tune.service`, `playplay-air.slice`, `playplay-bg.slice`) | `mkosi.extra/etc/systemd/system/` |
 | Self-test on boot, kernel tuning; root-grow service masked (the system slots are fixed-size and read-only) | `mkosi.extra/etc/` |
 | A/B update transfers (phase 3, not installed yet) | `sysupdate.d/` |
 
 Not yet proven: the first CI image build checks the package names and the
-mkosi options. CPU isolation for the engine (`isolcpus`, IRQ affinity, full
-clocks) is set per machine at first boot in phase 3, because core counts
-differ from box to box.
+mkosi options. `playplay-tune.service` sets CPUs aside for the air path at
+every boot and moves services, interrupts and kernel work queues off them,
+because core counts differ from box to box (see `docs/cpu-tiers.md`).
+Kernel command-line isolation (`isolcpus`, `nohz_full`) waits for the
+installer, which can write it per machine.
 
 The `pilot-vm` profile logs in automatically on the VM's console. Never use
 it for a station or on a shared network.

@@ -3,6 +3,7 @@
 #include "files.hpp"
 
 #include "playplay/console/settings.hpp"
+#include "playplay/core/tiers.hpp"
 #include "playplay/edit/probe.hpp"
 
 #include <algorithm>
@@ -142,7 +143,7 @@ Files::Files(FilesSetup s) : setup_(std::move(s)) {
         for (const auto& n : mesh_.nodes)
             nodes_.push_back({n.name, "", n.url, false, ""});
     }
-    thread_ = std::thread([this] { worker(); });
+    thread_ = std::thread([this] { playplay::core::set_thread_tier(playplay::core::Tier::Background); worker(); });
     place_ = places().front();
     dir_ = place_.path;
     list_local();
@@ -327,6 +328,7 @@ void Files::list_remote() {
     pending_ = L;
     status = "Opening " + place_.name + "...";
     std::thread([L, peer = place_.peer, token = mesh_.token, dir = dir_] {
+        playplay::core::set_thread_tier(playplay::core::Tier::Background);
         std::string err;
         std::optional<json::Value> v = dir.empty() ? mesh::drives(peer, token, &err) : mesh::browse(peer, token, dir, &err);
         std::lock_guard lock(L->m);
@@ -355,6 +357,7 @@ void Files::find_nodes() {
     nodes_pending_ = L;
     status = "Asking the bridge for its nodes...";
     std::thread([L, bridge = mesh_.bridge, token = mesh_.token, me = lower(mesh_.name)] {
+        playplay::core::set_thread_tier(playplay::core::Tier::Background);
         std::string err;
         auto v = mesh::nodes(bridge, token, &err);
         std::lock_guard lock(L->m);

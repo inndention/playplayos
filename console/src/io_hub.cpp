@@ -4,6 +4,7 @@
 // The I/O hub: keeps the camera sources fed as devices come and go, reads
 // the control surfaces, runs the outputs and keeps io.conf.
 #include "playplay/console/io.hpp"
+#include "playplay/core/tiers.hpp"
 #include "playplay/console/net.hpp"
 #include "playplay/console/ndi.hpp"
 #include "playplay/edit/json.hpp"
@@ -430,7 +431,7 @@ struct IoHub::Impl {
                 if (!g)
                     continue;
                 p.s->running = true;
-                p.s->th = std::thread([this, s = p.s, gr = std::move(g)]() mutable { run_capture(s, std::move(gr)); });
+                p.s->th = std::thread([this, s = p.s, gr = std::move(g)]() mutable { playplay::core::set_thread_tier(playplay::core::Tier::Air); run_capture(s, std::move(gr)); });
             }
         }
     }
@@ -816,7 +817,7 @@ struct IoHub::Impl {
         if (x->cfg.kind == "ndi") {
             x->stop = false;
             x->bytes = 0;
-            x->th = std::thread([this, x] { run_ndi_output(x); });
+            x->th = std::thread([this, x] { playplay::core::set_thread_tier(playplay::core::Tier::Air); run_ndi_output(x); });
             return true;
         }
         if (x->cfg.kind == "file" && o.recordings.empty()) {
@@ -829,7 +830,7 @@ struct IoHub::Impl {
             return false;
         x->stop = false;
         x->bytes = 0;
-        x->th = std::thread([this, x] { run_output(x); });
+        x->th = std::thread([this, x] { playplay::core::set_thread_tier(playplay::core::Tier::Air); run_output(x); });
         return true;
     }
 
@@ -876,9 +877,9 @@ void IoHub::start() {
         return;
     i.started = true;
     i.quit = false;
-    i.scan_th = std::thread([this] { impl_->scan_loop(this); });
+    i.scan_th = std::thread([this] { playplay::core::set_thread_tier(playplay::core::Tier::Ui); impl_->scan_loop(this); });
     if (i.o.hardware)
-        i.surf_th = std::thread([this] { impl_->surface_loop(); });
+        i.surf_th = std::thread([this] { playplay::core::set_thread_tier(playplay::core::Tier::Ui); impl_->surface_loop(); });
     std::vector<Impl::Out*> on;
     for (auto& x : i.outs)
         if (x->cfg.on)

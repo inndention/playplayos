@@ -4,6 +4,8 @@
 # Runs inside the finished image tree.
 set -eu
 systemctl enable playplay-selftest.service
+# Sets CPUs aside for the air path before the console starts.
+systemctl enable playplay-tune.service
 # The operator console takes the machine's screen instead of the text login.
 systemctl enable playplay-console.service
 # The mesh peer; it waits for its config on the data partition before it starts.

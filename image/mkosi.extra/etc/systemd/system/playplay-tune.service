@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Works out which CPUs this machine sets aside for the air path and moves
+# everything else off them: the system's own services, logins, PlayPlay's
+# background work, interrupts and kernel work queues. Runs before the
+# console, so the console starts with PLAYPLAY_AIR_CPUS from
+# /run/playplay/cpus.env. A box with fewer than three cores sets none aside
+# and nothing changes. Pick the CPUs by hand in /etc/playplay/cpus.conf
+# ("air = 2-3"). Changes are for this boot only; nothing is written to /etc.
+[Unit]
+Description=PlayPlay CPU plan
+DefaultDependencies=no
+After=local-fs.target systemd-sysctl.service
+Before=playplay-console.service playplay-meshd.service sysinit.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/playplay-tune apply
+
+[Install]
+WantedBy=sysinit.target

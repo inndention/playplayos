@@ -7,6 +7,7 @@
 // shares after links are resolved, upload ids are checked before they touch
 // a path, and remote commands are refused outright.
 #include "playplay/mesh/mesh.hpp"
+#include "playplay/core/tiers.hpp"
 
 #include <algorithm>
 #include <arpa/inet.h>
@@ -1008,6 +1009,7 @@ struct Peer::Impl {
                 ++active;
             }
             std::thread([this, fd] {
+                playplay::core::set_thread_tier(playplay::core::Tier::Background);
                 serve(fd);
                 std::lock_guard lock(m);
                 --active;
@@ -1054,7 +1056,7 @@ bool Peer::start(std::string* error) {
     port_ = ntohs(a.sin_port);
     impl_->lfd = fd;
     impl_->running = true;
-    impl_->acceptor = std::thread([this] { impl_->accept_loop(); });
+    impl_->acceptor = std::thread([this] { playplay::core::set_thread_tier(playplay::core::Tier::Background); impl_->accept_loop(); });
     return true;
 }
 

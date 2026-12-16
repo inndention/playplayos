@@ -3,6 +3,7 @@
 //
 // Remote desktop in a browser (see remote.hpp).
 #include "playplay/console/remote.hpp"
+#include "playplay/core/tiers.hpp"
 #include "playplay/console/brand.hpp"
 #include "playplay/console/console.hpp"
 #include "playplay/console/settings.hpp"
@@ -870,6 +871,7 @@ struct RemoteDesktop::Impl {
             }
             const std::uint32_t ip = a.sin_family == AF_INET ? ntohl(a.sin_addr.s_addr) : 0;
             std::thread([this, c, ip] {
+                playplay::core::set_thread_tier(playplay::core::Tier::Ui);
                 serve(c, ip);
                 ::close(c);
                 std::lock_guard<std::mutex> l(conn_m);
@@ -943,8 +945,8 @@ bool RemoteDesktop::start(std::string* error) {
     d_->port = ntohs(a.sin_port);
     d_->host = ntohl(a.sin_addr.s_addr);
     d_->stop = false;
-    d_->accept_th = std::thread([this] { d_->accept_loop(); });
-    d_->encode_th = std::thread([this] { d_->encode_loop(); });
+    d_->accept_th = std::thread([this] { playplay::core::set_thread_tier(playplay::core::Tier::Ui); d_->accept_loop(); });
+    d_->encode_th = std::thread([this] { playplay::core::set_thread_tier(playplay::core::Tier::Ui); d_->encode_loop(); });
     return true;
 }
 

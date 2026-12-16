@@ -3,6 +3,7 @@
 #include "star_edit.hpp"
 
 #include "playplay/edit/probe.hpp"
+#include "playplay/core/tiers.hpp"
 
 #include <linux/input-event-codes.h>
 
@@ -514,6 +515,7 @@ void StarEdit::ask(const std::string& question) {
     ed::ai::Harness h(ed::ai::Settings::from_env(key_file_));
     // Detached: an answer that comes after the window is closed is dropped.
     std::thread([job, h = std::move(h), r = std::move(r)]() {
+        playplay::core::set_thread_tier(playplay::core::Tier::Work);
         ed::ai::Result res = h.complete(r);
         std::lock_guard<std::mutex> l(job->m);
         job->answer = res.ok ? res.text : "No answer: " + res.error;

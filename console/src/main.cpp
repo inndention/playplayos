@@ -5,6 +5,7 @@
 // clock, draws the multiviewer on the machine's screen, takes keys from the
 // keyboard and commands from the web control page.
 #include "devices.hpp"
+#include "playplay/core/tiers.hpp"
 #include "playplay/cast/discover.hpp"
 #include "playplay/console/cast_hub.hpp"
 #include "playplay/console/console.hpp"
@@ -368,6 +369,12 @@ int main(int argc, char** argv) {
     desk.attach_io(&io);
     desk.attach_net(&net);
     net.start();
+    {
+        const core::CpuPlan& plan = core::process_plan();
+        desk.cpu_plan_line = plan.air.empty() ? "all " + core::format_cpu_list(plan.all) + " shared"
+                                              : "air " + core::format_cpu_list(plan.air) + ", others " +
+                                                    core::format_cpu_list(plan.shared);
+    }
 
     if (!snapshot.empty()) {
         CastHub::Options off = cast_opt;
@@ -596,6 +603,14 @@ int main(int argc, char** argv) {
         headless.stride = 1920 * 4;
     }
 
+    // The frame clock is the air path: the air cores and real-time priority.
+    // Threads it starts from here on say their own tier and leave those cores.
+    {
+        const core::TierResult air = core::set_thread_tier(core::Tier::Air);
+        desk.cpu_plan_line += air.realtime ? ", real-time" : air.nice < 0 ? ", raised priority" : ", ordinary priority";
+        std::fprintf(stderr, "playplay-console: CPUs %s%s%s\n", desk.cpu_plan_line.c_str(),
+                     air.note.empty() ? "" : " (", air.note.empty() ? "" : (air.note + ")").c_str());
+    }
     const std::int64_t period = 1'000'000'000LL * cfg.rate.den / cfg.rate.num;
     const std::int64_t start = now_ns();
     std::int64_t index = 0;

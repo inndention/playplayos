@@ -7,6 +7,7 @@
 #include "render_queue.hpp"
 
 #include "playplay/gfx/image.hpp"
+#include "playplay/core/tiers.hpp"
 #include "playplay/gfx/pixels.hpp"
 
 #include <algorithm>
@@ -235,7 +236,7 @@ bool draw_card_png(const edit::Card& c, const edit::Format& f, const std::string
 }
 
 RenderQueue::RenderQueue(std::string log_dir) : log_dir_(std::move(log_dir)) {
-    thread_ = std::thread([this] { worker(); });
+    thread_ = std::thread([this] { playplay::core::set_thread_tier(playplay::core::Tier::Work); worker(); });
 }
 
 RenderQueue::~RenderQueue() {

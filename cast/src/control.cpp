@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The PlayPlay OS authors
 #include "playplay/cast/control.hpp"
+#include "playplay/core/tiers.hpp"
 
 #include <arpa/inet.h>
 #include <netdb.h>
@@ -526,7 +527,7 @@ bool Session::start(const std::string& url, const std::string& content_type, con
             return fail("the Chromecast did not start playing");
     }
     stop_ = false;
-    th_ = std::thread([this] { loop(); });
+    th_ = std::thread([this] { playplay::core::set_thread_tier(playplay::core::Tier::Ui); loop(); });
     return true;
 }
 
@@ -576,7 +577,7 @@ std::string Session::status() const {
 Caster::Caster(Discovery& d, Options o) : d_(d), o_(std::move(o)) {
     if (!o_.cast_connect)
         o_.cast_connect = [](const Screen& s, std::string* err) { return castv2::tls_connect(s.address, s.port, err); };
-    th_ = std::thread([this] { run(); });
+    th_ = std::thread([this] { playplay::core::set_thread_tier(playplay::core::Tier::Ui); run(); });
 }
 
 Caster::~Caster() {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The PlayPlay OS authors
 #include "playplay/cast/feed.hpp"
+#include "playplay/core/tiers.hpp"
 #include "playplay/encode/h264.hpp"
 
 #include "playplay/core/frame_pool.hpp"
@@ -24,7 +25,7 @@ ProgramFeed::ProgramFeed(LiveStream& s, const core::FrameDesc& desc, int bitrate
     if (enc_)
         pool_ = std::make_unique<core::FramePool>(desc, 6);
     if (enc_)
-        th_ = std::thread([this] { run(); });
+        th_ = std::thread([this] { playplay::core::set_thread_tier(playplay::core::Tier::Ui); run(); });
 }
 
 ProgramFeed::~ProgramFeed() {

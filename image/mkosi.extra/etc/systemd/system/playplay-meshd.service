@@ -24,6 +24,7 @@ Restart=always
 RestartSec=5
 # Files move in the background; on-air work comes first.
 Nice=10
+Slice=playplay-bg.slice
 IOSchedulingClass=idle
 NoNewPrivileges=yes
 ProtectSystem=full

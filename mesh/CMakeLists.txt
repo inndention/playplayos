@@ -10,7 +10,7 @@ add_library(playplay_mesh src/config.cpp src/peer.cpp src/agent.cpp src/client.c
 add_library(playplay::mesh ALIAS playplay_mesh)
 target_include_directories(playplay_mesh PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
-target_link_libraries(playplay_mesh PUBLIC playplay::edit PRIVATE Threads::Threads playplay_warnings)
+target_link_libraries(playplay_mesh PUBLIC playplay::edit PRIVATE playplay::core Threads::Threads playplay_warnings)
 
 add_executable(playplay-mesh src/main.cpp)
-target_link_libraries(playplay-mesh PRIVATE playplay::mesh playplay_warnings)
+target_link_libraries(playplay-mesh PRIVATE playplay::mesh playplay::core playplay_warnings)

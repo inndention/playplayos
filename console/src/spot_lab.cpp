@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The PlayPlay OS authors
 #include "spot_lab.hpp"
+#include "playplay/core/tiers.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -220,6 +221,7 @@ void SpotLab::run(std::optional<sp::Stage> s) {
         h.emplace(edit::ai::Settings::from_env(key_file_));
     // Detached: a run that ends after the window closes is dropped.
     std::thread([r, copy = std::move(copy), h = std::move(h), s]() mutable {
+        playplay::core::set_thread_tier(playplay::core::Tier::Work);
         const edit::ai::Harness* hp = h ? &*h : nullptr;
         const bool ok = s ? copy.run(*s, hp) : copy.run_all(hp);
         std::lock_guard<std::mutex> l(r->m);

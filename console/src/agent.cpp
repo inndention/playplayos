@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The PlayPlay OS authors
 #include "playplay/console/agent.hpp"
+#include "playplay/core/tiers.hpp"
 
 #include "playplay/console/settings.hpp"
 
@@ -92,6 +93,7 @@ void Assistant::start_model() {
     auto flight = std::make_shared<Flight>();
     ModelCall call = model_;
     std::thread([flight, call, system, msgs] {
+        playplay::core::set_thread_tier(playplay::core::Tier::Ui);
         std::string err;
         std::string text;
         try {

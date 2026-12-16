@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 The PlayPlay OS authors
-foreach(t test_time test_pool test_graph)
+foreach(t test_time test_pool test_graph test_tiers)
   add_executable(${t} ${t}.cpp)
   target_link_libraries(${t} PRIVATE playplay::core playplay_warnings)
   add_test(NAME ${t} COMMAND ${t})
@@ -130,3 +130,7 @@ add_test(NAME test_render COMMAND test_render)
 add_executable(test_remote test_remote.cpp)
 target_link_libraries(test_remote PRIVATE playplay::console playplay_warnings)
 add_test(NAME test_remote COMMAND test_remote)
+
+add_executable(test_tune test_tune.cpp)
+target_link_libraries(test_tune PRIVATE playplay_warnings)
+add_test(NAME test_tune COMMAND test_tune $<TARGET_FILE:playplay-tune>)

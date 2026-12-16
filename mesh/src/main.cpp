@@ -16,6 +16,7 @@
 //
 // PEER is http://host:port. The token comes from the config file only.
 #include "playplay/mesh/connect.hpp"
+#include "playplay/core/tiers.hpp"
 #include "playplay/mesh/mesh.hpp"
 
 #include <atomic>
@@ -109,9 +110,9 @@ class Connect {
         if (!c_.state.empty())
             trigger_ = (fs::path(c_.state).parent_path() / "sync-now").string();
         if (c_.beacon)
-            beacon_ = std::thread([this] { beacon_loop(); });
+            beacon_ = std::thread([this] { playplay::core::set_thread_tier(playplay::core::Tier::Background); beacon_loop(); });
         if (!runs_.empty())
-            sync_ = std::thread([this] { sync_loop(); });
+            sync_ = std::thread([this] { playplay::core::set_thread_tier(playplay::core::Tier::Background); sync_loop(); });
     }
     Connect(const Connect&) = delete;
     Connect& operator=(const Connect&) = delete;
