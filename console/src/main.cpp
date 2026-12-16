@@ -8,6 +8,7 @@
 #include "playplay/core/airlink.hpp"
 #include "playplay/core/tiers.hpp"
 #include "playplay/cast/discover.hpp"
+#include "playplay/console/audio.hpp"
 #include "playplay/console/cast_hub.hpp"
 #include "playplay/console/console.hpp"
 #include "playplay/console/desktop.hpp"
@@ -378,8 +379,14 @@ int main(int argc, char** argv) {
     io_opt.stream_url = [&net](const VideoDevice& d) { return net.stream_url(d); };
     IoHub io(io_opt);
     io.attach(sw.cameras());
+    // Sound cards and microphones; the playout's sound goes to the program card.
+    AudioHub::Options audio_opt;
+    if (!dcfg.state_dir.empty())
+        audio_opt.conf = dcfg.state_dir + "/audio.conf";
+    AudioHub audio(audio_opt);
     desk.attach_io(&io);
     desk.attach_net(&net);
+    desk.attach_audio(&audio);
     desk.attach_playout(sw.playout(), sw.video_desc());
     net.start();
     {
@@ -582,6 +589,7 @@ int main(int argc, char** argv) {
     if (screen.ok())
         io.attach_displays(&screen);
     io.start();
+    audio.start();
     desk.start_aircheck();
     CastHub hub(cast_opt);
     std::fprintf(stderr, "playplay-console: %s\n", [&] {
@@ -839,6 +847,7 @@ int main(int argc, char** argv) {
         State st = sw.state();
         st.filler = healer.filler_on();
         hub.fill(st);
+        audio.on_air(int(st.program)); // inputs that follow a camera hear it go to air
         // Actions queued by the API, the assistant's turns and automations.
         desk.tick(st);
         const std::int64_t due = start + (index + 1) * period;
@@ -877,6 +886,7 @@ int main(int argc, char** argv) {
         clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &ts, nullptr);
     }
     std::fprintf(stderr, "playplay-console: stopping\n");
+    audio.stop();
     io.stop(); // display outputs let go of their screens before the screen code goes
     return 0;
 }

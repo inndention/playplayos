@@ -6,6 +6,7 @@
 #pragma once
 
 #include "playplay/console/desktop.hpp"
+#include "playplay/console/audio.hpp"
 #include "playplay/console/io.hpp"
 #include "playplay/sched/sched.hpp"
 
@@ -90,6 +91,8 @@ struct Desktop::IoView {
     std::vector<Binding> bindings;
     std::vector<OutputInfo> outputs;
     std::vector<std::string> screens; // spare screens for display outputs
+    std::vector<SoundDevice> sound;   // the box's sound cards
+    AudioStatus audio;                // program and monitor out, the inputs
     bool learning = false;
     std::string learned;
     std::vector<NetSource> found;   // what the network search found

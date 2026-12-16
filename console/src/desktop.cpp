@@ -3748,11 +3748,11 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
         {
             std::uint32_t x = m;
             // Network sits beside Cameras; its tab number is the newest.
-            const char* const tabs[] = {"Cameras", "Network", "Devices", "Controls", "Outputs", "Routing"};
+            const char* const tabs[] = {"Cameras", "Network", "Devices", "Controls", "Outputs", "Routing", "Sound"};
             const char* const keys[] = {"tab.cameras", "tab.network", "tab.devices", "tab.controls", "tab.outputs",
-                                        "tab.routing"};
-            const std::uint32_t ids[] = {0, 4, 1, 2, 3, 5};
-            for (std::uint32_t i = 0; i < 6; ++i) {
+                                        "tab.routing", "tab.sound"};
+            const std::uint32_t ids[] = {0, 4, 1, 2, 3, 5, 6};
+            for (std::uint32_t i = 0; i < 7; ++i) {
                 const std::uint32_t tw = std::max(wide(tabs[i]), VW / 10);
                 button({x, y, tw, bh}, tabs[i], Act::IoBtn, ids[i], keys[i],
                        io_tab_ == ids[i] ? std::optional<Colour>(shade(lit, 60)) : std::nullopt);
@@ -3987,7 +3987,7 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
                 button({bx, y, rw, bh}, "Remove", Act::IoBtn, 1300 + std::uint32_t(i), "remove_camera." + c.id);
                 y += bh + gap;
             }
-        } else if (io_tab_ != 5) {
+        } else if (io_tab_ == 3) {
             // Where program goes: UDP streams and recordings.
             if (!IoHub::encoder()) {
                 put(sf, m, y, "This build has no MPEG-2 encoder, so outputs can't send.", kAccent);
@@ -4087,6 +4087,113 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
                 if (y + lh < status_y)
                     put(sf, m, y, clip_text(sf, "Camera inputs pick their device on the Cameras tab. A running output "
                                                 "restarts on its new source.", VW - 2 * m),
+                        kFaint);
+            }
+        } else if (io_tab_ == 6) {
+            // Sound: which card carries program and monitor sound, and the
+            // microphones and line inputs with what each follows.
+            if (!audio_) {
+                put(sf, m, y, "Sound isn't running on this console.", kFaint);
+            } else {
+                const AudioStatus& as = iv.audio;
+                auto meter = [&](std::uint32_t x, std::uint32_t w2, float peak) {
+                    const std::uint32_t mh = std::max(4u, bh / 3), my = y + (bh - mh) / 2;
+                    gfx::fill_rect_bgra(v, {x, my, w2, mh}, Colour{50, 54, 66, 255});
+                    const std::uint32_t lit_w = std::uint32_t(float(w2) * std::clamp(peak, 0.0f, 1.0f));
+                    if (lit_w)
+                        gfx::fill_rect_bgra(v, {x, my, lit_w, mh}, peak > 0.89f ? kRed : peak > 0.5f ? kAccent : kGreen);
+                };
+                const std::uint32_t name_w = std::max(160u, VW / 4);
+                const std::uint32_t meter_w = std::max(60u, VW / 10);
+                row_text(m, name_w, "Program sound: " + (as.program_out == "off" ? std::string("nothing") : as.program_out),
+                         as.state.rfind("failed", 0) == 0 ? kRed : kText);
+                row_text(m + name_w, room_left(m + name_w, VW - meter_w - 2 * m),
+                         "Monitor: " + (as.monitor_out == "off" ? std::string("nothing") : as.monitor_out) + "   " + as.state,
+                         kDim);
+                meter(VW - meter_w - m, meter_w, as.peak);
+                y += bh + gap;
+                put(sf, m, y, "SOUND CARDS", kDim);
+                y += lh + gap;
+                const std::uint32_t bw2 = std::max(wide("Monitor"), VW / 12);
+                std::size_t shown_cards = 0;
+                for (std::size_t i = 0; i < iv.sound.size() && i < 90 && y + bh < status_y; ++i) {
+                    const SoundDevice& d = iv.sound[i];
+                    if (!d.playback)
+                        continue;
+                    ++shown_cards;
+                    const std::uint32_t bx = VW > 2 * (bw2 + gap) + m ? VW - 2 * (bw2 + gap) - m : m;
+                    row_text(m, room_left(m, bx), d.device + "  " + d.label, kText);
+                    const bool pg = as.program_out == d.device, mo = as.monitor_out == d.device;
+                    button({bx, y, bw2, bh}, "Program", Act::IoBtn, 4000 + std::uint32_t(i), "sound.program." + d.device,
+                           pg ? std::optional<Colour>(shade(kGreen, 70)) : std::nullopt);
+                    button({bx + bw2 + gap, y, bw2, bh}, "Monitor", Act::IoBtn, 4100 + std::uint32_t(i),
+                           "sound.monitor." + d.device, mo ? std::optional<Colour>(shade(lit, 60)) : std::nullopt);
+                    y += bh + gap;
+                }
+                if (y + bh < status_y) {
+                    std::uint32_t x = m;
+                    for (const auto& [label, id, key] :
+                         {std::tuple<std::string, std::uint32_t, std::string>{"Program: default", 4098, "sound.program.default"},
+                          {"Program off", 4099, "sound.program.off"},
+                          {"Monitor off", 4199, "sound.monitor.off"}}) {
+                        const std::uint32_t w2 = wide(label);
+                        if (x + w2 + m > VW)
+                            break;
+                        button({x, y, w2, bh}, label, Act::IoBtn, id, key);
+                        x += w2 + gap;
+                    }
+                    if (!shown_cards)
+                        row_text(x, room_left(x, VW), "No sound card found on this box.", kFaint);
+                    y += bh + gap;
+                }
+                if (y + lh < status_y) {
+                    put(sf, m, y, "MICROPHONES AND LINE INPUTS", kDim);
+                    y += lh + gap;
+                }
+                const std::uint32_t sw2 = std::max(wide("+"), bh);
+                const std::uint32_t fw2 = std::max(wide("Heard: always"), VW / 5);
+                const std::uint32_t rw2 = wide("Remove");
+                for (std::size_t k = 0; k < as.inputs.size() && k < 16 && y + bh < status_y; ++k) {
+                    const AudioInInfo& in = as.inputs[k];
+                    const std::string follow = in.cfg.follow == "always" ? std::string("Heard: always")
+                                               : in.cfg.follow == "off"  ? std::string("Muted")
+                                                                         : "With " + route_label(in.cfg.follow);
+                    const std::uint32_t right_w = fw2 + 2 * sw2 + meter_w + rw2 + 6 * gap + wide("-60 dB");
+                    const std::uint32_t bx = VW > right_w + m ? VW - right_w - m : m;
+                    row_text(m, room_left(m, bx), in.cfg.device + "  " + in.state,
+                             in.state.rfind("failed", 0) == 0 ? kRed : in.heard ? kGreen : kDim);
+                    std::uint32_t x = bx;
+                    button({x, y, fw2, bh}, follow, Act::IoBtn, 4300 + std::uint32_t(k), "sound.follow." + in.cfg.device,
+                           in.heard ? std::optional<Colour>(shade(kGreen, 60)) : std::nullopt);
+                    x += fw2 + gap;
+                    button({x, y, sw2, bh}, "-", Act::IoBtn, 4400 + std::uint32_t(k), "sound.quieter." + in.cfg.device);
+                    x += sw2 + gap;
+                    const std::string db = std::to_string(in.cfg.gain_db) + " dB";
+                    row_text(x, wide("-60 dB"), db, kText);
+                    x += wide("-60 dB") + gap;
+                    button({x, y, sw2, bh}, "+", Act::IoBtn, 4500 + std::uint32_t(k), "sound.louder." + in.cfg.device);
+                    x += sw2 + gap;
+                    meter(x, meter_w, in.peak);
+                    x += meter_w + gap;
+                    button({x, y, rw2, bh}, "Remove", Act::IoBtn, 4600 + std::uint32_t(k), "sound.remove." + in.cfg.device);
+                    y += bh + gap;
+                }
+                for (std::size_t i = 0; i < iv.sound.size() && i < 90 && y + bh < status_y; ++i) {
+                    const SoundDevice& d = iv.sound[i];
+                    bool added = false;
+                    for (const auto& in : as.inputs)
+                        added = added || in.cfg.device == d.device;
+                    if (!d.capture || added)
+                        continue;
+                    const std::uint32_t aw = wide("Add");
+                    const std::uint32_t bx = VW > aw + m ? VW - aw - m : m;
+                    row_text(m, room_left(m, bx), d.device + "  " + d.label, kDim);
+                    button({bx, y, aw, bh}, "Add", Act::IoBtn, 4200 + std::uint32_t(i), "sound.add." + d.device);
+                    y += bh + gap;
+                }
+                if (y + lh < status_y)
+                    put(sf, m, y, clip_text(sf, "An input set to follow a camera is heard only while that camera is on "
+                                                "program. The playout's sound goes to the program card.", VW - 2 * m),
                         kFaint);
             }
         }

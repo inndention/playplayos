@@ -145,7 +145,31 @@ sources can be encoded at once. NDI and display outputs copy their source
 directly, so they don't count toward that. A routed input has to be the programme's size;
 the switcher's inputs always are.
 
-Audio inputs and outputs (sound cards and their routing) aren't built yet.
+## Sound
+
+The **Sound** tab lists the box's sound cards. Any card that plays can carry
+**Program** sound, and a second one can carry a **Monitor** mix (the same
+sound, on its own card, for a studio speaker or headphones). The playout's
+own sound (the clip on air) goes to the program card too; while
+microphones are mixed in, a card named like `hw:1,0` is shared through
+ALSA's `dmix:1,0` so both can play at once.
+
+Cards that record (microphones, line inputs, a USB mixer) can be added as
+inputs. Each one is heard:
+
+- **always**,
+- **with a camera**: only while that switcher input is on program, so a
+  presenter's microphone opens when their camera is taken, or
+- **muted**.
+
+Each input has a gain from -60 to +20 dB and a level meter; the program
+meter sits at the top. Sound runs at 48 kHz, 16-bit stereo, in 10 ms
+blocks. A card that won't open says why on its row and is tried again.
+With no inputs added the mixer leaves the cards alone, and only the
+playout plays.
+
+Up to 16 inputs can be added. `PLAYPLAY_PLAYOUT_AUDIO` (`alsa:DEVICE`,
+`pulse` or `off`) still overrides where the playout's sound goes.
 
 ## NDI
 
@@ -173,7 +197,8 @@ themselves over mDNS), and the window says the runtime is needed to use them.
 ## Saved settings
 
 Camera choices, claims, bindings and outputs are kept in `io.conf` in the
-console's state folder and loaded at start. Network cameras are kept in
+console's state folder and loaded at start; the Sound tab's choices are kept
+in `audio.conf` beside it. Network cameras are kept in
 `netcams.conf`, and their passwords in `net.secret`.
 
 ## Actions
@@ -194,6 +219,10 @@ console's state folder and loaded at start. Network cameras are kept in
 | `io.screens` | Read | none (spare screens for display outputs) |
 | `io.sources` | Read | none (program, preview and each switcher input, with names) |
 | `io.route` | OnAir | `output`, `source` (`program`, `preview` or `input:N`) |
+| `io.audio` | Read | none (program and monitor cards, inputs with levels, the box's sound cards) |
+| `io.audio_out` | OnAir | `role` (`program` or `monitor`), `device` (a card like `hw:1,0`, `default` or `off`) |
+| `io.audio_in` | OnAir | `device`, `follow` (`always`, `off` or `input:N`), `gain_db` (adds the input, or changes it) |
+| `io.audio_remove` | OnAir | `device` |
 | `io.network` | Read | none (found sources, the camera list and NDI status; passwords never) |
 | `io.discover` | Change | none |
 | `io.netcam_add` | Change | `name`, `url`, `onvif`, `user`, `ptz`, `ptz_host`, `ptz_port` |

@@ -79,6 +79,10 @@ class Playout {
     void set_schedule(const sched::Schedule& s);
     void set_follow(bool on);
     bool follow() const;
+    /// Moves the sound ("alsa:DEVICE", "pulse" or "off"); the item on air
+    /// opens again with it, so the picture may skip a frame or two.
+    void set_audio(std::string where);
+    std::string audio() const;
 
     bool take();
     bool skip();

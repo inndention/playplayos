@@ -8,6 +8,7 @@
 // operator's click uses, so a surface can do nothing a script couldn't.
 #include "desktop_parts.hpp"
 
+#include "playplay/console/audio.hpp"
 #include "playplay/console/net.hpp"
 #include "playplay/console/ndi.hpp"
 
@@ -90,7 +91,46 @@ json::Value source_json(const NetSource& x) {
     return o;
 }
 
+const char* const kNoAudio = "sound isn't running on this console";
+
+json::Value audio_json(const AudioStatus& a, const std::vector<SoundDevice>& devs) {
+    json::Value o = json::Value::object();
+    o["program_out"] = a.program_out;
+    o["monitor_out"] = a.monitor_out;
+    o["state"] = a.state;
+    o["peak"] = double(a.peak);
+    json::Value ins = json::Value::array();
+    for (const auto& i : a.inputs) {
+        json::Value x = json::Value::object();
+        x["device"] = i.cfg.device;
+        x["follow"] = i.cfg.follow;
+        x["gain_db"] = std::int64_t(i.cfg.gain_db);
+        x["state"] = i.state;
+        x["peak"] = double(i.peak);
+        x["heard"] = i.heard;
+        ins.push(std::move(x));
+    }
+    o["inputs"] = std::move(ins);
+    json::Value cards = json::Value::array();
+    for (const auto& d : devs) {
+        json::Value x = json::Value::object();
+        x["device"] = d.device;
+        x["label"] = d.label;
+        x["playback"] = d.playback;
+        x["capture"] = d.capture;
+        cards.push(std::move(x));
+    }
+    o["devices"] = std::move(cards);
+    return o;
+}
+
 } // namespace
+
+std::string Desktop::act_audio(const std::string& action, const json::Value& args) {
+    const ActionResult r = act_->call(action, args, "operator");
+    iv_->read_frame = -1000;
+    return r.ok ? std::string() : r.error;
+}
 
 void Desktop::refresh_io_view() {
     if (!io_)
@@ -103,6 +143,10 @@ void Desktop::refresh_io_view() {
     v.bindings = io_->bindings();
     v.outputs = io_->outputs();
     v.screens = io_->spare_screens();
+    if (audio_) {
+        v.sound = sound_devices(cfg_.asound_root);
+        v.audio = audio_->status();
+    }
     v.learning = io_->learning();
     v.learned = io_->learned();
     v.ptz.assign(v.cameras.size(), false);
@@ -255,9 +299,64 @@ void Desktop::io_click(std::uint32_t what) {
     refresh_io_view();
     const IoView& v = *iv_;
     std::string err;
-    if (what < 6) {
+    if (what < 7) {
         io_tab_ = what;
         io_status_.clear();
+    } else if (what >= 4000 && what < 4700) {
+        // The Sound tab.
+        if (!audio_) {
+            io_status_ = kNoAudio;
+            return;
+        }
+        const std::uint32_t k = what % 100, band = what / 100 * 100;
+        json::Value a = json::Value::object();
+        std::string done, act;
+        auto device_at = [&](std::uint32_t i) -> std::string { return i < v.sound.size() ? v.sound[i].device : ""; };
+        if (band == 4000 || band == 4100) {
+            a["role"] = band == 4000 ? "program" : "monitor";
+            a["device"] = k == 99 ? std::string("off") : k == 98 ? std::string("default") : device_at(k);
+            if (a["device"].str().empty())
+                return;
+            act = "io.audio_out";
+            done = std::string(band == 4000 ? "Program" : "Monitor") + " sound now goes to " +
+                   (a["device"].str() == "off" ? std::string("nothing") : a["device"].str());
+        } else if (band == 4200) {
+            a["device"] = device_at(k);
+            if (a["device"].str().empty())
+                return;
+            act = "io.audio_in";
+            done = "Added " + a["device"].str() + ". It is heard always; press its button to have it follow a camera.";
+        } else if (k < v.audio.inputs.size()) {
+            const AudioInConfig& c = v.audio.inputs[k].cfg;
+            a["device"] = c.device;
+            if (band == 4300) {
+                std::vector<std::string> order = {"always"};
+                for (const auto& [key, label] : route_sources())
+                    if (key.rfind("input:", 0) == 0)
+                        order.push_back(key);
+                order.push_back("off");
+                auto at = std::find(order.begin(), order.end(), c.follow);
+                const std::string next = at == order.end() || at + 1 == order.end() ? order.front() : *(at + 1);
+                a["follow"] = next;
+                act = "io.audio_in";
+                done = c.device + (next == "always" ? std::string(" is heard always")
+                                   : next == "off" ? std::string(" is muted")
+                                                   : " is heard while " + route_label(next) + " is on program");
+            } else if (band == 4400 || band == 4500) {
+                const int g = std::clamp(c.gain_db + (band == 4400 ? -3 : 3), -60, 20);
+                a["gain_db"] = std::int64_t(g);
+                act = "io.audio_in";
+                done = c.device + " at " + std::to_string(g) + " dB";
+            } else if (band == 4600) {
+                act = "io.audio_remove";
+                done = "Removed " + c.device;
+            }
+        }
+        if (act.empty())
+            return;
+        const std::string why = act_audio(act, a);
+        io_status_ = why.empty() ? done : why;
+        return;
     } else if (what >= 10 && what < 40) {
         // Cycle the camera source through: any camera, each device, nothing.
         const std::size_t slot = what - 10;
@@ -686,6 +785,74 @@ void Desktop::register_io_actions() {
               for (const auto& n : io_->spare_screens())
                   out.push(json::Value(n));
               return R::done(std::move(out));
+          });
+    A.add({"io.audio",
+           "Sound: where program and monitor sound go, the microphones and line inputs with what each follows, "
+           "their levels, and the box's sound cards.",
+           Risk::Read, {}},
+          [this](const json::Value&) {
+              if (!audio_)
+                  return R::fail(kNoAudio);
+              return R::done(audio_json(audio_->status(), sound_devices(cfg_.asound_root)));
+          });
+    A.add({"io.audio_out",
+           "Send program sound (role program) or a monitor mix (role monitor) to a sound card, like hw:1,0 or "
+           "default, or off. The playout's own sound follows the program card.",
+           Risk::OnAir,
+           {P("role", "string", "", true, {"program", "monitor"}),
+            P("device", "string", "a playback device, or off", true)}},
+          [this](const json::Value& a) {
+              if (!audio_)
+                  return R::fail(kNoAudio);
+              std::string err;
+              if (!audio_->set_out(a["role"].str(), a["device"].str(), &err))
+                  return R::fail(err);
+              if (a["role"].str() == "program")
+                  playout_follow_audio();
+              iv_->read_frame = -1000;
+              return R::done();
+          });
+    A.add({"io.audio_in",
+           "Add a microphone or line input (a capture device like hw:1,0), or change one: follow is always, off, "
+           "or input:N to be heard only while that switcher input is on program; gain_db is -60 to +20.",
+           Risk::OnAir,
+           {P("device", "string", "", true), P("follow", "string", "always, off or input:N"),
+            P("gain_db", "number", "")}},
+          [this](const json::Value& a) {
+              if (!audio_)
+                  return R::fail(kNoAudio);
+              const std::string dev = a["device"].str();
+              std::string err;
+              bool known = false;
+              for (const auto& i : audio_->status().inputs)
+                  known = known || i.cfg.device == dev;
+              if (!known) {
+                  AudioInConfig c;
+                  c.device = dev;
+                  if (a.find("follow"))
+                      c.follow = a["follow"].str();
+                  if (a.find("gain_db"))
+                      c.gain_db = int(std::lround(a["gain_db"].as_number()));
+                  if (!audio_->add_input(std::move(c), &err))
+                      return R::fail(err);
+              } else {
+                  if (a.find("follow") && !audio_->set_follow(dev, a["follow"].str(), &err))
+                      return R::fail(err);
+                  if (a.find("gain_db") && !audio_->set_gain(dev, int(std::lround(a["gain_db"].as_number())), &err))
+                      return R::fail(err);
+              }
+              iv_->read_frame = -1000;
+              return R::done();
+          });
+    A.add({"io.audio_remove", "Take a microphone or line input out of program sound.", Risk::OnAir,
+           {P("device", "string", "", true)}},
+          [this](const json::Value& a) {
+              if (!audio_)
+                  return R::fail(kNoAudio);
+              if (!audio_->remove_input(a["device"].str()))
+                  return R::fail("there is no input called " + a["device"].str());
+              iv_->read_frame = -1000;
+              return R::done();
           });
     A.add({"io.route",
            "Send a source out of an output: program, preview, or input:N (a switcher input, from 1). A running "

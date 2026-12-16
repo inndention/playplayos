@@ -61,6 +61,7 @@ enum class App : std::uint8_t {
 inline constexpr std::size_t kAppCount = 19;
 
 class IoHub;
+class AudioHub;
 class NetHub;
 class Playout;
 class CameraSource;
@@ -109,6 +110,8 @@ struct DesktopConfig {
     std::string graphics_folder;
     /// Where renders go; empty = the media folder's Renders folder.
     std::string render_folder;
+    /// Where the sound cards are listed (tests use a folder of their own).
+    std::string asound_root = "/proc/asound";
     /// Where the console keeps its settings, automations and API token; empty
     /// = nothing is saved (tests and snapshots).
     std::string state_dir;
@@ -293,6 +296,10 @@ class Desktop {
     IoHub* io() noexcept { return io_; }
     /// Network cameras, discovery and PTZ (needs attach_io too).
     void attach_net(NetHub* net) noexcept { net_ = net; }
+    /// Sound cards and microphones; attach before attach_playout so the
+    /// playout's sound goes where program sound goes.
+    void attach_audio(AudioHub* audio) noexcept { audio_ = audio; }
+    AudioHub* audio() noexcept { return audio_; }
     /// Starts the playout channel feeding the switcher's PLAYOUT source.
     /// Without it the On Air window and the playout.* actions say it isn't
     /// running.
@@ -347,6 +354,10 @@ class Desktop {
     std::string route_label(const std::string& source) const;
     /// io.route as the operator; "" when done, or why not.
     std::string act_route(const std::string& output, const std::string& source);
+    /// An io.audio_* action as the operator; "" when done, or why not.
+    std::string act_audio(const std::string& action, const json::Value& args);
+    /// Points the playout's sound at the program sound card again.
+    void playout_follow_audio();
     void refresh_io_view();
     /// Checks and adds a binding (the window and io.bind). Empty when done.
     std::string io_bind(const std::string& trigger, const std::string& action, const std::string& args,
@@ -501,9 +512,10 @@ class Desktop {
     struct SetView;                      // what the Settings window shows
     std::unique_ptr<SetView> sv_;
     IoHub* io_ = nullptr;
+    AudioHub* audio_ = nullptr;
     struct IoView;                       // what the I/O window shows
     std::unique_ptr<IoView> iv_;
-    std::uint32_t io_tab_ = 0;           // cameras, devices, controls, outputs
+    std::uint32_t io_tab_ = 0;           // cameras, devices, controls, outputs, network, routing, sound
     std::size_t io_kind_ = 0;            // the new output's kind
     std::string io_status_;
     NetHub* net_ = nullptr;

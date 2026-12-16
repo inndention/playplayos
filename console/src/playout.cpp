@@ -162,7 +162,7 @@ struct Playout::Player {
         with_audio = false;
         if (!audio_broken && audio != "off") {
             if (audio.rfind("alsa:", 0) == 0) {
-                args.insert(args.end(), {"-map", "0:a:0?", "-vn", "-ac", "2", "-f", "alsa", audio.substr(5)});
+                args.insert(args.end(), {"-map", "0:a:0?", "-vn", "-ac", "2", "-ar", "48000", "-f", "alsa", audio.substr(5)});
                 with_audio = true;
             } else if (audio == "pulse") {
                 args.insert(args.end(), {"-map", "0:a:0?", "-vn", "-ac", "2", "-f", "pulse", "PlayPlay playout"});
@@ -308,7 +308,10 @@ void Playout::start(CameraSource* source, const core::FrameDesc& video) {
     p_->src = source;
     p_->video = video;
     p_->ffmpeg = find_ffmpeg();
-    p_->audio = cfg_.audio;
+    {
+        std::lock_guard lk(m_);
+        p_->audio = cfg_.audio;
+    }
     run_thread_ = true;
     t_ = std::thread([this] {
         while (run_thread_.load()) {
@@ -318,8 +321,10 @@ void Playout::start(CameraSource* source, const core::FrameDesc& video) {
             sched::RunState st;
             std::uint64_t serial;
             Ms pos = 0;
+            std::string want_audio;
             {
                 std::lock_guard lk(m_);
+                want_audio = cfg_.audio;
                 st = run_.state();
                 serial = run_.serial();
                 if (const auto* c = run_.current()) {
@@ -329,6 +334,12 @@ void Playout::start(CameraSource* source, const core::FrameDesc& video) {
                 }
             }
             Player& p = *p_;
+            if (want_audio != p.audio) { // the sound output moved: open the item again with it
+                p.audio = want_audio;
+                p.audio_broken = false;
+                p.audio_note.clear();
+                p.serial = serial + 1;
+            }
             if (serial != p.serial) {
                 p.serial = serial;
                 p.close();
@@ -377,6 +388,16 @@ void Playout::set_schedule(const sched::Schedule& s) {
     std::lock_guard lk(m_);
     sched_ = std::move(copy);
     ++sched_version_;
+}
+
+void Playout::set_audio(std::string where) {
+    std::lock_guard lk(m_);
+    cfg_.audio = std::move(where);
+}
+
+std::string Playout::audio() const {
+    std::lock_guard lk(m_);
+    return cfg_.audio;
 }
 
 void Playout::set_follow(bool on) {

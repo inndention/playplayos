@@ -6,6 +6,7 @@
 #include "playplay/console/desktop.hpp"
 
 #include "desktop_parts.hpp"
+#include "playplay/console/audio.hpp"
 #include "playplay/console/playout.hpp"
 #include "playplay/sched/cache.hpp"
 
@@ -33,12 +34,15 @@ std::string lower_ascii(std::string s) {
 }
 
 // Where the channel's sound goes: PLAYPLAY_PLAYOUT_AUDIO ("alsa:DEVICE",
-// "pulse" or "off"), else the first sound card when the box has one.
-std::string playout_audio() {
+// "pulse" or "off"), else the program sound card the Sound tab set, else
+// the first sound card when the box has one.
+std::string playout_audio(const AudioHub* hub) {
     if (const char* e = std::getenv("PLAYPLAY_PLAYOUT_AUDIO"); e && *e)
         return e;
     struct stat sb {};
-    return ::stat("/dev/snd/controlC0", &sb) == 0 ? "alsa:default" : "off";
+    if (::stat("/dev/snd/controlC0", &sb) != 0)
+        return "off"; // no sound card on this box
+    return hub ? hub->playout_target() : "alsa:default";
 }
 
 json::Value view_json(const PlayoutView& pv) {
@@ -87,13 +91,19 @@ json::Value view_json(const PlayoutView& pv) {
 
 } // namespace
 
+void Desktop::playout_follow_audio() {
+    if (po_)
+        po_->set_audio(playout_audio(audio_));
+}
+
+
 void Desktop::attach_playout(CameraSource* source, const core::FrameDesc& video) {
     if (!source || po_)
         return;
     PlayoutConfig pc;
     if (!cfg_.state_dir.empty())
         pc.asrun_dir = cfg_.state_dir + "/asrun";
-    pc.audio = playout_audio();
+    pc.audio = playout_audio(audio_);
     pc.resolve = [this](const sched::RunItem& it) -> std::optional<std::string> {
         if (cache_)
             if (auto p = cache_->play_path(it.id))

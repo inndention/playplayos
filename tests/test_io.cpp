@@ -6,6 +6,7 @@
 // UYVY, MIDI, a camera going live and being unplugged, bindings, learning,
 // claims, outputs, and the I/O window and its actions.
 #include "check.hpp"
+#include "playplay/console/audio.hpp"
 #include "playplay/console/console.hpp"
 #include "playplay/console/desktop.hpp"
 #include "playplay/console/io.hpp"
@@ -563,11 +564,16 @@ int main() {
         dc.web = false;
         dc.state_dir = (root / "desk").string();
         dc.ai_key_file = (root / "no-keys").string();
+        dc.asound_root = (root / "asound").string();
+        write(root / "asound/cards", " 0 [PCH            ]: HDA-Intel - HDA Intel PCH\n");
+        write(root / "asound/pcm", "00-00: ALC892 Analog : ALC892 Analog : playback 1 : capture 1\n"
+                                   "00-03: HDMI 0 : HDMI 0 : playback 1\n");
         fs::create_directories(dc.state_dir);
         Desktop d(dc);
         Actions& a = d.actions();
         // Without a hub the actions say so.
         CHECK(!a.call("io.devices", json::Value::object(), "test").ok);
+        CHECK(!a.call("io.audio", json::Value::object(), "test").ok);
         d.attach_io(&hub);
         State st;
         st.sources = {"Bars", "Black", "Colour", "CAM 1", "CAM 2"};
@@ -663,6 +669,54 @@ int main() {
         CHECK(click(d, "inputs and outputs.route.rec.input:3"));
         CHECK(hub.outputs()[0].cfg.source == "input:3");
         d.draw(*canvas, sw, st);
+
+        // Sound: the actions, then the Sound tab.
+        AudioHub::Options ao;
+        ao.conf = (root / "desk/audio.conf").string();
+        ao.capture_cmd = {"sh", "-c", "while :; do head -c 1920 /dev/zero; sleep 0.01; done"};
+        ao.play_cmd = {"sh", "-c", "cat > /dev/null"};
+        AudioHub audio(ao);
+        d.attach_audio(&audio);
+        CHECK(a.spec("io.audio")->risk == Risk::Read && a.spec("io.audio_out")->risk == Risk::OnAir &&
+              a.spec("io.audio_in")->risk == Risk::OnAir && a.spec("io.audio_remove")->risk == Risk::OnAir);
+        const auto snd = a.call("io.audio", json::Value::object(), "test");
+        CHECK(snd.ok && snd.value["program_out"].str() == "default" && snd.value["devices"].size() == 2);
+        CHECK(a.call("io.audio_out", obj(R"({"role":"monitor","device":"hw:0,3"})"), "test").ok);
+        CHECK(!a.call("io.audio_out", obj(R"({"role":"monitor","device":"a b"})"), "test").ok);
+        CHECK(a.call("io.audio_in", obj(R"({"device":"hw:0,0","follow":"input:4"})"), "test").ok);
+        CHECK(a.call("io.audio_in", obj(R"({"device":"hw:0,0","gain_db":-6})"), "test").ok);
+        CHECK(!a.call("io.audio_in", obj(R"({"device":"hw:0,0","follow":"sometimes"})"), "test").ok);
+        {
+            const AudioStatus as = audio.status();
+            CHECK(as.monitor_out == "hw:0,3" && as.inputs.size() == 1);
+            if (as.inputs.size() == 1)
+                CHECK(as.inputs[0].cfg.follow == "input:4" && as.inputs[0].cfg.gain_db == -6);
+        }
+        CHECK(click(d, "inputs and outputs.tab.sound"));
+        d.draw(*canvas, sw, st);
+        CHECK(click(d, "inputs and outputs.sound.program.hw:0,0"));
+        CHECK(audio.status().program_out == "hw:0,0");
+        d.draw(*canvas, sw, st);
+        CHECK(click(d, "inputs and outputs.sound.louder.hw:0,0"));
+        CHECK(audio.status().inputs[0].cfg.gain_db == -3);
+        d.draw(*canvas, sw, st);
+        CHECK(click(d, "inputs and outputs.sound.follow.hw:0,0")); // input:4 -> input:5
+        CHECK(audio.status().inputs[0].cfg.follow == "input:5");
+        d.draw(*canvas, sw, st);
+        CHECK(click(d, "inputs and outputs.sound.follow.hw:0,0")); // -> off
+        CHECK(audio.status().inputs[0].cfg.follow == "off");
+        d.draw(*canvas, sw, st);
+        CHECK(click(d, "inputs and outputs.sound.remove.hw:0,0"));
+        CHECK(audio.status().inputs.empty());
+        d.draw(*canvas, sw, st);
+        CHECK(click(d, "inputs and outputs.sound.add.hw:0,0")); // a capture card not added yet
+        CHECK(audio.status().inputs.size() == 1);
+        d.draw(*canvas, sw, st);
+        CHECK(click(d, "inputs and outputs.sound.monitor.off"));
+        CHECK(audio.status().monitor_out == "off");
+        CHECK(a.call("io.audio_remove", obj(R"({"device":"hw:0,0"})"), "test").ok);
+        CHECK(!a.call("io.audio_remove", obj(R"({"device":"hw:0,0"})"), "test").ok);
+        d.attach_audio(nullptr);
     }
 
     fs::remove_all(root);
