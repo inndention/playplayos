@@ -12,6 +12,8 @@
 #include <array>
 #include <mutex>
 #include <optional>
+#include "playplay/console/net.hpp"
+
 #include <string>
 #include <vector>
 
@@ -27,10 +29,11 @@ enum Field : int {
     SetOpenRouter, SetAnthropic, SetGemini,          // model keys (shown as dots)
     SetMeshName, SetMeshBridge, SetMeshHub, SetMeshToken,
     IoAction, IoArgs, IoOutName, IoOutTarget, IoOutRate,
+    NetName, NetUrl, NetOnvif, NetUser, NetPass, NetPtzHost, // a network camera
 };
 /// Text boxes that hold a secret: drawn as dots, emptied once saved.
 inline bool secret_field(int f) {
-    return f == SetOpenRouter || f == SetAnthropic || f == SetGemini || f == SetMeshToken;
+    return f == SetOpenRouter || f == SetAnthropic || f == SetGemini || f == SetMeshToken || f == NetPass;
 }
 } // namespace desk
 
@@ -67,6 +70,10 @@ struct Desktop::IoView {
     std::vector<OutputInfo> outputs;
     bool learning = false;
     std::string learned;
+    std::vector<NetSource> found;   // what the network search found
+    std::vector<NetCam> netcams;    // the network cameras added
+    std::vector<bool> ptz;          // per camera source: its camera has a PTZ head
+    bool searching = false;
     bool claimed(const std::string& id) const {
         for (const auto& c : claims)
             if (c == id)

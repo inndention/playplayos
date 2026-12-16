@@ -22,6 +22,56 @@ is set to **auto**, a named device, or **none**.
 - A device is named by its stable USB path, so a camera keeps its place when
   it is moved to another port of the same hub.
 
+## Network cameras and PTZ
+
+The **Network** tab finds cameras and senders on the local network and keeps
+a list of network cameras. A network camera is an input like a USB camera,
+but it's never taken by **auto**: it goes on a camera input only when someone
+picks it.
+
+- **Search** sends one ONVIF WS-Discovery probe (UDP 3702 on
+  239.255.255.250) and mDNS questions for NDI (`_ndi._tcp`) and RTSP
+  (`_rtsp._tcp`) senders on 224.0.0.251, then listens for two seconds. It
+  runs once a minute in the background too. A source that doesn't answer
+  three searches in a row drops off the list.
+- **Use** on an ONVIF result fills in the form with its address. Add a user
+  name and password and **Add camera**: the console asks the camera for its
+  first stream and its PTZ service (WS-Security digest, so the password never
+  crosses the network in the clear). Plain `http://` ONVIF addresses only for
+  now.
+- A camera can also be added by its stream address alone: `rtsp://`,
+  `rtsps://`, `srt://`, `rtmp(s)://`, `udp://`, `rtp://`, `http(s)://` or a
+  file path.
+  Addresses with a user name or password in them are refused; type those in
+  the form's fields instead.
+- Streams are read through `ffmpeg` (in the image), started without a shell,
+  scaled with letterboxing to the programme size. The last line ffmpeg
+  printed shows in the camera's state, with any password taken out.
+- NDI senders show in the results now; they become usable inputs with the
+  NDI support, which loads the NDI runtime installed on the box.
+
+Passwords are typed only in the window's password field. They're kept in
+`net.secret` (owner-only, mode 0600) in the console's state folder, never in
+`netcams.conf`, never logged, and no action returns them.
+
+### PTZ
+
+The Cameras tab has a PTZ pad for the camera input picked with its **camera**
+button: pan, tilt, zoom in and out (each press moves for 0.4 s), **home**,
+and presets 1 to 6. Press **save**, then a preset number, to store the
+current position there.
+
+| PTZ kind | How it's driven |
+|---|---|
+| `onvif` | ONVIF PTZ service: ContinuousMove, Stop, GotoPreset, SetPreset, GotoHomePosition |
+| `visca-ip` | VISCA over IP (Sony framing), UDP 52381 by default |
+| `visca-udp` | raw VISCA over UDP, port 1259 by default |
+| `visca-tcp` | raw VISCA over TCP, port 5678 by default |
+| USB | UVC pan, tilt and zoom controls, found by themselves; presets are kept in memory |
+
+A PTZ command that fails raises an alert in the tray and drops the
+connection, so the next press starts afresh.
+
 ## Devices and control surfaces
 
 The Devices tab lists keyboards, mice, jog/shuttle controllers, keypads,
@@ -69,7 +119,8 @@ and ships nothing of it.
 ## Saved settings
 
 Camera choices, claims, bindings and outputs are kept in `io.conf` in the
-console's state folder and loaded at start.
+console's state folder and loaded at start. Network cameras are kept in
+`netcams.conf`, and their passwords in `net.secret`.
 
 ## Actions
 
@@ -86,3 +137,10 @@ console's state folder and loaded at start.
 | `io.output_add` | OnAir | `name`, `kind`, `target`, `kbps`, `on` |
 | `io.output_set` | OnAir | `name`, `on` |
 | `io.output_remove` | Remove | `name` |
+| `io.network` | Read | none (found sources and the camera list; passwords never) |
+| `io.discover` | Change | none |
+| `io.netcam_add` | Change | `name`, `url`, `onvif`, `user`, `ptz`, `ptz_host`, `ptz_port` |
+| `io.netcam_remove` | Remove | `id` |
+| `io.ptz` | OnAir | `camera`, `pan`, `tilt`, `zoom` (each -1 to 1), `ms` |
+| `io.ptz_preset` | OnAir | `camera`, `preset` (1 to 100), `save` |
+| `io.ptz_home` | OnAir | `camera` |

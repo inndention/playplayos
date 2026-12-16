@@ -242,7 +242,10 @@ class IoHub {
         std::string conf;       ///< io.conf; empty = nothing is saved
         std::string recordings; ///< where file outputs write; empty = no file outputs
         int scan_ms = 1500;
-        GrabberFactory grabber; ///< empty = V4L2
+        GrabberFactory grabber; ///< empty = V4L2, or the stream reader for network cameras
+        /// The address the stream reader opens for a network camera (with
+        /// its password); empty = the device's node.
+        std::function<std::string(const VideoDevice&)> stream_url;
     };
     explicit IoHub(Options o);
     ~IoHub();
@@ -265,6 +268,12 @@ class IoHub {
     Devices devices() const;
     void rescan();               ///< now, on the caller's thread
     std::uint64_t scans() const noexcept { return scans_.load(); }
+    /// Network cameras (driver "network"), added to the cameras on each scan.
+    /// "auto" never picks one: it has to be chosen for a camera source.
+    void set_network(std::vector<VideoDevice> cams);
+    /// Starts a device afresh on any camera source showing it (its address
+    /// or password changed).
+    void reopen(const std::string& device_id);
 
     // Control surfaces.
     bool claim(const std::string& device_id, bool on, std::string* error = nullptr);

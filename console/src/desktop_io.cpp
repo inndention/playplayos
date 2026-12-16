@@ -8,7 +8,10 @@
 // operator's click uses, so a surface can do nothing a script couldn't.
 #include "desktop_parts.hpp"
 
+#include "playplay/console/net.hpp"
+
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 
 namespace playplay::console {
@@ -55,6 +58,35 @@ json::Value binding_json(const Binding& b) {
 }
 
 const char* const kNoHub = "the I/O hub isn't running";
+const char* const kNoNet = "network cameras aren't running";
+
+json::Value netcam_json(const NetCam& c, bool has_password) {
+    json::Value o = json::Value::object();
+    o["id"] = c.id;
+    o["name"] = c.name;
+    o["url"] = c.url;
+    o["onvif"] = c.onvif;
+    o["user"] = c.user;
+    o["password_set"] = has_password; // the password itself is never given out
+    o["ptz"] = c.ptz;
+    o["ptz_host"] = c.ptz_host;
+    o["ptz_port"] = std::int64_t(c.ptz_port);
+    o["state"] = c.state;
+    return o;
+}
+
+json::Value source_json(const NetSource& x) {
+    json::Value o = json::Value::object();
+    o["kind"] = std::string(to_string(x.kind));
+    o["id"] = x.id;
+    o["name"] = x.name;
+    o["model"] = x.model;
+    o["address"] = x.address;
+    o["service"] = x.service;
+    o["url"] = x.url;
+    o["ptz"] = x.ptz;
+    return o;
+}
 
 } // namespace
 
@@ -70,6 +102,48 @@ void Desktop::refresh_io_view() {
     v.outputs = io_->outputs();
     v.learning = io_->learning();
     v.learned = io_->learned();
+    v.ptz.assign(v.cameras.size(), false);
+    if (net_) {
+        v.found = net_->found();
+        v.netcams = net_->cams();
+        v.searching = net_->searching();
+        for (std::size_t i = 0; i < v.cameras.size(); ++i)
+            if (const auto d = io_cam_device(i))
+                v.ptz[i] = net_->has_ptz(*d);
+    }
+}
+
+std::optional<VideoDevice> Desktop::io_cam_device(std::size_t slot) const {
+    if (!io_)
+        return std::nullopt;
+    const auto cams = io_->cameras();
+    if (slot >= cams.size() || cams[slot].device.empty())
+        return std::nullopt;
+    for (const auto& d : io_->devices().video)
+        if (d.id == cams[slot].device)
+            return d;
+    return std::nullopt;
+}
+
+std::string Desktop::io_ptz(std::size_t slot, int what, double a, double b, double c, int ms) {
+    if (!io_)
+        return kNoHub;
+    if (!net_)
+        return kNoNet;
+    const auto d = io_cam_device(slot);
+    if (!d)
+        return "camera " + std::to_string(slot + 1) + " has no camera on it";
+    if (!net_->has_ptz(*d))
+        return d->name + " has no pan, tilt or zoom";
+    std::string err;
+    bool ok = false;
+    if (what == 0)
+        ok = net_->ptz_move(*d, a, b, c, ms, &err);
+    else if (what == 1)
+        ok = net_->ptz_preset(*d, int(a), b != 0, &err);
+    else
+        ok = net_->ptz_home(*d, &err);
+    return ok ? std::string() : err;
 }
 
 std::string Desktop::io_bind(const std::string& trigger, const std::string& action, const std::string& args,
@@ -81,7 +155,8 @@ std::string Desktop::io_bind(const std::string& trigger, const std::string& acti
         return "there is no action called " + action;
     if (spec->risk == Risk::Remove)
         return action + " removes things, so a button can't run it";
-    if (action.rfind("io.", 0) == 0 && action != "io.camera_assign" && action != "io.output_set")
+    if (action.rfind("io.", 0) == 0 && action != "io.camera_assign" && action != "io.output_set" &&
+        action.rfind("io.ptz", 0) != 0)
         return "a button can't change the bindings or the devices";
     const auto parsed = json::parse(bind_args(args.empty() ? "{}" : args, 0));
     if (!parsed || !parsed->is_object())
@@ -105,6 +180,24 @@ void Desktop::io_tick() {
         return;
     for (auto& [level, text] : io_->take_alerts())
         alert(level, text, "io");
+    if (net_) {
+        for (auto& [level, text] : net_->take_alerts())
+            alert(level, text, "io");
+        if (net_->generation() != net_gen_) {
+            net_gen_ = net_->generation();
+            auto cams = net_->video_devices();
+            std::map<std::string, std::string> nodes;
+            for (const auto& c : cams)
+                nodes[c.id] = c.node;
+            io_->set_network(std::move(cams));
+            // A camera whose address changed starts afresh.
+            for (const auto& [id, node] : nodes)
+                if (auto it = net_nodes_.find(id); it != net_nodes_.end() && it->second != node)
+                    io_->reopen(id);
+            net_nodes_ = std::move(nodes);
+            iv_->read_frame = -1000;
+        }
+    }
     const auto fired = io_->take_fired();
     if (fired.empty())
         return;
@@ -136,7 +229,7 @@ void Desktop::io_click(std::uint32_t what) {
     refresh_io_view();
     const IoView& v = *iv_;
     std::string err;
-    if (what < 4) {
+    if (what < 5) {
         io_tab_ = what;
         io_status_.clear();
     } else if (what >= 10 && what < 40) {
@@ -212,7 +305,7 @@ void Desktop::io_click(std::uint32_t what) {
         }
     } else if (what == 401) {
         io_kind_ = (io_kind_ + 1) % output_kinds().size();
-    } else if (what >= 500) {
+    } else if (what >= 500 && what < 1000) {
         const std::size_t i = (what - 500) / 4;
         if (i >= v.outputs.size())
             return;
@@ -221,6 +314,105 @@ void Desktop::io_click(std::uint32_t what) {
             io_status_ = io_->set_output(c.name, !c.on, &err) ? c.name + (c.on ? " stopped" : " started") : err;
         else if (io_->remove_output(c.name))
             io_status_ = "Removed " + c.name;
+    } else if (what >= 1000 && what < 1100) {
+        // The PTZ pad on the Cameras tab.
+        std::vector<std::size_t> with;
+        for (std::size_t i = 0; i < v.ptz.size(); ++i)
+            if (v.ptz[i])
+                with.push_back(i);
+        if (with.empty()) {
+            io_status_ = "No camera on a camera source has pan, tilt or zoom";
+        } else {
+            if (std::find(with.begin(), with.end(), io_ptz_cam_) == with.end())
+                io_ptz_cam_ = with.front();
+            const std::size_t slot = io_ptz_cam_;
+            const std::string who = slot < v.cameras.size() ? v.cameras[slot].name : "camera";
+            constexpr int kNudge = 400; // ms a click keeps it moving
+            if (what == 1000) {
+                auto at = std::find(with.begin(), with.end(), io_ptz_cam_);
+                io_ptz_cam_ = (at == with.end() || at + 1 == with.end()) ? with.front() : *(at + 1);
+                io_status_ = "PTZ now drives " + v.cameras[io_ptz_cam_].name;
+            } else if (what >= 1001 && what <= 1006) {
+                const double pan = what == 1001 ? -0.5 : what == 1002 ? 0.5 : 0;
+                const double tilt = what == 1003 ? 0.5 : what == 1004 ? -0.5 : 0;
+                const double zoom = what == 1005 ? 0.5 : what == 1006 ? -0.5 : 0;
+                err = io_ptz(slot, 0, pan, tilt, zoom, kNudge);
+                io_status_ = err.empty() ? who + ": moving" : err;
+            } else if (what == 1007) {
+                err = io_ptz(slot, 2);
+                io_status_ = err.empty() ? who + ": going home" : err;
+            } else if (what == 1008) {
+                io_ptz_save_ = !io_ptz_save_;
+                io_status_ = io_ptz_save_ ? "The preset buttons now save where the camera points"
+                                          : "The preset buttons go to their positions again";
+            } else if (what >= 1011 && what <= 1016) {
+                const int n = int(what - 1010);
+                err = io_ptz(slot, 1, n, io_ptz_save_ ? 1 : 0);
+                io_status_ = err.empty() ? who + (io_ptz_save_ ? ": saved preset " : ": preset ") + std::to_string(n) : err;
+                io_ptz_save_ = false;
+            }
+        }
+    } else if (what >= 1100 && what < 1400) {
+        // The Network tab.
+        if (!net_) {
+            io_status_ = kNoNet;
+        } else if (what == 1100) {
+            net_->scan_now();
+            io_status_ = "Searching the network for cameras and NDI sources";
+        } else if (what == 1101) {
+            io_ptz_kind_ = (io_ptz_kind_ + 1) % ptz_kinds().size();
+        } else if (what == 1102) {
+            NetCam c;
+            c.name = fields_[NetName];
+            c.url = fields_[NetUrl];
+            c.onvif = fields_[NetOnvif];
+            c.user = fields_[NetUser];
+            c.ptz = ptz_kinds()[io_ptz_kind_ % ptz_kinds().size()];
+            c.ptz_host = fields_[NetPtzHost];
+            if (const auto colon = c.ptz_host.rfind(':'); colon != std::string::npos && c.ptz_host.find(':') == colon) {
+                const int port = std::atoi(c.ptz_host.c_str() + colon + 1);
+                if (port > 0 && port < 65536) {
+                    c.ptz_port = std::uint16_t(port);
+                    c.ptz_host.resize(colon);
+                }
+            }
+            const std::string pw = fields_[NetPass];
+            fields_[NetPass].clear(); // a password never stays in a text box
+            if (net_->add_cam(c, pw, &err)) {
+                for (int f : {NetName, NetUrl, NetOnvif, NetUser, NetPtzHost})
+                    fields_[std::size_t(f)].clear();
+                io_ptz_kind_ = 0;
+                net_gen_ = 0; // hand the list to the I/O hub on the next tick
+                io_->reopen("net-" + device_id(c.name)); // a changed camera starts afresh
+                io_status_ = "Added " + c.name + ". Pick it for a camera source on the Cameras tab.";
+            } else {
+                io_status_ = err;
+            }
+        } else if (what >= 1200 && what < 1300) {
+            const std::size_t i = what - 1200;
+            if (i < v.found.size()) {
+                const NetSource& x = v.found[i];
+                fields_[NetName] = x.name.empty() ? x.address : x.name;
+                fields_[NetUrl] = x.url;
+                fields_[NetOnvif] = x.kind == NetKind::Onvif ? x.service : std::string();
+                io_ptz_kind_ = 0;
+                if (x.kind == NetKind::Onvif && x.ptz)
+                    io_ptz_kind_ = 1;
+                if (x.kind == NetKind::Ndi)
+                    io_status_ = x.name + " is an NDI source; NDI sources become usable once NDI support is in";
+                else if (x.kind == NetKind::Onvif)
+                    io_status_ = "Filled in " + fields_[NetName] + ". Add its user name and password if it has one, then Add.";
+                else
+                    io_status_ = "Filled in " + fields_[NetName] + ". Press Add.";
+            }
+        } else if (what >= 1300 && what < 1400) {
+            const std::size_t i = what - 1300;
+            if (i < v.netcams.size()) {
+                net_->remove_cam(v.netcams[i].id);
+                net_gen_ = 0;
+                io_status_ = "Removed " + v.netcams[i].name;
+            }
+        }
     }
     iv_->read_frame = -1000;
 }
@@ -439,6 +631,131 @@ void Desktop::register_io_actions() {
                   return R::fail("no output called " + a["name"].str());
               iv_->read_frame = -1000;
               return R::done();
+          });
+
+    // ------------------------------------------------- network cameras, PTZ
+    A.add({"io.network",
+           "Cameras and NDI sources found on the network (ONVIF, NDI, RTSP), and the network cameras added. "
+           "Passwords are never given out, only whether one is set.",
+           Risk::Read, {}},
+          [this](const json::Value&) {
+              if (!net_)
+                  return R::fail(kNoNet);
+              json::Value o = json::Value::object();
+              o["searching"] = net_->searching();
+              json::Value& f = o["found"] = json::Value::array();
+              for (const auto& x : net_->found())
+                  f.push(source_json(x));
+              json::Value& c = o["cameras"] = json::Value::array();
+              for (const auto& x : net_->cams())
+                  c.push(netcam_json(x, net_->has_password(x.id)));
+              return R::done(std::move(o));
+          });
+
+    A.add({"io.discover", "Search the network for cameras and NDI sources now (it also happens every minute).",
+           Risk::Change, {}},
+          [this](const json::Value&) {
+              if (!net_)
+                  return R::fail(kNoNet);
+              net_->scan_now();
+              return R::done();
+          });
+
+    A.add({"io.netcam_add",
+           "Add or change a network camera. Give a stream address (rtsp://, srt://, rtmp://, http(s)://, udp://, "
+           "rtp://) or an ONVIF camera's device address (http://.../onvif/device_service) to ask it for one. A "
+           "password can only be typed in the Inputs and outputs window; a changed camera keeps its saved one.",
+           Risk::Change,
+           {P("name", "string", "", true), P("url", "string", "stream address"),
+            P("onvif", "string", "ONVIF device service address"), P("user", "string", "the camera's user name"),
+            P("ptz", "string", "how its head is driven", false, ptz_kinds()),
+            P("ptz_host", "string", "VISCA: the camera's address (the stream's host if left out)"),
+            P("ptz_port", "integer", "VISCA port (the usual one if left out)")}},
+          [this](const json::Value& a) {
+              if (!net_)
+                  return R::fail(kNoNet);
+              NetCam c;
+              c.name = a["name"].str();
+              c.url = a["url"].str();
+              c.onvif = a["onvif"].str();
+              c.user = a["user"].str();
+              c.ptz = a["ptz"].str().empty() ? std::string("none") : a["ptz"].str();
+              c.ptz_host = a["ptz_host"].str();
+              const std::int64_t port = a["ptz_port"].as_int(0);
+              if (port < 0 || port > 65535)
+                  return R::fail("ports run from 1 to 65535");
+              c.ptz_port = std::uint16_t(port);
+              std::string err;
+              if (!net_->add_cam(c, {}, &err))
+                  return R::fail(err);
+              net_gen_ = 0;
+              iv_->read_frame = -1000;
+              json::Value o = json::Value::object();
+              o["id"] = "net-" + device_id(c.name);
+              return R::done(std::move(o));
+          });
+
+    A.add({"io.netcam_remove", "Remove a network camera (and its saved password).", Risk::Remove,
+           {P("id", "string", "its id from io.network", true)}},
+          [this](const json::Value& a) {
+              if (!net_)
+                  return R::fail(kNoNet);
+              if (!net_->remove_cam(a["id"].str()))
+                  return R::fail("no network camera " + a["id"].str());
+              net_gen_ = 0;
+              iv_->read_frame = -1000;
+              return R::done();
+          });
+
+    auto cam_of = [](const json::Value& a, std::size_t& slot) -> std::string {
+        const std::int64_t n = a["camera"].as_int(0);
+        if (n < 1)
+            return "cameras count from 1";
+        slot = std::size_t(n - 1);
+        return {};
+    };
+    A.add({"io.ptz",
+           "Pan, tilt and zoom the camera on a camera source. Speeds run from -1 to 1 (pan: right is +, tilt: up "
+           "is +, zoom: in is +); all 0 stops. With ms it stops by itself after that long.",
+           Risk::OnAir,
+           {P("camera", "integer", "camera source number, from 1", true), P("pan", "number", ""),
+            P("tilt", "number", ""), P("zoom", "number", ""), P("ms", "integer", "stop after this long, up to 10000")}},
+          [this, cam_of](const json::Value& a) {
+              std::size_t slot = 0;
+              std::string err = cam_of(a, slot);
+              if (err.empty()) {
+                  const double pan = a["pan"].as_number(0), tilt = a["tilt"].as_number(0), zoom = a["zoom"].as_number(0);
+                  if (std::fabs(pan) > 1 || std::fabs(tilt) > 1 || std::fabs(zoom) > 1)
+                      err = "speeds run from -1 to 1";
+                  else
+                      err = io_ptz(slot, 0, pan, tilt, zoom, int(std::clamp<std::int64_t>(a["ms"].as_int(0), 0, 10000)));
+              }
+              return err.empty() ? R::done() : R::fail(err);
+          });
+
+    A.add({"io.ptz_preset", "Send the camera on a camera source to a preset, or save where it points as one.",
+           Risk::OnAir,
+           {P("camera", "integer", "camera source number, from 1", true), P("preset", "integer", "1-100", true),
+            P("save", "boolean", "true to save instead of going there")}},
+          [this, cam_of](const json::Value& a) {
+              std::size_t slot = 0;
+              std::string err = cam_of(a, slot);
+              const std::int64_t n = a["preset"].as_int(0);
+              if (err.empty() && (n < 1 || n > 100))
+                  err = "presets run from 1 to 100";
+              if (err.empty())
+                  err = io_ptz(slot, 1, double(n), a["save"].as_bool() ? 1 : 0);
+              return err.empty() ? R::done() : R::fail(err);
+          });
+
+    A.add({"io.ptz_home", "Send the camera on a camera source to its home position.", Risk::OnAir,
+           {P("camera", "integer", "camera source number, from 1", true)}},
+          [this, cam_of](const json::Value& a) {
+              std::size_t slot = 0;
+              std::string err = cam_of(a, slot);
+              if (err.empty())
+                  err = io_ptz(slot, 2);
+              return err.empty() ? R::done() : R::fail(err);
           });
 }
 

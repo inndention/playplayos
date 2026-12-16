@@ -10,6 +10,7 @@
 #include "playplay/console/console.hpp"
 #include "playplay/console/desktop.hpp"
 #include "playplay/console/io.hpp"
+#include "playplay/console/net.hpp"
 #include "playplay/console/settings.hpp"
 
 #include <csignal>
@@ -343,9 +344,21 @@ int main(int argc, char** argv) {
         io_opt.query = false;
         io_opt.roots = {"/nonexistent", "/nonexistent", "/nonexistent"};
     }
+    // Network cameras: ONVIF, NDI and RTSP discovery, stream addresses and
+    // PTZ heads. Passwords live in net.secret, readable by this user only.
+    NetHub::Options net_opt;
+    if (!dcfg.state_dir.empty()) {
+        net_opt.conf = dcfg.state_dir + "/netcams.conf";
+        net_opt.secret = dcfg.state_dir + "/net.secret";
+    }
+    net_opt.network = snapshot.empty();
+    NetHub net(net_opt);
+    io_opt.stream_url = [&net](const VideoDevice& d) { return net.stream_url(d); };
     IoHub io(io_opt);
     io.attach(sw.cameras());
     desk.attach_io(&io);
+    desk.attach_net(&net);
+    net.start();
 
     if (!snapshot.empty()) {
         CastHub::Options off = cast_opt;

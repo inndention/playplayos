@@ -4,6 +4,7 @@
 // The I/O hub: keeps the camera sources fed as devices come and go, reads
 // the control surfaces, runs the outputs and keeps io.conf.
 #include "playplay/console/io.hpp"
+#include "playplay/console/net.hpp"
 #include "playplay/edit/json.hpp"
 
 #ifdef PLAYPLAY_CAST_HAVE_ENCODER
@@ -147,8 +148,10 @@ struct IoHub::Impl {
         std::atomic<std::uint64_t> frames{0};
         std::int64_t retry_ms = 0;
         std::string failed_device;
+        bool reopen = false;
     };
     std::vector<std::unique_ptr<Slot>> slots;
+    std::vector<VideoDevice> network;
 
     std::vector<std::string> claims;
     std::vector<Binding> binds;
@@ -357,7 +360,7 @@ struct IoHub::Impl {
                 if (s.want != "auto" || !target[i].empty())
                     continue;
                 for (auto* d : cams)
-                    if (!taken(d->id)) {
+                    if (d->driver != "network" && !taken(d->id)) {
                         target[i] = d->id;
                         used.push_back(d->id);
                         break;
@@ -367,8 +370,9 @@ struct IoHub::Impl {
                 Slot& s = *slots[i];
                 const std::string& t = target[i];
                 const bool failed_wait = !t.empty() && t == s.failed_device && now < s.retry_ms;
-                if (t == s.device && (t.empty() || s.running || failed_wait))
+                if (t == s.device && !s.reopen && (t.empty() || s.running || failed_wait))
                     continue;
+                s.reopen = false;
                 Plan p{&s, s.running || s.th.joinable(), std::nullopt};
                 if (t != s.device && !s.device.empty() && !t.empty() && scanned)
                     alert("info", s.name + ": " + find(t)->name + " is on it now");
@@ -398,7 +402,13 @@ struct IoHub::Impl {
             if (p.stop)
                 stop_capture(*p.s);
             if (p.start && p.s->src) {
-                std::unique_ptr<Grabber> g = o.grabber ? o.grabber(*p.start, o.video) : v4l2_grabber(*p.start, o.video);
+                std::unique_ptr<Grabber> g;
+                if (o.grabber)
+                    g = o.grabber(*p.start, o.video);
+                else if (p.start->driver == "network")
+                    g = stream_grabber(o.stream_url ? o.stream_url(*p.start) : p.start->node, o.video);
+                else
+                    g = v4l2_grabber(*p.start, o.video);
                 if (!g)
                     continue;
                 p.s->running = true;
@@ -412,6 +422,7 @@ struct IoHub::Impl {
         Devices d = scan_devices(o.roots, o.query);
         {
             std::lock_guard<std::mutex> l(m);
+            d.video.insert(d.video.end(), network.begin(), network.end());
             devs = std::move(d);
             update_surfaces();
         }
@@ -889,6 +900,34 @@ bool IoHub::assign_camera(std::size_t slot, const std::string& want, std::string
 Devices IoHub::devices() const {
     std::lock_guard<std::mutex> l(impl_->m);
     return impl_->devs;
+}
+
+void IoHub::set_network(std::vector<VideoDevice> cams) {
+    Impl& i = *impl_;
+    {
+        std::lock_guard<std::mutex> l(i.m);
+        for (auto& c : cams)
+            c.driver = "network";
+        i.network = cams;
+        auto& v = i.devs.video;
+        v.erase(std::remove_if(v.begin(), v.end(), [](const VideoDevice& d) { return d.driver == "network"; }), v.end());
+        v.insert(v.end(), cams.begin(), cams.end());
+    }
+    i.reconcile();
+}
+
+void IoHub::reopen(const std::string& device_id) {
+    Impl& i = *impl_;
+    {
+        std::lock_guard<std::mutex> l(i.m);
+        for (auto& s : i.slots)
+            if (s->device == device_id) {
+                s->reopen = true;
+                s->failed_device.clear();
+                s->retry_ms = 0;
+            }
+    }
+    i.reconcile();
 }
 
 void IoHub::rescan() {

@@ -1608,6 +1608,14 @@ void Desktop::submit_field(int field) {
     case IoOutRate:
         io_click(400);
         break;
+    case NetName:
+    case NetUrl:
+    case NetOnvif:
+    case NetUser:
+    case NetPass:
+    case NetPtzHost:
+        io_click(1102);
+        break;
     default:
         break;
     }
@@ -1725,6 +1733,8 @@ void Desktop::key(const KeyPress& k) {
                 focus_field_ = focus_field_ == IoAction ? IoArgs : IoAction;
             else if (focus_field_ >= IoOutName && focus_field_ <= IoOutRate)
                 focus_field_ = IoOutName + (focus_field_ - IoOutName + (k.shift ? 2 : 1)) % 3;
+            else if (focus_field_ >= NetName && focus_field_ <= NetPtzHost)
+                focus_field_ = NetName + (focus_field_ - NetName + (k.shift ? 5 : 1)) % 6;
             return;
         default:
             type_into(fields_[std::size_t(focus_field_)], k);
@@ -3273,12 +3283,14 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
         // Tabs.
         {
             std::uint32_t x = m;
-            const char* const tabs[] = {"Cameras", "Devices", "Controls", "Outputs"};
-            const char* const keys[] = {"tab.cameras", "tab.devices", "tab.controls", "tab.outputs"};
-            for (std::uint32_t i = 0; i < 4; ++i) {
-                const std::uint32_t tw = std::max(wide(tabs[i]), VW / 9);
-                button({x, y, tw, bh}, tabs[i], Act::IoBtn, i, keys[i],
-                       io_tab_ == i ? std::optional<Colour>(shade(lit, 60)) : std::nullopt);
+            // Network sits beside Cameras; its tab number is the newest.
+            const char* const tabs[] = {"Cameras", "Network", "Devices", "Controls", "Outputs"};
+            const char* const keys[] = {"tab.cameras", "tab.network", "tab.devices", "tab.controls", "tab.outputs"};
+            const std::uint32_t ids[] = {0, 4, 1, 2, 3};
+            for (std::uint32_t i = 0; i < 5; ++i) {
+                const std::uint32_t tw = std::max(wide(tabs[i]), VW / 10);
+                button({x, y, tw, bh}, tabs[i], Act::IoBtn, ids[i], keys[i],
+                       io_tab_ == ids[i] ? std::optional<Colour>(shade(lit, 60)) : std::nullopt);
                 x += tw + gap;
             }
             const std::string again = "Look again";
@@ -3308,6 +3320,53 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
                 row_text(nx, room_left(nx, px), c.device_name.empty() ? c.state : c.device_name + "  " + c.state,
                      c.state.rfind("live", 0) == 0 ? kGreen : kDim);
                 button({px, y, pw, bh}, "Use: " + pick, Act::IoBtn, 10 + std::uint32_t(i), "camera." + std::to_string(i + 1));
+                y += bh + gap;
+            }
+            // The PTZ pad, for a camera source whose camera has a head.
+            std::size_t ptz_cam = iv.cameras.size();
+            for (std::size_t i = 0; i < iv.ptz.size(); ++i)
+                if (iv.ptz[i] && (ptz_cam == iv.cameras.size() || i == io_ptz_cam_))
+                    ptz_cam = i;
+            if (ptz_cam < iv.cameras.size() && y + bh < status_y) {
+                y += gap;
+                std::uint32_t x = m;
+                const std::string who = "PTZ: " + iv.cameras[ptz_cam].name;
+                const std::uint32_t ww = std::max(wide(who), VW / 10);
+                button({x, y, ww, bh}, who, Act::IoBtn, 1000, "ptz.camera", shade(lit, 60));
+                x += ww + gap;
+                struct Pad {
+                    const char* label;
+                    std::uint32_t code;
+                    const char* key;
+                };
+                static const Pad pad[] = {{"Left", 1001, "ptz.left"},  {"Right", 1002, "ptz.right"},
+                                          {"Up", 1003, "ptz.up"},      {"Down", 1004, "ptz.down"},
+                                          {"Zoom in", 1005, "ptz.in"}, {"Zoom out", 1006, "ptz.out"},
+                                          {"Home", 1007, "ptz.home"}};
+                for (const Pad& p2 : pad) {
+                    const std::uint32_t bw2 = wide(p2.label);
+                    if (x + bw2 + m > VW)
+                        break;
+                    button({x, y, bw2, bh}, p2.label, Act::IoBtn, p2.code, p2.key);
+                    x += bw2 + gap;
+                }
+                y += bh + gap;
+                x = m;
+                const std::string sv = io_ptz_save_ ? "Saving..." : "Save";
+                const std::uint32_t sw2 = std::max(wide(sv), wide("Saving..."));
+                button({x, y, sw2, bh}, sv, Act::IoBtn, 1008, "ptz.save",
+                       io_ptz_save_ ? std::optional<Colour>(shade(kAccent, 70)) : std::nullopt);
+                x += sw2 + gap;
+                for (std::uint32_t pn = 1; pn <= 6; ++pn) {
+                    const std::string l2 = std::to_string(pn);
+                    const std::uint32_t bw2 = std::max(wide(l2), bh);
+                    if (x + bw2 + m > VW)
+                        break;
+                    button({x, y, bw2, bh}, l2, Act::IoBtn, 1010 + pn, "ptz.preset." + l2);
+                    x += bw2 + gap;
+                }
+                row_text(x, room_left(x, VW), io_ptz_save_ ? "Press a number to save this position" : "Presets",
+                         kFaint);
                 y += bh + gap;
             }
             y += m;
@@ -3393,6 +3452,76 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
             }
             if (iv.bindings.empty())
                 put(sf, m, y, "No bindings yet.", kFaint);
+        } else if (io_tab_ == 4) {
+            // Network cameras: what the search found, and the ones added.
+            const std::string srch = iv.searching ? "Searching..." : "Search";
+            const std::uint32_t sw2 = std::max(wide(srch), wide("Searching..."));
+            button({m, y, sw2, bh}, srch, Act::IoBtn, 1100, "search",
+                   iv.searching ? std::optional<Colour>(shade(lit, 60)) : std::nullopt);
+            const std::uint32_t tx = 2 * m + sw2;
+            row_text(tx, room_left(tx, VW),
+                     have_ffmpeg() ? std::string("ONVIF cameras, NDI sources and RTSP cameras that announce themselves")
+                                   : std::string("ffmpeg isn't installed, so network streams can't be shown"),
+                     have_ffmpeg() ? kFaint : kAccent);
+            y += bh + gap;
+            const std::uint32_t fw = std::max(wide("Fill in"), VW / 12);
+            std::size_t shown = 0;
+            for (std::size_t i = 0; i < iv.found.size() && shown < 6 && y + bh < status_y; ++i, ++shown) {
+                const NetSource& x2 = iv.found[i];
+                const std::uint32_t bx = VW > fw + m ? VW - fw - m : m;
+                std::string line = std::string(to_string(x2.kind)) + "  " + (x2.name.empty() ? x2.address : x2.name);
+                if (!x2.model.empty())
+                    line += "  " + x2.model;
+                if (!x2.address.empty())
+                    line += "  " + x2.address;
+                if (x2.ptz)
+                    line += "  PTZ";
+                row_text(m, room_left(m, bx), line, kText);
+                button({bx, y, fw, bh}, "Fill in", Act::IoBtn, 1200 + std::uint32_t(i), "fill." + x2.id);
+                y += bh + gap;
+            }
+            if (iv.found.empty() && y + lh < status_y) {
+                put(sf, m, y, iv.searching ? "Looking..." : "Nothing found yet. Cameras can also be added by address.",
+                    kFaint);
+                y += lh + gap;
+            }
+            y += gap;
+            // The new camera's boxes: three rows.
+            if (y + 3 * (bh + gap) < status_y) {
+                const std::uint32_t half = VW > 3 * m ? (VW - 3 * m) / 2 : VW / 2;
+                field({m, y, half / 2, bh}, NetName, "Camera name");
+                field({m + half / 2 + m, y, VW > half / 2 + 3 * m ? VW - half / 2 - 3 * m : half, bh}, NetUrl,
+                      "Stream: rtsp://, srt://, http://, udp://");
+                y += bh + gap;
+                const std::uint32_t third = VW > 4 * m ? (VW - 4 * m) / 3 : VW / 3;
+                field({m, y, third, bh}, NetOnvif, "ONVIF: http://.../onvif/device_service");
+                field({2 * m + third, y, third, bh}, NetUser, "User name");
+                field({3 * m + 2 * third, y, third, bh}, NetPass, "Password");
+                y += bh + gap;
+                const std::string kind = "PTZ: " + ptz_kinds()[io_ptz_kind_ % ptz_kinds().size()];
+                const std::uint32_t kw = std::max(wide("PTZ: visca-tcp"), VW / 9);
+                const std::uint32_t aw2 = std::max(wide("Add"), VW / 12);
+                button({m, y, kw, bh}, kind, Act::IoBtn, 1101, "ptz_kind");
+                const std::uint32_t hx = 2 * m + kw;
+                const std::uint32_t hw = VW > hx + aw2 + 2 * m ? VW - hx - aw2 - 2 * m : VW / 4;
+                field({hx, y, hw, bh}, NetPtzHost, "VISCA address[:port] (the stream's host if empty)");
+                button({hx + hw + m, y, aw2, bh}, "Add", Act::IoBtn, 1102, "add_camera", lit);
+                y += bh + m;
+            }
+            const std::uint32_t rw = std::max(wide("Remove"), VW / 12);
+            for (std::size_t i = 0; i < iv.netcams.size() && y + bh < status_y; ++i) {
+                const NetCam& c = iv.netcams[i];
+                const std::uint32_t bx = VW > rw + m ? VW - rw - m : m;
+                std::string line = c.name + "  " + (c.url.empty() ? c.onvif : c.url);
+                if (c.ptz != "none")
+                    line += "  PTZ " + c.ptz;
+                if (!c.user.empty())
+                    line += "  as " + c.user;
+                line += "  " + c.state;
+                row_text(m, room_left(m, bx), line, c.state.rfind("failed", 0) == 0 ? kAccent : kDim);
+                button({bx, y, rw, bh}, "Remove", Act::IoBtn, 1300 + std::uint32_t(i), "remove_camera." + c.id);
+                y += bh + gap;
+            }
         } else {
             // Where program goes: UDP streams and recordings.
             if (!IoHub::encoder()) {

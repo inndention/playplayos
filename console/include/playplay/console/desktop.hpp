@@ -21,6 +21,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -54,6 +55,8 @@ enum class App : std::uint8_t {
 inline constexpr std::size_t kAppCount = 17;
 
 class IoHub;
+class NetHub;
+struct VideoDevice;
 
 namespace detail {
 class StarEdit;
@@ -213,6 +216,8 @@ class Desktop {
     /// I/O window and the io.* actions say it isn't running.
     void attach_io(IoHub* io) noexcept { io_ = io; }
     IoHub* io() noexcept { return io_; }
+    /// Network cameras, discovery and PTZ (needs attach_io too).
+    void attach_net(NetHub* net) noexcept { net_ = net; }
 
   private:
     struct Win;
@@ -301,7 +306,7 @@ class Desktop {
 
     // Text boxes: which one has the keyboard (-1 = none) and their text.
     int focus_field_ = -1;
-    static constexpr std::size_t kFields = 31;
+    static constexpr std::size_t kFields = 37;
     std::array<std::string, kFields> fields_;
     std::array<bool, kFields> edited_{}; // typed into since last sent
     std::int64_t frame_ = 0;
@@ -327,6 +332,15 @@ class Desktop {
     std::uint32_t io_tab_ = 0;           // cameras, devices, controls, outputs
     std::size_t io_kind_ = 0;            // the new output's kind
     std::string io_status_;
+    NetHub* net_ = nullptr;
+    std::uint64_t net_gen_ = 0;          // the network cameras last given to the I/O hub
+    std::map<std::string, std::string> net_nodes_; // and their addresses
+    std::size_t io_ptz_cam_ = 0;         // the camera source the PTZ pad drives
+    bool io_ptz_save_ = false;           // the preset buttons save instead of recall
+    std::size_t io_ptz_kind_ = 0;        // the new network camera's PTZ kind
+    /// The camera device on camera source `slot` (index), for PTZ.
+    std::optional<VideoDevice> io_cam_device(std::size_t slot) const;
+    std::string io_ptz(std::size_t slot, int what, double a = 0, double b = 0, double c = 0, int ms = 0);
     std::unique_ptr<LoadMeter> load_;
     std::int64_t next_load_ms_ = 0, next_disk_ms_ = 0;
     int cpu_high_s_ = 0;
