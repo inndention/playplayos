@@ -44,6 +44,7 @@ json::Value output_json(const OutputInfo& o) {
     v["target"] = o.cfg.target;
     v["kbps"] = std::int64_t(o.cfg.kbps);
     v["on"] = o.cfg.on;
+    v["source"] = o.cfg.source;
     v["state"] = o.state;
     v["bytes"] = std::int64_t(o.bytes);
     return v;
@@ -224,13 +225,36 @@ void Desktop::io_tick() {
     iv_->read_frame = -1000;
 }
 
+std::vector<std::pair<std::string, std::string>> Desktop::route_sources() const {
+    std::vector<std::pair<std::string, std::string>> out = {{"program", "Program"}, {"preview", "Preview"}};
+    for (std::size_t i = 0; i < st_.sources.size() && i < 64; ++i)
+        out.emplace_back("input:" + std::to_string(i + 1), st_.sources[i]);
+    return out;
+}
+
+std::string Desktop::act_route(const std::string& output, const std::string& source) {
+    json::Value a = json::Value::object();
+    a["output"] = output;
+    a["source"] = source;
+    const ActionResult r = act_->call("io.route", a, "operator");
+    iv_->read_frame = -1000;
+    return r.ok ? std::string() : r.error;
+}
+
+std::string Desktop::route_label(const std::string& source) const {
+    for (const auto& [key, label] : route_sources())
+        if (key == source)
+            return label;
+    return source;
+}
+
 void Desktop::io_click(std::uint32_t what) {
     if (!io_)
         return;
     refresh_io_view();
     const IoView& v = *iv_;
     std::string err;
-    if (what < 5) {
+    if (what < 6) {
         io_tab_ = what;
         io_status_.clear();
     } else if (what >= 10 && what < 40) {
@@ -311,10 +335,31 @@ void Desktop::io_click(std::uint32_t what) {
         if (i >= v.outputs.size())
             return;
         const OutputConfig& c = v.outputs[i].cfg;
-        if ((what - 500) % 4 == 0)
+        const std::uint32_t part = (what - 500) % 4;
+        if (part == 0) {
             io_status_ = io_->set_output(c.name, !c.on, &err) ? c.name + (c.on ? " stopped" : " started") : err;
-        else if (io_->remove_output(c.name))
-            io_status_ = "Removed " + c.name;
+        } else if (part == 1) {
+            if (io_->remove_output(c.name))
+                io_status_ = "Removed " + c.name;
+        } else if (part == 2) {
+            // Step the output to the next source.
+            const auto srcs = route_sources();
+            std::size_t at = 0;
+            while (at < srcs.size() && srcs[at].first != c.source)
+                ++at;
+            const std::string next = srcs[at + 1 < srcs.size() ? at + 1 : 0].first;
+            err = act_route(c.name, next);
+            io_status_ = err.empty() ? c.name + " now carries " + route_label(next) : err;
+        }
+    } else if (what >= 2000 && what < 2000 + 16 * 66) {
+        // The routing grid: a row per output, a column per source.
+        const std::size_t row = (what - 2000) / 66, col = (what - 2000) % 66;
+        const auto srcs = route_sources();
+        if (row >= v.outputs.size() || col >= srcs.size())
+            return;
+        const OutputConfig& c = v.outputs[row].cfg;
+        err = act_route(c.name, srcs[col].first);
+        io_status_ = err.empty() ? c.name + " now carries " + srcs[col].second : err;
     } else if (what >= 1000 && what < 1100) {
         // The PTZ pad on the Cameras tab.
         std::vector<std::size_t> with;
@@ -598,11 +643,14 @@ void Desktop::register_io_actions() {
            Risk::OnAir,
            {P("name", "string", "", true), P("kind", "string", "", true, output_kinds()),
             P("target", "string", "host:port, or a file name", true), P("kbps", "integer", "500-40000, 6000 if left out"),
-            P("on", "boolean", "start it now")}},
+            P("on", "boolean", "start it now"),
+            P("source", "string", "what it carries: program (if left out), preview, or input:N for a switcher input")}},
           [this](const json::Value& a) {
               if (!io_)
                   return R::fail(kNoHub);
               OutputConfig c;
+              if (!a["source"].str().empty())
+                  c.source = a["source"].str();
               c.name = a["name"].str();
               c.kind = a["kind"].str();
               c.target = a["target"].str();
@@ -615,6 +663,31 @@ void Desktop::register_io_actions() {
               return R::done();
           });
 
+    A.add({"io.sources", "What outputs can carry: program, preview and each switcher input, with their names.",
+           Risk::Read, {}},
+          [this](const json::Value&) {
+              json::Value out = json::Value::array();
+              for (const auto& [key, label] : route_sources()) {
+                  json::Value o = json::Value::object();
+                  o["source"] = key;
+                  o["name"] = label;
+                  out.push(std::move(o));
+              }
+              return R::done(std::move(out));
+          });
+    A.add({"io.route",
+           "Send a source out of an output: program, preview, or input:N (a switcher input, from 1). A running "
+           "output restarts on the new source.",
+           Risk::OnAir, {P("output", "string", "the output's name", true), P("source", "string", "", true)}},
+          [this](const json::Value& a) {
+              if (!io_)
+                  return R::fail(kNoHub);
+              std::string err;
+              if (!io_->route_output(a["output"].str(), a["source"].str(), &err))
+                  return R::fail(err);
+              iv_->read_frame = -1000;
+              return R::done();
+          });
     A.add({"io.output_set", "Start or stop an output.", Risk::OnAir,
            {P("name", "string", "", true), P("on", "boolean", "", true)}},
           [this](const json::Value& a) {

@@ -327,6 +327,64 @@ int main() {
                 file |= e.path().filename().string().rfind("show-", 0) == 0 && e.path().extension() == ".ts";
             CHECK(file);
         }
+        // Routing: an output can carry preview or a switcher input.
+        {
+            OutputConfig bad_src{"pv", "udp", "198.51.100.20:5002", 6000, false};
+            bad_src.source = "input:99";
+            CHECK(!hub.add_output(bad_src, &err));
+            bad_src.source = "camera";
+            CHECK(!hub.add_output(bad_src, &err));
+        }
+        CHECK(output_source_code("program") == kSourceProgram && output_source_code("preview") == kSourcePreview);
+        CHECK(output_source_code("input:1") == 0 && output_source_code("input:64") == 63);
+        CHECK(output_source_code("input:0") == kSourceNone && output_source_code("input:x") == kSourceNone);
+        CHECK(!hub.route_output("rec", "nowhere", &err));
+        CHECK(!hub.route_output("nope", "preview", &err));
+        CHECK(hub.route_output("rec", "preview", &err));
+        if (IoHub::encoder()) {
+            struct Two final : ProgramSources {
+                FrameRef pgm, pv;
+                const FrameRef* frame(int code) const noexcept override {
+                    return code == kSourceProgram ? &pgm : code == kSourcePreview ? &pv : nullptr;
+                }
+            };
+            core::FramePool pool(video, 6);
+            CHECK(hub.set_output("rec", true, &err));
+            // Program alone gives a preview output nothing.
+            for (int k = 0; k < 20; ++k) {
+                FrameRef p = pool.acquire();
+                hub.offer(p);
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            }
+            std::uint64_t before = 0;
+            for (const auto& x : hub.outputs())
+                if (x.cfg.name == "rec")
+                    before = x.bytes;
+            CHECK_EQ(before, 0u);
+            const bool sent = wait_for([&] {
+                Two t;
+                t.pgm = pool.acquire();
+                t.pv = pool.acquire();
+                if (t.pv)
+                    std::memset(t.pv->data, 0x40, std::size_t(t.pv->stride) * t.pv->desc.height);
+                hub.offer(t);
+                for (const auto& x : hub.outputs())
+                    if (x.cfg.name == "rec" && x.bytes > 0)
+                        return true;
+                return false;
+            }, 8000);
+            CHECK(sent);
+            // Changing the source restarts it on the new one.
+            CHECK(hub.route_output("rec", "input:2", &err));
+            bool still_on = false;
+            for (const auto& x : hub.outputs())
+                if (x.cfg.name == "rec")
+                    still_on = x.cfg.on && x.cfg.source == "input:2";
+            CHECK(still_on);
+            CHECK(hub.set_output("rec", false, &err));
+        } else {
+            CHECK(hub.route_output("rec", "input:2", &err));
+        }
         CHECK(!hub.set_output("nope", true, &err));
         CHECK(hub.remove_output("lan") && !hub.remove_output("lan"));
         hub.stop();
@@ -339,6 +397,7 @@ int main() {
         CHECK(b.size() == 2);
         CHECK(again.claims().size() == 1);
         CHECK(again.outputs().size() == 1 && !again.outputs()[0].cfg.on);
+        CHECK(again.outputs().size() == 1 && again.outputs()[0].cfg.source == "input:2");
     }
 
     // --- the I/O window and the io.* actions
@@ -363,6 +422,19 @@ int main() {
         const auto dev = a.call("io.devices", json::Value::object(), "test");
         CHECK(dev.ok && dev.value["video"].size() >= 1 && dev.value["inputs"].size() >= 5);
         CHECK(a.call("io.cameras", json::Value::object(), "test").ok);
+        // What outputs can carry, and routing through the action.
+        const auto srcs = a.call("io.sources", json::Value::object(), "test");
+        CHECK(srcs.ok && srcs.value.size() == 7);
+        if (srcs.value.size() == 7) {
+            CHECK(srcs.value.items()[1]["source"].str() == "preview");
+            CHECK(srcs.value.items()[5]["source"].str() == "input:4" && srcs.value.items()[5]["name"].str() == "CAM 1");
+        }
+        CHECK(a.spec("io.route")->risk == Risk::OnAir);
+        CHECK(a.call("io.route", obj(R"({"output":"rec","source":"preview"})"), "test").ok);
+        CHECK(!a.call("io.route", obj(R"({"output":"rec","source":"input:0"})"), "test").ok);
+        CHECK(!a.call("io.route", obj(R"({"output":"none","source":"program"})"), "test").ok);
+        const auto outs = a.call("io.outputs", json::Value::object(), "test");
+        CHECK(outs.ok && outs.value.size() == 1 && outs.value.items()[0]["source"].str() == "preview");
         CHECK(a.spec("io.bind")->risk == Risk::OnAir && a.spec("io.output_remove")->risk == Risk::Remove);
         // Bindings go through the same checks as the window.
         CHECK(!a.call("io.bind", obj(R"({"trigger":"test:t","action":"no.such"})"), "test").ok);
@@ -423,6 +495,17 @@ int main() {
         CHECK(click(d, "inputs and outputs.remove.lan2"));
         CHECK(hub.outputs().size() == 1);
         CHECK(click(d, "inputs and outputs.kind"));
+        d.draw(*canvas, sw, st);
+        // The From button steps the output's source; the routing grid picks one.
+        CHECK(click(d, "inputs and outputs.from.rec"));
+        CHECK(hub.outputs().size() == 1 && hub.outputs()[0].cfg.source == "input:1");
+        CHECK(click(d, "inputs and outputs.tab.routing"));
+        d.draw(*canvas, sw, st);
+        CHECK(click(d, "inputs and outputs.route.rec.program"));
+        CHECK(hub.outputs()[0].cfg.source == "program");
+        d.draw(*canvas, sw, st);
+        CHECK(click(d, "inputs and outputs.route.rec.input:3"));
+        CHECK(hub.outputs()[0].cfg.source == "input:3");
         d.draw(*canvas, sw, st);
     }
 

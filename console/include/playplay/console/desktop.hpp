@@ -342,6 +342,11 @@ class Desktop {
     void register_io_actions();            ///< desktop_io.cpp
     void io_tick();                        ///< run fired bindings, take the hub's alerts
     void io_click(std::uint32_t what);     ///< the I/O window's buttons
+    /// What outputs can carry: (source, label) for program, preview and each switcher input.
+    std::vector<std::pair<std::string, std::string>> route_sources() const;
+    std::string route_label(const std::string& source) const;
+    /// io.route as the operator; "" when done, or why not.
+    std::string act_route(const std::string& output, const std::string& source);
     void refresh_io_view();
     /// Checks and adds a binding (the window and io.bind). Empty when done.
     std::string io_bind(const std::string& trigger, const std::string& action, const std::string& args,

@@ -15,6 +15,7 @@
 #include "playplay/cast/stream.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cerrno>
 #include <chrono>
 #include <condition_variable>
@@ -181,6 +182,7 @@ struct IoHub::Impl {
         std::uint32_t w = 0, h = 0, stride = 0;
         core::Rate rate{};
         bool fresh = false;
+        std::atomic<int> src{kSourceProgram};
     };
     struct Out {
         OutputConfig cfg;
@@ -194,13 +196,33 @@ struct IoHub::Impl {
     std::mutex ndi_m; // the engine only ever try-locks it
     std::vector<std::shared_ptr<NdiMail>> ndi_mails;
     std::atomic<int> ndi_live{0};
-    std::mutex feed_m; // makes and retires the feed (never the engine)
-    std::unique_ptr<cast::LiveStream> stream;
+    // One encoder per routed source ("program", "preview", "input:N"): every
+    // stream and recording of that source reads the same feed.
+    struct Feed {
+        std::string key; // under feed_m; empty when free
+        std::atomic<int> src{kSourceProgram};
+        std::unique_ptr<cast::LiveStream> stream;
 #ifdef PLAYPLAY_CAST_HAVE_ENCODER
-    std::unique_ptr<cast::ProgramFeed> feed;
-    std::atomic<cast::ProgramFeed*> feed_ptr{nullptr};
+        std::unique_ptr<cast::ProgramFeed> feed;
+        std::atomic<cast::ProgramFeed*> ptr{nullptr};
 #endif
+    };
+    static constexpr std::size_t kFeeds = 6;
+    std::mutex feed_m; // makes and retires feeds (never the engine)
+    std::array<Feed, kFeeds> feeds;
     std::atomic<int> in_offer{0};
+
+    Feed* feed_for(const std::string& key) { // under feed_m
+        for (auto& f : feeds)
+            if (f.key == key)
+                return &f;
+        return nullptr;
+    }
+    cast::LiveStream* stream_for(const std::string& key) {
+        std::lock_guard<std::mutex> l(feed_m);
+        Feed* f = feed_for(key);
+        return f ? f->stream.get() : nullptr;
+    }
 
     // The aircheck. Its thread reads the shared feed like an output does.
     std::mutex air_m; // the ring and its settings
@@ -254,14 +276,16 @@ struct IoHub::Impl {
                     binds.push_back(std::move(b));
                 }
             } else if (k == "output") {
-                const auto p = split_bar(v, 5);
-                if (p.size() == 5 && !p[0].empty()) {
+                const auto p = split_bar(v, 6);
+                if (p.size() >= 5 && !p[0].empty()) {
                     auto out = std::make_unique<Out>();
                     out->cfg.name = p[0];
                     out->cfg.kind = p[1];
                     out->cfg.target = p[2];
                     out->cfg.kbps = std::max(500, std::atoi(p[3].c_str()));
                     out->cfg.on = p[4] == "on";
+                    if (p.size() == 6 && output_source_code(p[5]) != kSourceNone)
+                        out->cfg.source = p[5];
                     outs.push_back(std::move(out));
                 }
             }
@@ -281,7 +305,7 @@ struct IoHub::Impl {
             s << "bind = " << b.trigger << " | " << b.action << " | " << b.label << " | " << b.args << "\n";
         for (const auto& out : outs)
             s << "output = " << out->cfg.name << " | " << out->cfg.kind << " | " << out->cfg.target << " | "
-              << out->cfg.kbps << " | " << (out->cfg.on ? "on" : "off") << "\n";
+              << out->cfg.kbps << " | " << (out->cfg.on ? "on" : "off") << " | " << out->cfg.source << "\n";
         std::error_code ec;
         fs::create_directories(fs::path(o.conf).parent_path(), ec);
         const std::string tmp = o.conf + ".tmp";
@@ -642,30 +666,45 @@ struct IoHub::Impl {
         return nullptr;
     }
 
-    bool ensure_feed(int kbps, std::string* error) {
+    bool ensure_feed(const std::string& key, int kbps, std::string* error) {
 #ifdef PLAYPLAY_CAST_HAVE_ENCODER
         std::lock_guard<std::mutex> l(feed_m);
-        if (feed)
+        if (feed_for(key))
             return true;
         if (o.video.width == 0) {
             if (error)
                 *error = "the program format is not known yet";
             return false;
         }
-        stream = std::make_unique<cast::LiveStream>(1.0, 4);
-        core::FrameDesc d = o.video;
-        d.fields = core::FieldOrder::Progressive;
-        feed = std::make_unique<cast::ProgramFeed>(*stream, d, kbps);
-        if (!feed->ok()) {
+        const int code = output_source_code(key);
+        if (code == kSourceNone) {
             if (error)
-                *error = "the encoder did not start: " + feed->error();
-            feed.reset();
-            stream.reset();
+                *error = "no source called " + key;
             return false;
         }
-        feed_ptr.store(feed.get());
+        Feed* f = feed_for({});
+        if (!f) {
+            if (error)
+                *error = "every encoder is busy (" + std::to_string(kFeeds) + " sources can go out at once)";
+            return false;
+        }
+        f->stream = std::make_unique<cast::LiveStream>(1.0, 4);
+        core::FrameDesc d = o.video;
+        d.fields = core::FieldOrder::Progressive;
+        f->feed = std::make_unique<cast::ProgramFeed>(*f->stream, d, kbps);
+        if (!f->feed->ok()) {
+            if (error)
+                *error = "the encoder did not start: " + f->feed->error();
+            f->feed.reset();
+            f->stream.reset();
+            return false;
+        }
+        f->key = key;
+        f->src.store(code);
+        f->ptr.store(f->feed.get());
         return true;
 #else
+        (void)key;
         (void)kbps;
         if (error)
             *error = "this build has no H.264 encoder";
@@ -673,23 +712,37 @@ struct IoHub::Impl {
 #endif
     }
 
-    void retire_feed() {
+    void retire_feed(const std::string& key) {
 #ifdef PLAYPLAY_CAST_HAVE_ENCODER
         std::lock_guard<std::mutex> l(feed_m);
-        feed_ptr.store(nullptr);
+        Feed* f = feed_for(key);
+        if (!f || key.empty())
+            return;
+        f->ptr.store(nullptr);
         while (in_offer.load() > 0)
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
-        feed.reset();
-        stream.reset();
+        f->feed.reset();
+        f->stream.reset();
+        f->key.clear();
+#else
+        (void)key;
 #endif
     }
 
-    void run_output(Out* x) {
-        cast::LiveStream* s;
+    void retire_all_feeds() {
+        std::vector<std::string> keys;
         {
             std::lock_guard<std::mutex> l(feed_m);
-            s = stream.get();
+            for (auto& f : feeds)
+                if (!f.key.empty())
+                    keys.push_back(f.key);
         }
+        for (const auto& k : keys)
+            retire_feed(k);
+    }
+
+    void run_output(Out* x) {
+        cast::LiveStream* s = stream_for(x->cfg.source);
         if (!s)
             return;
         const int reader = s->open_reader();
@@ -777,11 +830,7 @@ struct IoHub::Impl {
     }
 
     void run_aircheck() {
-        cast::LiveStream* s;
-        {
-            std::lock_guard<std::mutex> l(feed_m);
-            s = stream.get();
-        }
+        cast::LiveStream* s = stream_for("program");
         if (!s) {
             set_air_state("failed: the encoder isn't running");
             return;
@@ -849,7 +898,7 @@ struct IoHub::Impl {
             std::lock_guard<std::mutex> l(air_m);
             kbps = air_cfg.kbps;
         }
-        if (!ensure_feed(kbps, error))
+        if (!ensure_feed("program", kbps, error))
             return false;
         air_stop = false;
         set_air_state("recording");
@@ -860,13 +909,13 @@ struct IoHub::Impl {
         return true;
     }
 
-    /// Something still reads the shared feed.
-    bool feed_in_use() {
+    /// Something still reads the feed of `key`.
+    bool feed_in_use(const std::string& key) {
         std::lock_guard<std::mutex> l(m);
         for (auto& y : outs)
-            if (y->th.joinable() && y->cfg.kind != "ndi")
+            if (y->th.joinable() && y->cfg.kind != "ndi" && y->cfg.source == key)
                 return true;
-        return air_th.joinable();
+        return key == "program" && air_th.joinable();
     }
 
     void stop_aircheck() {
@@ -874,8 +923,8 @@ struct IoHub::Impl {
         if (air_th.joinable())
             air_th.join();
         set_air_state("off");
-        if (!feed_in_use())
-            retire_feed();
+        if (!feed_in_use("program"))
+            retire_feed("program");
     }
 
     void run_ndi_output(Out* x) {
@@ -890,6 +939,7 @@ struct IoHub::Impl {
             return;
         }
         auto mail = std::make_shared<NdiMail>();
+        mail->src.store(output_source_code(x->cfg.source));
         x->mail = mail;
         {
             std::lock_guard<std::mutex> l(ndi_m);
@@ -946,7 +996,7 @@ struct IoHub::Impl {
             return false;
         }
         int kbps = x->cfg.kbps;
-        if (!ensure_feed(kbps, error))
+        if (!ensure_feed(x->cfg.source, kbps, error))
             return false;
         x->stop = false;
         x->bytes = 0;
@@ -962,8 +1012,8 @@ struct IoHub::Impl {
             std::lock_guard<std::mutex> l(m);
             x->state = "off";
         }
-        if (!feed_in_use())
-            retire_feed();
+        if (x->cfg.kind != "ndi" && !feed_in_use(x->cfg.source))
+            retire_feed(x->cfg.source);
     }
 };
 
@@ -1028,29 +1078,46 @@ void IoHub::stop() {
         i.air_th.join();
     if (i.save_th.joinable())
         i.save_th.join();
-    i.retire_feed();
+    i.retire_all_feeds();
     i.started = false;
 }
 
-void IoHub::offer(const FrameRef& program) noexcept {
+namespace {
+struct ProgramOnly final : ProgramSources {
+    explicit ProgramOnly(const FrameRef& p) : p_(p) {}
+    const FrameRef* frame(int code) const noexcept override { return code == kSourceProgram ? &p_ : nullptr; }
+    const FrameRef& p_;
+};
+} // namespace
+
+void IoHub::offer(const FrameRef& program) noexcept { offer(ProgramOnly(program)); }
+
+void IoHub::offer(const ProgramSources& src) noexcept {
     Impl& i = *impl_;
-    if (i.ndi_live.load() > 0 && program && program->data && program->desc.format == core::PixelFormat::UYVY) {
+    // A routed picture must be the programme's size and kind; anything else is skipped.
+    auto usable = [&](const FrameRef* f) {
+        return f && *f && (*f)->data && (*f)->desc.format == core::PixelFormat::UYVY;
+    };
+    if (i.ndi_live.load() > 0) {
         std::unique_lock<std::mutex> l(i.ndi_m, std::try_to_lock);
         if (l.owns_lock()) {
-            const Frame& f = *program;
-            const std::uint32_t row = f.desc.width * 2;
             for (auto& mail : i.ndi_mails) {
+                const FrameRef* fr = src.frame(mail->src.load());
+                if (!usable(fr))
+                    continue;
                 std::unique_lock<std::mutex> ml(mail->m, std::try_to_lock);
                 if (!ml.owns_lock())
                     continue; // it's sending; it gets the next picture
+                const Frame& f = **fr;
+                const std::uint32_t row = f.desc.width * 2;
                 try {
                     mail->buf.resize(std::size_t(row) * f.desc.height);
                 } catch (...) {
                     continue;
                 }
-                const auto* src = reinterpret_cast<const std::uint8_t*>(f.data);
+                const auto* p = reinterpret_cast<const std::uint8_t*>(f.data);
                 for (std::uint32_t y = 0; y < f.desc.height; ++y)
-                    std::memcpy(mail->buf.data() + std::size_t(y) * row, src + std::size_t(y) * f.stride, row);
+                    std::memcpy(mail->buf.data() + std::size_t(y) * row, p + std::size_t(y) * f.stride, row);
                 mail->w = f.desc.width;
                 mail->h = f.desc.height;
                 mail->stride = row;
@@ -1062,11 +1129,24 @@ void IoHub::offer(const FrameRef& program) noexcept {
     }
 #ifdef PLAYPLAY_CAST_HAVE_ENCODER
     i.in_offer.fetch_add(1);
-    if (cast::ProgramFeed* f = i.feed_ptr.load(); f && program)
-        f->offer(program);
+    for (auto& fd : i.feeds) {
+        cast::ProgramFeed* f = fd.ptr.load();
+        if (!f)
+            continue;
+        const int code = fd.src.load();
+        const FrameRef* fr = src.frame(code);
+        if (!fr || !*fr)
+            continue;
+        // The encoder was made for the programme's size: other sizes wait.
+        if (code != kSourceProgram && ((*fr)->desc.width != i.o.video.width || (*fr)->desc.height != i.o.video.height ||
+                                       (*fr)->desc.format != i.o.video.format))
+            continue;
+        f->offer(*fr);
+    }
     i.in_offer.fetch_sub(1);
 #else
-    (void)program;
+    (void)src;
+    (void)usable;
 #endif
 }
 
@@ -1327,6 +1407,10 @@ bool IoHub::add_output(OutputConfig c, std::string* error) {
             if (!std::isalnum(static_cast<unsigned char>(ch)) && ch != '-' && ch != '_' && ch != ' ')
                 return bad("a recording's name has letters, digits, spaces, - and _ only");
     }
+    if (c.source.empty())
+        c.source = "program";
+    if (output_source_code(c.source) == kSourceNone)
+        return bad("the source is program, preview or input:N (N from 1)");
     if ((c.kind == "srt" || c.kind == "rtmp") && !clean_text(c.target, 255))
         return bad("give the address it sends to");
     const bool on = c.on;
@@ -1391,6 +1475,61 @@ bool IoHub::remove_output(const std::string& name) {
     i.outs.erase(std::remove_if(i.outs.begin(), i.outs.end(), [&](const auto& y) { return y.get() == x; }), i.outs.end());
     i.save();
     return true;
+}
+
+bool IoHub::route_output(const std::string& name, const std::string& source, std::string* error) {
+    Impl& i = *impl_;
+    if (output_source_code(source) == kSourceNone) {
+        if (error)
+            *error = "the source is program, preview or input:N (N from 1)";
+        return false;
+    }
+    Impl::Out* x;
+    bool running;
+    {
+        std::lock_guard<std::mutex> l(i.m);
+        x = i.find_out(name);
+        if (!x) {
+            if (error)
+                *error = "there is no output called " + name;
+            return false;
+        }
+        if (x->cfg.source == source)
+            return true;
+        running = x->th.joinable();
+    }
+    // A running output stops, changes source and starts again.
+    if (running)
+        i.stop_output(x);
+    {
+        std::lock_guard<std::mutex> l(i.m);
+        x->cfg.source = source;
+        i.save();
+    }
+    if (running && !i.start_output(x, error)) {
+        std::lock_guard<std::mutex> l(i.m);
+        x->state = "failed: " + (error ? *error : std::string("it did not start"));
+        return false;
+    }
+    return true;
+}
+
+int output_source_code(std::string_view s) noexcept {
+    if (s == "program")
+        return kSourceProgram;
+    if (s == "preview")
+        return kSourcePreview;
+    if (s.size() > 6 && s.substr(0, 6) == "input:") {
+        int n = 0;
+        for (char ch : s.substr(6)) {
+            if (ch < '0' || ch > '9' || n > 1000)
+                return kSourceNone;
+            n = n * 10 + (ch - '0');
+        }
+        if (n >= 1 && n <= 64)
+            return n - 1;
+    }
+    return kSourceNone;
 }
 
 // ------------------------------------------------------------ aircheck

@@ -30,6 +30,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -220,6 +221,7 @@ struct OutputConfig {
     std::string target;       ///< udp: host:port (multicast fine); file: a file name in Recordings; ndi: its name
     int kbps = 6000;
     bool on = false;
+    std::string source = "program"; ///< what it carries: program, preview or input:N (a switcher input, from 1)
 };
 
 struct OutputInfo {
@@ -229,6 +231,20 @@ struct OutputInfo {
 };
 const std::vector<std::string>& output_kinds();
 bool output_kind_built(const std::string& kind);
+
+/// What an output can carry, as a code: program, preview, or a switcher
+/// input (0 for input:1). kSourceNone when the name isn't one.
+inline constexpr int kSourceProgram = -1;
+inline constexpr int kSourcePreview = -2;
+inline constexpr int kSourceNone = -3;
+int output_source_code(std::string_view s) noexcept;
+
+/// The pictures outputs can be routed to, read on the engine thread.
+struct ProgramSources {
+    virtual ~ProgramSources() = default;
+    /// The picture for a source code, or null when there is none.
+    virtual const FrameRef* frame(int code) const noexcept = 0;
+};
 
 // -------------------------------------------------------------------- hub
 
@@ -260,6 +276,8 @@ class IoHub {
     void stop();
     /// Engine thread: program, once a frame (for the outputs).
     void offer(const FrameRef& program) noexcept;
+    /// The same, with preview and each switcher input there for routed outputs.
+    void offer(const ProgramSources& sources) noexcept;
 
     // Cameras.
     std::vector<CameraInfo> cameras() const;
@@ -298,6 +316,9 @@ class IoHub {
     bool add_output(OutputConfig c, std::string* error = nullptr);
     bool set_output(const std::string& name, bool on, std::string* error = nullptr);
     bool remove_output(const std::string& name);
+    /// Sends `source` (program, preview or input:N) out of the output; a
+    /// running output restarts on it.
+    bool route_output(const std::string& name, const std::string& source, std::string* error = nullptr);
     /// The encoder is built (outputs need it).
     static bool encoder() noexcept;
 

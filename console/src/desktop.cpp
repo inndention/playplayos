@@ -3748,10 +3748,11 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
         {
             std::uint32_t x = m;
             // Network sits beside Cameras; its tab number is the newest.
-            const char* const tabs[] = {"Cameras", "Network", "Devices", "Controls", "Outputs"};
-            const char* const keys[] = {"tab.cameras", "tab.network", "tab.devices", "tab.controls", "tab.outputs"};
-            const std::uint32_t ids[] = {0, 4, 1, 2, 3};
-            for (std::uint32_t i = 0; i < 5; ++i) {
+            const char* const tabs[] = {"Cameras", "Network", "Devices", "Controls", "Outputs", "Routing"};
+            const char* const keys[] = {"tab.cameras", "tab.network", "tab.devices", "tab.controls", "tab.outputs",
+                                        "tab.routing"};
+            const std::uint32_t ids[] = {0, 4, 1, 2, 3, 5};
+            for (std::uint32_t i = 0; i < 6; ++i) {
                 const std::uint32_t tw = std::max(wide(tabs[i]), VW / 10);
                 button({x, y, tw, bh}, tabs[i], Act::IoBtn, ids[i], keys[i],
                        io_tab_ == ids[i] ? std::optional<Colour>(shade(lit, 60)) : std::nullopt);
@@ -3986,7 +3987,7 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
                 button({bx, y, rw, bh}, "Remove", Act::IoBtn, 1300 + std::uint32_t(i), "remove_camera." + c.id);
                 y += bh + gap;
             }
-        } else {
+        } else if (io_tab_ != 5) {
             // Where program goes: UDP streams and recordings.
             if (!IoHub::encoder()) {
                 put(sf, m, y, "This build has no MPEG-2 encoder, so outputs can't send.", kAccent);
@@ -4013,15 +4014,20 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
             button({x, y, aw2, bh}, "Add", Act::IoBtn, 400, "add_output", lit);
             y += bh + m;
             const std::uint32_t ow = std::max(wide("Remove"), VW / 12);
+            const std::uint32_t fw2 = std::max(wide("From: Preview"), VW / 7);
             for (std::size_t i = 0; i < iv.outputs.size() && y + bh < status_y; ++i) {
                 const OutputInfo& o = iv.outputs[i];
                 const std::uint32_t rx = VW > 2 * ow + 2 * m ? VW - ow - m : m;
-                const std::uint32_t ox = rx > ow + m ? rx - ow - m : m;
+                const std::uint32_t ox0 = rx > ow + m ? rx - ow - m : m;
+                const std::uint32_t fx = ox0 > fw2 + m ? ox0 - fw2 - m : m;
+                button({fx, y, fw2, bh}, "From: " + route_label(o.cfg.source), Act::IoBtn, 502 + std::uint32_t(i) * 4,
+                       "from." + o.cfg.name, o.cfg.source == "program" ? std::nullopt : std::optional<Colour>(shade(lit, 55)));
+                const std::uint32_t ox = ox0;
                 char mb[32];
                 std::snprintf(mb, sizeof mb, "%.1f MB", double(o.bytes) / 1e6);
                 const std::string line = o.cfg.name + "  " + o.cfg.kind + " " + o.cfg.target + "  " +
                                          std::to_string(o.cfg.kbps) + " kb/s  " + o.state + (o.bytes ? std::string("  ") + mb : "");
-                row_text(m, room_left(m, ox), line, o.cfg.on ? kText : kDim);
+                row_text(m, room_left(m, fx), line, o.cfg.on ? kText : kDim);
                 button({ox, y, ow, bh}, o.cfg.on ? "On" : "Off", Act::IoBtn, 500 + std::uint32_t(i) * 4,
                        "output." + o.cfg.name, o.cfg.on ? std::optional<Colour>(shade(kGreen, 70)) : std::nullopt);
                 button({rx, y, ow, bh}, "Remove", Act::IoBtn, 501 + std::uint32_t(i) * 4, "remove." + o.cfg.name);
@@ -4029,6 +4035,47 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
             }
             if (iv.outputs.empty())
                 put(sf, m, y, "No outputs yet. Add a UDP stream (multicast works) or a recording.", kFaint);
+        } else if (io_tab_ == 5) {
+            // Routing: a row per output, a column per source; the lit cell is what it carries.
+            const auto srcs = route_sources();
+            if (iv.outputs.empty()) {
+                put(sf, m, y, "No outputs yet. Add a stream, recording or NDI output on the Outputs tab, then route it here.",
+                    kFaint);
+            } else {
+                const std::uint32_t name_w = std::max(120u, VW / 6);
+                const std::uint32_t cols = std::uint32_t(std::min<std::size_t>(srcs.size(), 66));
+                const std::uint32_t avail = VW > name_w + 3 * m ? VW - name_w - 3 * m : 0;
+                const std::uint32_t cw = cols ? std::max(24u, avail / cols) : 0;
+                const std::uint32_t shown = cw ? std::min(cols, std::max(1u, avail / cw)) : 0;
+                // Source names across the top.
+                for (std::uint32_t c = 0; c < shown; ++c)
+                    put(sf, name_w + 2 * m + c * cw + 2, y, clip_text(sf, srcs[c].second, cw > 6 ? cw - 6 : cw),
+                        c < 2 ? kText : kDim);
+                y += lh + gap;
+                for (std::size_t r = 0; r < iv.outputs.size() && r < 16 && y + bh < status_y; ++r) {
+                    const OutputConfig& oc = iv.outputs[r].cfg;
+                    row_text(m, name_w, oc.name + "  " + oc.kind, oc.on ? kText : kDim);
+                    for (std::uint32_t c = 0; c < shown; ++c) {
+                        const bool on = srcs[c].first == oc.source;
+                        button({name_w + 2 * m + c * cw, y, cw > 4 ? cw - 4 : cw, bh}, on ? "X" : "",
+                               Act::IoBtn, 2000 + std::uint32_t(r) * 66 + c,
+                               "route." + oc.name + "." + srcs[c].first,
+                               on ? std::optional<Colour>(shade(oc.on ? kGreen : lit, 70)) : std::nullopt);
+                    }
+                    y += bh + gap;
+                }
+                if (shown < cols && y + lh < status_y) {
+                    put(sf, m, y, clip_text(sf, std::to_string(cols - shown) +
+                                                    " more inputs don't fit here; io.route reaches every one.",
+                                            VW - 2 * m),
+                        kFaint);
+                    y += lh + gap;
+                }
+                if (y + lh < status_y)
+                    put(sf, m, y, clip_text(sf, "Camera inputs pick their device on the Cameras tab. A running output "
+                                                "restarts on its new source.", VW - 2 * m),
+                        kFaint);
+            }
         }
         put(sf, m, status_y, clip_text(sf, io_status_, VW - 2 * m), kAccent);
         break;

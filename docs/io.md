@@ -122,6 +122,23 @@ An output sends the programme out. Built now:
 
 SRT and RTMP outputs are listed but refused until they are built.
 
+### What each output carries
+
+Every output carries **program** unless it's routed to something else:
+**preview**, or any switcher input (`input:1` is the first, as the switcher
+numbers them). Use the output's **From** button on the Outputs tab to step
+through the sources, or the **Routing** tab: a row for each output, a column
+for each source, and the lit cell is what that output carries. A running
+output restarts on its new source; nothing else on air changes.
+
+Streams and recordings of the same source share one encoder, and up to six
+sources can be encoded at once. NDI outputs copy their source directly, so
+they don't count toward that. A routed input has to be the programme's size;
+the switcher's inputs always are.
+
+Display outputs (another monitor showing a source) and audio inputs and
+outputs aren't built yet.
+
 ## NDI
 
 PlayPlay OS ships no part of NDI. When the NDI runtime for Linux is
@@ -163,9 +180,11 @@ console's state folder and loaded at start. Network cameras are kept in
 | `io.bind` | OnAir | `trigger`, `action`, `args` (object), `label` |
 | `io.unbind` | Change | `trigger` |
 | `io.press` | OnAir | `trigger`, `value` |
-| `io.output_add` | OnAir | `name`, `kind`, `target`, `kbps`, `on` |
+| `io.output_add` | OnAir | `name`, `kind`, `target`, `kbps`, `on`, `source` |
 | `io.output_set` | OnAir | `name`, `on` |
 | `io.output_remove` | Remove | `name` |
+| `io.sources` | Read | none (program, preview and each switcher input, with names) |
+| `io.route` | OnAir | `output`, `source` (`program`, `preview` or `input:N`) |
 | `io.network` | Read | none (found sources, the camera list and NDI status; passwords never) |
 | `io.discover` | Change | none |
 | `io.netcam_add` | Change | `name`, `url`, `onvif`, `user`, `ptz`, `ptz_host`, `ptz_port` |
