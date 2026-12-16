@@ -71,14 +71,16 @@ folder** on. Windows computers on the network then open:
 | `\\playplay\Media` | the media library (`/var/lib/playplay/Media`) | read and write |
 | `\\playplay\Aircheck` | the rolling recording of program | read only |
 
-They sign in as `studio` with that password. The box shows up in Windows'
-Network view (wsdd) and on Macs (mDNS). SMB 2.1 or newer only, no guest
+They sign in as `studio` with that password. Windows 10 and newer find it
+by name as `\\playplay.local` (mDNS), and so do Macs and Linux. The image
+has no Windows network-discovery service yet, so the box doesn't list itself in
+Windows' Network view; type the address instead. SMB 2.1 or newer only, no guest
 access, and encryption when the other side offers it.
 
 The console can't run Samba itself. It writes `want` (`on` or `off`) and a
 new password to `/var/lib/playplay/share`. `playplay-share.path` (root)
 then runs `share-apply`, which sets the password in Samba, deletes the
-file, and starts or stops `smbd`, `wsdd` and `avahi-daemon`. The status it
+file, and starts or stops `smbd` and `avahi-daemon`. The status it
 writes to `/run/playplay-share/state` shows in Settings. Turning sharing on
 is a Settings-window choice only; no action or API call can do it.
 

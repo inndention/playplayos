@@ -39,7 +39,7 @@ want=off
 [ "$(first_line "$dir/want" || true)" = on ] && want=on
 
 stop_all() {
-    systemctl stop smbd.service wsdd.service avahi-daemon.service >/dev/null 2>&1 || true
+    systemctl stop smbd.service avahi-daemon.service >/dev/null 2>&1 || true
 }
 
 if [ "$want" != on ]; then
@@ -49,7 +49,7 @@ elif ! pdbedit -L -u studio >/dev/null 2>&1; then
     stop_all
     say on-no-password
 elif systemctl start smbd.service; then
-    systemctl start wsdd.service avahi-daemon.service >/dev/null 2>&1 || true
+    systemctl start avahi-daemon.service >/dev/null 2>&1 || true
     say on
 else
     say "error: Samba didn't start (journalctl -u smbd)"

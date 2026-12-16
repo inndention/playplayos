@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Applies the console's Windows file sharing choice: sets the studio user's
-# Samba password, then starts Samba and Windows network discovery (wsdd) or
+# Samba password, then starts Samba and mDNS name discovery (avahi) or
 # stops them. Also runs at boot, so sharing comes back on after a restart.
 [Unit]
 Description=PlayPlay Windows file sharing

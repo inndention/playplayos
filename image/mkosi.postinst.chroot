@@ -19,10 +19,10 @@ systemctl mask getty@tty1.service
 systemctl mask getty-static.service 2>/dev/null || true
 # The Plasma desktop starts only when the console asks for it.
 systemctl enable playplay-desktop.path
-# Windows file sharing: Samba, Windows discovery and mDNS stay off until the
+# Windows file sharing: Samba and mDNS stay off until the
 # console's Settings window turns sharing on (playplay-share.service).
 systemctl enable playplay-share.path playplay-share.service
-systemctl disable smbd.service nmbd.service samba-ad-dc.service wsdd.service avahi-daemon.service \
+systemctl disable smbd.service nmbd.service samba-ad-dc.service avahi-daemon.service \
     avahi-daemon.socket 2>/dev/null || true
 systemctl mask nmbd.service samba-ad-dc.service
 # NetworkManager runs the network (Wired, Wi-Fi, VPNs, from Plasma or nmcli);
