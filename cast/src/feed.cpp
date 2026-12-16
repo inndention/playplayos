@@ -5,6 +5,7 @@
 
 #include "playplay/core/frame_pool.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cstring>
 
@@ -16,7 +17,8 @@ ProgramFeed::ProgramFeed(LiveStream& s, const core::FrameDesc& desc, int bitrate
     c.input = desc;
     c.bitrate_kbps = bitrate_kbps;
     // A key picture about every 2 seconds: that is how long a screen waits to join.
-    c.keyint_frames = static_cast<int>(std::max<std::int64_t>(1, (2 * desc.rate.num + desc.rate.den - 1) / desc.rate.den));
+    keyint_ = std::max<std::int64_t>(1, (2 * desc.rate.num + desc.rate.den - 1) / desc.rate.den);
+    c.keyint_frames = static_cast<int>(keyint_);
     enc_ = encode::H264Encoder::open(c, &error_);
     // Copies of program wait here, so the engine's own pool is never held up.
     if (enc_)
@@ -67,7 +69,14 @@ void ProgramFeed::run() noexcept {
         if (idle) {
             s_.reset();
             enc_->force_key();
+            next_key_ = f->index + keyint_;
             idle = false;
+        } else if (f->index >= next_key_) {
+            // Key pictures go by picture number, not by how many were encoded,
+            // so pictures skipped while the encoder was behind don't stretch a
+            // segment past 2 seconds.
+            enc_->force_key();
+            next_key_ = f->index + keyint_;
         }
         last = std::chrono::steady_clock::now();
         encode::AccessUnit au;

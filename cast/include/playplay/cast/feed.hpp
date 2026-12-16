@@ -48,6 +48,8 @@ class ProgramFeed {
     std::unique_ptr<encode::H264Encoder> enc_;
     std::unique_ptr<core::FramePool> pool_;
     std::int64_t next_index_ = 0;
+    std::int64_t keyint_ = 1;   ///< pictures between key pictures, by picture number
+    std::int64_t next_key_ = 0; ///< picture number that gets the next key picture
     std::string error_;
     core::MpmcQueue<core::FrameRef> q_;
     std::atomic<bool> stop_{false};

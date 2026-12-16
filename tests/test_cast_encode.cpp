@@ -110,7 +110,8 @@ int main(int argc, char** argv) {
             f->index = 0; // program frames may carry no clock; the feed numbers them
             paint(*f, i);
             feed.offer(f);
-            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            // Program pictures come at the house rate (30 a second), as on air.
+            std::this_thread::sleep_for(std::chrono::milliseconds(33));
         }
         for (int i = 0; i < 200 && fs.pictures() + feed.dropped < 150; ++i)
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
