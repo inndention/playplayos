@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The PlayPlay OS authors
 #include "playplay/console/settings.hpp"
+#include "playplay/edit/render.hpp"
 
 #include <fcntl.h>
 #include <sys/random.h>
@@ -398,6 +399,15 @@ std::string masked(const std::string& secret) {
     return "\xE2\x80\xA2\xE2\x80\xA2\xE2\x80\xA2\xE2\x80\xA2" + secret.substr(secret.size() - 4);
 }
 
+bool whisper_file_ok(const std::string& name) {
+    if (name.size() < 5 || name.size() > 64 || name.compare(name.size() - 4, 4, ".bin") != 0 || name[0] == '.')
+        return false;
+    for (const char c : name)
+        if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '_'))
+            return false;
+    return true;
+}
+
 ConsoleSettings ConsoleSettings::load(const std::string& path) {
     ConsoleSettings s;
     std::istringstream in(read_file(path));
@@ -437,6 +447,8 @@ ConsoleSettings ConsoleSettings::load(const std::string& path) {
         else if (k == "aircheck_min_free_gb" && d >= 0 && d <= 1000) s.aircheck_min_free_gb = d;
         else if (k == "aircheck_kbps" && n >= 500 && n <= 50000) s.aircheck_kbps = n;
         else if (k == "share") s.share = yes;
+        else if (k == "render_scaler" && edit::render::known_scaler(v)) s.render_scaler = v;
+        else if (k == "whisper_model" && whisper_file_ok(v)) s.whisper_model = v;
     }
     return s;
 }
@@ -475,6 +487,9 @@ bool ConsoleSettings::save(const std::string& path, std::string* error) const {
     t += "aircheck_min_free_gb = " + num(aircheck_min_free_gb) + "\n";
     t += "aircheck_kbps = " + std::to_string(aircheck_kbps) + "\n";
     t += std::string("share = ") + yn(share) + "\n";
+    t += "render_scaler = " + render_scaler + "\n";
+    if (!whisper_model.empty())
+        t += "whisper_model = " + whisper_model + "\n";
     return write_private(path, t, error);
 }
 

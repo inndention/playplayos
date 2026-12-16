@@ -12,7 +12,9 @@
 #include <sys/stat.h>
 #include "star_edit.hpp"
 
+#include "playplay/console/models.hpp"
 #include "playplay/edit/ai.hpp"
+#include "playplay/edit/render.hpp"
 #include "playplay/edit/json.hpp"
 #include "playplay/mesh/connect.hpp"
 
@@ -533,6 +535,52 @@ void Desktop::settings_click(std::uint32_t what) {
         return;
     case 30:
         save_share_password();
+        return;
+    case 31: {
+        const auto& sc = edit::render::scalers();
+        auto it = std::find(sc.begin(), sc.end(), set_.render_scaler);
+        set_render_scaler(it == sc.end() || it + 1 == sc.end() ? sc.front() : *(it + 1));
+        break;
+    }
+    case 32: {
+        // Best installed, then each installed model in turn.
+        const auto files = models_->whisper_files();
+        if (files.empty()) {
+            sv_->status = "Download a Whisper model first (the Model row below).";
+            return;
+        }
+        auto it = std::find(files.begin(), files.end(), set_.whisper_model);
+        set_.whisper_model = set_.whisper_model.empty() ? files.front()
+                             : it == files.end() || it + 1 == files.end() ? std::string()
+                                                                         : *(it + 1);
+        break;
+    }
+    case 33:
+        if (!models_->catalog().empty())
+            model_pick_ = (model_pick_ + 1) % models_->catalog().size();
+        return;
+    case 34: {
+        const auto& cat = models_->catalog();
+        if (cat.empty())
+            return;
+        const ModelInfo& mi = cat[model_pick_ % cat.size()];
+        std::string err;
+        if (models_->status(mi.id).state == ModelStore::Status::State::Installed) {
+            if (!models_->remove(mi.id, &err)) {
+                sv_->status = "Couldn't remove " + mi.label + ": " + err;
+                return;
+            }
+            if (set_.whisper_model == mi.file)
+                set_.whisper_model.clear();
+            sv_->status = mi.label + " removed. It can be downloaded again.";
+            break;
+        }
+        sv_->status = models_->get(mi.id, &err) ? "Downloading " + mi.label + "." : "Couldn't download: " + err;
+        return;
+    }
+    case 35:
+        models_->cancel();
+        sv_->status = "Download stopped.";
         return;
     case 28: {
         const std::string path = remote_password_file();

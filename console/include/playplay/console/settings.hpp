@@ -83,10 +83,18 @@ struct ConsoleSettings {
     bool share = false;
     /// On Air follows the schedule by itself (a schedule file has to be set).
     bool playout_follow = true;
+    /// How renders resize pictures (one of edit::render::scalers()).
+    std::string render_scaler = "bicubic";
+    /// The Whisper model file captions use; empty picks the best installed.
+    std::string whisper_model;
 
     static ConsoleSettings load(const std::string& path);
     bool save(const std::string& path, std::string* error = nullptr) const;
 };
+
+/// A Whisper model file's name as settings keep it: ggml-base.en.bin and
+/// the like (no folders).
+bool whisper_file_ok(const std::string& name);
 
 /// A password stored as PBKDF2-HMAC-SHA256 ("pbkdf2-sha256$ROUNDS$SALT$HASH",
 /// hex). check_password() compares in constant time.

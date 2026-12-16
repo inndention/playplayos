@@ -10,6 +10,7 @@
 // brings: an assistant or an API caller can't run code it wrote itself.
 #include "playplay/console/desktop.hpp"
 
+#include "playplay/console/models.hpp"
 #include "render_queue.hpp"
 #include "star_edit.hpp"
 
@@ -99,6 +100,22 @@ std::string Desktop::render_timeline(const std::string& preset, const std::strin
     if (id)
         *id = got;
     return got ? std::string() : err;
+}
+
+std::string Desktop::render_captions(const std::string& path, std::uint64_t* id) {
+    const std::string model = models_->whisper_model(set_.whisper_model);
+    if (model.empty())
+        return "no Whisper model is installed yet (Settings, Speech and rendering, or models.get)";
+    std::string err;
+    const std::uint64_t got = rq_->add_captions(path, model, render_folder(), &err);
+    if (id)
+        *id = got;
+    return got ? std::string() : err;
+}
+
+void Desktop::set_render_scaler(const std::string& name) {
+    set_.render_scaler = name;
+    rq_->set_scaler(name);
 }
 
 void Desktop::render_tick() {
@@ -204,6 +221,44 @@ void Desktop::register_render_actions() {
               o["folder"] = render_folder();
               return Res::done(std::move(o));
           });
+    A.add({"render.captions",
+           "Make captions for one media file: Whisper listens to its speech and writes a .srt subtitle file to the "
+           "Renders folder. Needs a Whisper model (models.list).",
+           Risk::Change, {P("path", "string", "the file", true)}},
+          [this](const json::Value& a) {
+              std::uint64_t id = 0;
+              const std::string err = render_captions(a["path"].str(), &id);
+              if (!err.empty())
+                  return Res::fail(err);
+              json::Value o = json::Value::object();
+              o["id"] = std::int64_t(id);
+              o["folder"] = render_folder();
+              return Res::done(std::move(o));
+          });
+    A.add({"render.scalers", "The resize filters renders can use, and the one in use.", Risk::Read, {}},
+          [this](const json::Value&) {
+              json::Value o = json::Value::object();
+              json::Value v = json::Value::array();
+              for (const auto& n : R::scalers())
+                  v.push(json::Value(n));
+              o["scalers"] = std::move(v);
+              o["current"] = set_.render_scaler;
+              return Res::done(std::move(o));
+          });
+    A.add({"render.scaler", "Pick the resize filter later renders use.", Risk::Change,
+           {P("name", "string", "one of render.scalers", true, R::scalers())}},
+          [this](const json::Value& a) {
+              const std::string n = a["name"].str();
+              if (!R::known_scaler(n))
+                  return Res::fail("no resize filter called " + n + " (render.scalers lists them)");
+              set_render_scaler(n);
+              if (!cfg_.state_dir.empty()) {
+                  std::string err;
+                  if (!set_.save(cfg_.state_dir + "/console.conf", &err))
+                      return Res::fail(err);
+              }
+              return Res::done();
+          });
     A.add({"render.jobs", "Renders: queued, running and finished, newest last.", Risk::Read, {}},
           [this](const json::Value&) {
               json::Value out = json::Value::array();
@@ -222,6 +277,106 @@ void Desktop::register_render_actions() {
     A.add({"render.clear", "Take finished, failed and cancelled renders off the list (their files stay).",
            Risk::Change, {}},
           [this](const json::Value&) { return Res::done(json::Value(rq_->clear())); });
+}
+
+namespace {
+
+const char* state_name(ModelStore::Status::State s) {
+    using S = ModelStore::Status::State;
+    switch (s) {
+    case S::Missing: return "missing";
+    case S::Downloading: return "downloading";
+    case S::Checking: return "checking";
+    case S::Installing: return "installing";
+    case S::Installed: return "installed";
+    case S::Failed: return "failed";
+    }
+    return "missing";
+}
+
+std::vector<std::string> model_ids() {
+    std::vector<std::string> v;
+    for (const auto& m : model_catalog())
+        v.push_back(m.id);
+    return v;
+}
+
+} // namespace
+
+void Desktop::register_model_actions() {
+    Actions& A = *act_;
+    using Res = ActionResult;
+    A.add({"models.list",
+           "Speech models: the Whisper models captions use and the Kokoro voices Spot Lab speaks with, whether "
+           "each is on this box, and which ones are in use.",
+           Risk::Read, {}},
+          [this](const json::Value&) {
+              json::Value out = json::Value::object();
+              json::Value list = json::Value::array();
+              for (const auto& m : models_->catalog()) {
+                  const auto st = models_->status(m.id);
+                  json::Value o = json::Value::object();
+                  o["id"] = m.id;
+                  o["kind"] = m.kind;
+                  o["label"] = m.label;
+                  o["mb"] = std::int64_t(m.bytes / 1000000);
+                  o["state"] = state_name(st.state);
+                  if (st.state == ModelStore::Status::State::Downloading)
+                      o["progress"] = st.progress;
+                  if (!st.note.empty())
+                      o["note"] = st.note;
+                  list.push(std::move(o));
+              }
+              out["models"] = std::move(list);
+              const std::string w = models_->whisper_model(set_.whisper_model);
+              out["captions_model"] = w.empty() ? std::string() : fs::path(w).filename().string();
+              out["voice_pack"] = models_->kokoro_pack();
+              json::Value voices = json::Value::array();
+              for (const auto& v : models_->kokoro_voices())
+                  voices.push(json::Value(v));
+              out["voices"] = std::move(voices);
+              return Res::done(std::move(out));
+          });
+    A.add({"models.get",
+           "Download a speech model from its pinned address and check it before it is used (one at a time; "
+           "models.list shows progress).",
+           Risk::Change, {P("id", "string", "a model from models.list", true, model_ids())}},
+          [this](const json::Value& a) {
+              std::string err;
+              if (!models_->get(a["id"].str(), &err))
+                  return Res::fail(err);
+              return Res::done(json::Value("downloading " + a["id"].str()));
+          });
+    A.add({"models.cancel", "Stop the speech model download in progress.", Risk::Change, {}},
+          [this](const json::Value&) {
+              models_->cancel();
+              return Res::done();
+          });
+    A.add({"models.remove", "Take a speech model off this box (it can be downloaded again).", Risk::Remove,
+           {P("id", "string", "a model from models.list", true, model_ids())}},
+          [this](const json::Value& a) {
+              std::string err;
+              if (!models_->remove(a["id"].str(), &err))
+                  return Res::fail(err);
+              return Res::done();
+          });
+    A.add({"models.captions_model", "Pick which installed Whisper model captions use (empty: the best one installed).",
+           Risk::Change, {P("file", "string", "a model file such as ggml-base.en.bin, or empty")}},
+          [this](const json::Value& a) {
+              const std::string f = a["file"].str();
+              if (!f.empty()) {
+                  const auto files = models_->whisper_files();
+                  if (!whisper_file_ok(f) || std::find(files.begin(), files.end(), f) == files.end())
+                      return Res::fail(f + " isn't installed (models.list)");
+              }
+              set_.whisper_model = f;
+              if (!cfg_.state_dir.empty()) {
+                  std::string err;
+                  if (!set_.save(cfg_.state_dir + "/console.conf", &err))
+                      return Res::fail(err);
+              }
+              return Res::done();
+          });
 }
 
 } // namespace playplay::console

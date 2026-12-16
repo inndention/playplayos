@@ -64,6 +64,7 @@ class IoHub;
 class NetHub;
 class Playout;
 class CameraSource;
+class ModelStore;
 struct VideoDevice;
 
 namespace detail {
@@ -364,6 +365,10 @@ class Desktop {
     void cache_setup();                    ///< desktop_cache.cpp
     void cache_tick(std::int64_t now_ms);  ///< desktop_cache.cpp: what airs soon, alerts
     void render_tick();                    ///< alerts and events for renders that ended
+    void register_model_actions();         ///< desktop_render.cpp: models.*
+    /// Queues captions for one file with the chosen Whisper model; "" when queued, or why not.
+    std::string render_captions(const std::string& path, std::uint64_t* id = nullptr);
+    void set_render_scaler(const std::string& name);
     std::string render_folder() const;
     std::vector<std::string> render_script_dirs() const;
     /// A VapourSynth script in the console's script folders, by name; "" if none.
@@ -398,6 +403,8 @@ class Desktop {
     std::unique_ptr<detail::Files> fm_;
     std::unique_ptr<detail::CgEdit> cg_;
     std::unique_ptr<detail::RenderQueue> rq_;
+    std::unique_ptr<ModelStore> models_;   ///< Whisper and Kokoro downloads
+    std::size_t model_pick_ = 0;           ///< the model Settings' picker shows
     Healer* heal_ = nullptr;                     // null: no self-healing (snapshots)
     core::AirLink* air_ = nullptr;               // null: no standby engine link
     std::string aircheck_line_ = "off";          // System health, refreshed every 5 s

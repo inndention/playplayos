@@ -293,6 +293,19 @@ int main() {
         CHECK(s.save(conf));
         const ConsoleSettings back = ConsoleSettings::load(conf);
         CHECK(!back.clock_24h && back.cpu_alert_pct == 75);
+        CHECK(back.render_scaler == "bicubic" && back.whisper_model.empty());
+        s.render_scaler = "lanczos";
+        s.whisper_model = "ggml-base.en.bin";
+        CHECK(s.save(conf));
+        const ConsoleSettings back2 = ConsoleSettings::load(conf);
+        CHECK(back2.render_scaler == "lanczos" && back2.whisper_model == "ggml-base.en.bin");
+        CHECK(whisper_file_ok("ggml-tiny.en.bin") && !whisper_file_ok("../x.bin") && !whisper_file_ok("a/b.bin") &&
+              !whisper_file_ok("ggml-base.en") && !whisper_file_ok(".bin"));
+        {
+            std::ofstream(conf) << "render_scaler = nearest-ish\nwhisper_model = ../../etc/passwd\n";
+            const ConsoleSettings bad = ConsoleSettings::load(conf);
+            CHECK(bad.render_scaler == "bicubic" && bad.whisper_model.empty());
+        }
     }
 
     // --- the desktop as actions, and the HTTP API --------------------------------
@@ -301,6 +314,7 @@ int main() {
         dc.web = false;
         dc.state_dir = dir;
         dc.ai_key_file = dir + "/no-keys";
+        ::setenv("PLAYPLAY_MODELS", (dir + "/models").c_str(), 1); // never the box's own
         Desktop dk(dc);
         Actions& a = dk.actions();
         for (const char* n : {"console.state", "window.open", "switcher.take", "graphics.lower_third",
@@ -333,6 +347,31 @@ int main() {
         CHECK(!dk.settings().clock_24h);
         CHECK_EQ(mode_of(dir + "/console.conf"), 0600);
         CHECK(!a.call("settings.set", obj(R"({"key":"ai_on_air","value":true})"), "test").ok); // operator only
+        // Speech and rendering: the resize filter, captions and speech models.
+        {
+            const auto sc = a.call("render.scalers", obj("{}"), "test");
+            CHECK(sc.ok && sc.value["scalers"].size() == 5 && sc.value["current"].str() == "bicubic");
+            CHECK(a.call("render.scaler", obj(R"({"name":"lanczos"})"), "test").ok);
+            CHECK(!a.call("render.scaler", obj(R"({"name":"blurry"})"), "test").ok);
+            CHECK(a.call("render.scalers", obj("{}"), "test").value["current"].str() == "lanczos");
+            CHECK(ConsoleSettings::load(dir + "/console.conf").render_scaler == "lanczos");
+            const auto ml = a.call("models.list", obj("{}"), "test");
+            CHECK(ml.ok && ml.value["models"].size() >= 4 && ml.value["captions_model"].str().empty());
+            bool kokoro = false;
+            for (const auto& m : ml.value["models"].items()) {
+                CHECK(m["state"].str() == "missing");
+                kokoro |= m["kind"].str() == "kokoro";
+            }
+            CHECK(kokoro);
+            const auto cap = a.call("render.captions", obj(R"({"path":"/nowhere/talk.mp4"})"), "test");
+            CHECK(!cap.ok && cap.error.find("Whisper") != std::string::npos);
+            CHECK(!a.call("models.captions_model", obj(R"({"file":"ggml-base.en.bin"})"), "test").ok);
+            CHECK(a.call("models.captions_model", obj(R"({"file":""})"), "test").ok);
+            CHECK(!a.call("models.get", obj(R"({"id":"whisper-giant"})"), "test").ok);
+            CHECK(!a.call("models.remove", obj(R"({"id":"kokoro-en"})"), "test").ok);
+            CHECK(a.call("models.cancel", obj("{}"), "test").ok);
+            CHECK(a.spec("models.remove") && a.spec("models.remove")->risk == Risk::Remove);
+        }
         CHECK(a.call("alert.raise", obj(R"({"text":"Disk nearly full","level":"warning"})"), "test").ok);
         CHECK(dk.alerts().size() == 1);
         const auto info = a.call("system.info", obj("{}"), "test");

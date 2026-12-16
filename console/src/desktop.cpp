@@ -14,6 +14,7 @@
 #include "render_queue.hpp"
 #include "star_edit.hpp"
 #include "playplay/console/brand.hpp"
+#include "playplay/console/models.hpp"
 #include "playplay/console/playout.hpp"
 #include "playplay/gfx/image.hpp"
 #include "playplay/gfx/pixels.hpp"
@@ -548,7 +549,10 @@ Desktop::Desktop(DesktopConfig cfg)
         const char* h = std::getenv("HOME");
         return std::string(h && *h ? h : "/tmp") + "/.cache/playplay/render-logs";
     }());
+    rq_->set_scaler(set_.render_scaler);
+    models_ = std::make_unique<ModelStore>(models_dir(), model_catalog());
     register_render_actions();
+    register_model_actions();
     register_cache_actions();
     register_heal_actions();
     register_aircheck_actions();
@@ -3600,6 +3604,60 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
                 line = "Starting...";
             put(sf, m, y, clip_text(sf, line, VW - 2 * m), tone);
             y += lh + m;
+        }
+
+        // Speech and rendering: the resize filter renders use, the Whisper
+        // model captions use, and downloading speech models.
+        heading("SPEECH AND RENDERING");
+        {
+            const std::string sc_l = "Resize filter: " + set_.render_scaler;
+            const std::string cap_file = [&] {
+                const std::string wm = models_->whisper_model(set_.whisper_model);
+                return wm.empty() ? std::string() : std::filesystem::path(wm).filename().string();
+            }();
+            const std::string cap_l = "Captions model: " +
+                                      (cap_file.empty() ? std::string("none installed")
+                                                        : set_.whisper_model.empty() ? "best installed (" + cap_file + ")"
+                                                                                     : cap_file);
+            const std::uint32_t scw = std::max(wide("Resize filter: bilinear"), wide(sc_l)) + m;
+            button({m, y, scw, bh}, sc_l, Act::SetBtn, 31, "render_scaler");
+            button({2 * m + scw, y, std::max(wide(cap_l) + m, VW / 4), bh}, cap_l, Act::SetBtn, 32, "whisper_model");
+            y += bh + gap;
+            const auto& cat = models_->catalog();
+            if (!cat.empty()) {
+                const ModelInfo& mi = cat[model_pick_ % cat.size()];
+                const auto ms = models_->status(mi.id);
+                using S = ModelStore::Status::State;
+                const std::string pick_l = "Model: " + mi.label;
+                std::uint32_t pw2 = 0;
+                for (const auto& c : cat)
+                    pw2 = std::max(pw2, wide("Model: " + c.label));
+                pw2 = std::min(pw2 + m, VW / 2);
+                button({m, y, pw2, bh}, clip_text(uf, pick_l, pw2 - m), Act::SetBtn, 33, "model_pick");
+                std::uint32_t x = 2 * m + pw2;
+                const bool busy = ms.state == S::Downloading || ms.state == S::Checking || ms.state == S::Installing;
+                const std::string act_l = busy ? "Cancel" : ms.state == S::Installed ? "Remove" : "Download";
+                const std::uint32_t aw = wide("Download") + m;
+                button({x, y, aw, bh}, act_l, Act::SetBtn, busy ? 35u : 34u, busy ? "model_cancel" : "model_get",
+                       busy || ms.state == S::Installed ? std::nullopt : std::optional<Colour>(lit));
+                x += aw + m;
+                std::string line;
+                Colour tone = kDim;
+                char mb[32];
+                std::snprintf(mb, sizeof mb, "%lld MB", static_cast<long long>(mi.bytes / 1000000));
+                switch (ms.state) {
+                case S::Installed: line = "On this box."; tone = kText; break;
+                case S::Downloading: line = "Downloading, " + std::to_string(int(ms.progress * 100)) + "% of " + mb; break;
+                case S::Checking: line = "Checking the download..."; break;
+                case S::Installing: line = "Putting it in place..."; break;
+                case S::Failed: line = "Failed: " + ms.note; tone = kAccent; break;
+                case S::Missing: line = std::string("Not on this box (") + mb + " to download)."; tone = kFaint; break;
+                }
+                if (mi.kind == "kokoro" && ms.state == S::Installed)
+                    line += " Spot Lab speaks with it.";
+                put(sf, x, y + (bh - lh) / 2, clip_text(sf, line, VW > x + m ? VW - x - m : 0), tone);
+                y += bh + m;
+            }
         }
 
         heading("API AND PLAYPLAYCTL");
