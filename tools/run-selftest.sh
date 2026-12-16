@@ -12,7 +12,7 @@ echo "PlayPlay OS self-test on $(uname -n), kernel $(uname -r)"
 fail=0
 # Each test gets a time limit, so one stuck test can't hold up the rest.
 limit=300
-for t in test_time test_pool test_graph test_air_path test_gfx test_gfx_gate test_console test_cast test_atsc test_sched test_edit test_ai test_spot; do
+for t in test_time test_pool test_graph test_air_path test_gfx test_gfx_gate test_console test_cast test_atsc test_sched test_edit test_ai test_spot test_mesh; do
     if timeout "$limit" "$dir/$t" >/dev/null 2>"$out/$t.err"; then echo "  pass  $t"; else echo "  FAIL  $t"; head -n 30 "$out/$t.err"; fail=1; fi
 done
 for t in test_mpeg2 test_cast_encode test_atsc_encode; do

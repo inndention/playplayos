@@ -41,6 +41,10 @@ add_executable(test_spot test_spot.cpp)
 target_link_libraries(test_spot PRIVATE playplay::spot playplay::sched playplay::gfx playplay_warnings)
 add_test(NAME test_spot COMMAND test_spot)
 
+add_executable(test_mesh test_mesh.cpp)
+target_link_libraries(test_mesh PRIVATE playplay::mesh playplay::edit playplay_warnings)
+add_test(NAME test_mesh COMMAND test_mesh)
+
 add_executable(test_console test_console.cpp)
 target_link_libraries(test_console PRIVATE playplay::console playplay_warnings)
 add_test(NAME test_console COMMAND test_console)
