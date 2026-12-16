@@ -53,7 +53,11 @@
       "accent": "#f0c83c",
       "eyes": "#281e14",
       "head": "square",
-      "look_left": false
+      "look_left": false,
+      "hair_style": "swoop",
+      "mood": "tired",
+      "mood_level": 0.4,
+      "energy": 0.8
     },
     {
       "name": "Vixen",
@@ -67,7 +71,13 @@
       "accent": "#ff3ca0",
       "eyes": "#281e14",
       "head": "round",
-      "look_left": true
+      "look_left": true,
+      "hair_style": "bob",
+      "lashes": true,
+      "lips": "#c8506e",
+      "mood": "happy",
+      "mood_level": 0.45,
+      "energy": 1.3
     }
   ],
   "shader": {

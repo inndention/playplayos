@@ -317,7 +317,7 @@ The beats run in order:
 
 | Beat | Does |
 | --- | --- |
-| `{"say": id, "text": ...}` | A line, after the gap (`after` sets another). `cam` picks its shot; `react` sets other rigs' states; `cut_in` starts it that many seconds into the line before and cuts that line off, with a BARGE_IN event and the host's `annoys` state (listening_annoyed by default) |
+| `{"say": id, "text": ...}` | A line, after the gap (`after` sets another). `cam` picks its shot; `mood` (with `mood_level`, 0 to 1.5) sets the speaker's emotion for the line and 1.5 s after; `gesture` cues the speaker's hands; `react` gives other rigs a listening state, an emotion, or `{"state", "mood", "level", "gesture"}` for about 3 s; `cut_in` starts it that many seconds into the line before and cuts that line off, with a BARGE_IN event and the host's `annoys` state (listening_annoyed by default) |
 | `{"pause": s}` | Silence |
 | `{"cam": NAME, "ease": s}` | A shot (eased over `ease` seconds); stops automatic cuts until `{"cam": "auto"}` |
 | `{"cg": preset, "fields": {...}, "seconds": s}` | A graphic at the next line's start (`now` puts it up at once; `seconds` 0 keeps it to the end) |
@@ -335,6 +335,37 @@ cloud: it builds the speech engine, fetches the Kokoro release against a
 pinned hash, produces the episode and keeps the files as an artifact. It runs
 by hand or when an episode script changes, and nothing it makes is aired or
 published.
+
+## Deep puppets: expression and motion (done)
+
+The goal was 10 to 100 times more animation and emotion. The rigs went
+from about 14 flat shapes and 4 states to a layered face and body driven by
+a performance engine, still drawn in code with no diffusion, still
+frame-locked: the same frame is the same picture in any order.
+
+| | Before | Now |
+| --- | --- | --- |
+| Face controls | open mouth, blink, look | 46 blend controls: inner and outer brows each side, upper and lower lids, eye wide, pupil size, cheek raise, nose wrinkle, smile and frown each side, jaw, mouth width, pucker, press, shift, upper and lower lip, teeth, blush, sweat, tears, anger vein, sparkle, shock lines, shake, tremble, lean, shrug, head tilt, turn and nod, gaze, energy, blink and breath rates |
+| Emotions | 4 rig states | 27: neutral, happy, joy, laughing, sad, crying, angry, furious, annoyed, surprised, shocked, afraid, panicked, disgusted, smug, confused, skeptical, bored, tired, flirty, embarrassed, proud, worried, deadpan, excited, thinking, sarcastic |
+| Hands | none | two arms with elbows (two-bone reach), five fingers each, 15 gestures: rest, open palms, point, shrug, fist, chest, chin, wave, facepalm, both up, finger up, arms crossed, thumbs up, cover mouth, stop hand |
+| Motion | a sine bob | about 75 damped springs: head turn, tilt and nod, lean, sway, shoulders, hair follow-through, both hands, ten finger curls and every face control, so moves overshoot and settle |
+| Drawing | circles and rectangles | any shape with smooth edges (non-zero winding, 4x4 coverage): almond eyelids with iris, pupil and catch lights; tapered brows; an open mouth with teeth, tongue and lips; five hair styles; lashes; lipstick; collars and lapels; breathing torso |
+
+The engine reads the voice as well as the script. Phrases and syllable
+onsets in each stem give nods, brow lifts and beat gestures on the stresses;
+whoever is talking gets eye contact with the camera or the co-host, a
+listener watches the speaker and sometimes nods along, and the monitor draws
+eyes when a caller is on it. Blinks, saccades, fidgets and breathing come
+from a seeded hash, so they never repeat a pattern and never change between
+renders.
+
+A rig in scene.json takes `hair_style` (cap, swoop, bob, spiky or bald),
+`lashes`, `lips`, `mood` and `mood_level` (its resting feeling), `energy`
+(how big it moves), `"emotions": [{"frame", "emotion", "intensity", "ease"}]`
+and `"gestures": [{"frame", "gesture", "frames"}]`. The emotion `mood` in a
+cue means back to the rig's own mood. Random access stays cheap: the springs
+are saved every 32 frames, so any frame is at most 31 steps of simulation
+away. On a 4-core box 1080p60 renders at 36.7 fps (the old rigs did 40.6).
 
 ## Then: the agents
 

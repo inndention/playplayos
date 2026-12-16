@@ -401,14 +401,72 @@ std::optional<Production> produce(const Episode& ep, const Scene& base, const Sp
             p.scene.rigs[r->second].states.push_back({frame_of(start), RigState::Talking});
             p.scene.rigs[r->second].states.push_back({frame_of(start + len) + 1, RigState::Listening});
         }
-        for (const auto& [rid, st] : b["react"].members()) {
-            auto r = rig_of.find(rid);
-            auto s = rig_state_from_name(st.str());
-            if (r == rig_of.end() || !s) {
-                fail(error, where + ": react names a rig or state that doesn't exist (" + rid + ")");
+        // Feelings: the line's mood moves the speaker's face and hands for
+        // the line and a beat after; a reaction does the same to a listener.
+        auto feel = [&](Rig& rig, const std::string& mood, double level, double from, double until) {
+            const auto e = emotion_from_name(mood);
+            if (!e)
+                return false;
+            const std::uint64_t f0 = frame_of(from);
+            auto& em = rig.emotions;
+            em.erase(std::remove_if(em.begin(), em.end(), [&](const EmotionCue& c) { return c.frame >= f0; }),
+                     em.end());
+            em.push_back({f0, *e, std::clamp(level, 0.0, 1.5), 0});
+            em.push_back({frame_of(until), Emotion::Mood, 1.0, 0});
+            return true;
+        };
+        auto gesture = [&](Rig& rig, const std::string& name, double from) {
+            const auto gs = gesture_from_name(name);
+            if (!gs)
+                return false;
+            rig.gestures.push_back({frame_of(from), *gs, 0});
+            return true;
+        };
+        if (auto r = rig_of.find(who); r != rig_of.end()) {
+            Rig& rig = p.scene.rigs[r->second];
+            if (!b["mood"].str().empty() &&
+                !feel(rig, b["mood"].str(), b["mood_level"].as_number(1.0), start, start + len + 1.5)) {
+                fail(error, where + ": no emotion called \"" + b["mood"].str() + "\"");
                 return std::nullopt;
             }
-            p.scene.rigs[r->second].states.push_back({frame_of(start), *s});
+            if (!b["gesture"].str().empty() && !gesture(rig, b["gesture"].str(), start)) {
+                fail(error, where + ": no gesture called \"" + b["gesture"].str() + "\"");
+                return std::nullopt;
+            }
+        }
+        for (const auto& [rid, st] : b["react"].members()) {
+            auto r = rig_of.find(rid);
+            if (r == rig_of.end()) {
+                fail(error, where + ": react names a rig that doesn't exist (" + rid + ")");
+                return std::nullopt;
+            }
+            Rig& rig = p.scene.rigs[r->second];
+            const double until = std::max(start + 3.0, start + len + 0.5);
+            // A reaction is a listening state, an emotion, or both with a gesture.
+            std::string state = st.str(), mood = st.str(), hand;
+            double level = 1.0;
+            if (st.is_object()) {
+                state = st["state"].str();
+                mood = st["mood"].str();
+                level = st["level"].as_number(1.0);
+                hand = st["gesture"].str();
+            }
+            bool ok = !state.empty() || !mood.empty() || !hand.empty();
+            if (auto s = rig_state_from_name(state); !state.empty() && s) {
+                rig.states.push_back({frame_of(start), *s});
+                if (mood == state)
+                    mood.clear();
+            } else if (st.is_object() && !state.empty()) {
+                ok = false;
+            }
+            if (!mood.empty() && !feel(rig, mood, level, start, until))
+                ok = false;
+            if (!hand.empty() && !gesture(rig, hand, start))
+                ok = false;
+            if (!ok) {
+                fail(error, where + ": react for " + rid + " names a state, emotion or gesture that doesn't exist");
+                return std::nullopt;
+            }
         }
         ProducedLine line{who, text, start, start + len, false};
         p.lines.push_back(line);
@@ -433,9 +491,14 @@ std::optional<Production> produce(const Episode& ep, const Scene& base, const Sp
     // Graphics still up at the end come off with it.
     const std::uint64_t frames = frame_of(p.seconds);
     p.scene.frames = frames;
-    for (Rig& r : p.scene.rigs)
+    for (Rig& r : p.scene.rigs) {
         std::stable_sort(r.states.begin(), r.states.end(),
                          [](const RigCue& a, const RigCue& b) { return a.frame < b.frame; });
+        std::stable_sort(r.emotions.begin(), r.emotions.end(),
+                         [](const EmotionCue& a, const EmotionCue& b) { return a.frame < b.frame; });
+        std::stable_sort(r.gestures.begin(), r.gestures.end(),
+                         [](const GestureCue& a, const GestureCue& b) { return a.frame < b.frame; });
+    }
     std::stable_sort(p.events.begin(), p.events.end(),
                      [](const ProducedEvent& a, const ProducedEvent& b) { return a.frame < b.frame; });
 

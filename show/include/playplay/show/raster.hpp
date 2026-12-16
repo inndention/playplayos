@@ -12,6 +12,7 @@
 
 #include <optional>
 #include <string_view>
+#include <vector>
 
 namespace playplay::show::draw {
 
@@ -26,6 +27,15 @@ void fill(Image& img, Colour c);
 void vertical_gradient(Image& img, Colour top, Colour bottom, int y0, int y1);
 void fill_ellipse(Image& img, double cx, double cy, double rx, double ry, Colour c);
 void fill_round_rect(Image& img, double x, double y, double w, double h, double radius, Colour c);
+/// A point for polygons.
+struct Pt {
+    double x = 0, y = 0;
+};
+/// Fills any polygon (concave or crossing itself), with the same 4 x 4
+/// sampled edges as the shapes above. Several outlines fill together by the
+/// non-zero rule, so an outline inside another wound the other way is a hole.
+void fill_polygon(Image& img, const std::vector<Pt>& outline, Colour c);
+void fill_polygons(Image& img, const std::vector<std::vector<Pt>>& outlines, Colour c);
 /// `src` over `dst` (both premultiplied), the same size.
 void over(Image& dst, const Image& src);
 /// Multiplies every pixel's colour by `k` (0 to 256 = 1.0), row by row:

@@ -3,6 +3,7 @@
 #include "playplay/show/scene.hpp"
 
 #include "playplay/core/frame.hpp"
+#include "playplay/show/puppet.hpp"
 #include "playplay/show/raster.hpp"
 #include "playplay/show/show_audio.hpp"
 
@@ -37,11 +38,6 @@ double num(const json::Value& v, double def, double lo, double hi) {
     return std::clamp(v.as_number(def), lo, hi);
 }
 
-Colour darker(Colour c, int pct) {
-    return {std::uint8_t(c.r * (100 - pct) / 100), std::uint8_t(c.g * (100 - pct) / 100),
-            std::uint8_t(c.b * (100 - pct) / 100), c.a};
-}
-
 std::uint32_t mix32(std::uint32_t x) {
     x ^= x >> 16;
     x *= 0x7feb352dU;
@@ -49,13 +45,6 @@ std::uint32_t mix32(std::uint32_t x) {
     x *= 0x846ca68bU;
     x ^= x >> 16;
     return x;
-}
-
-std::uint32_t name_seed(const std::string& s) {
-    std::uint32_t h = 2166136261u;
-    for (unsigned char c : s)
-        h = (h ^ c) * 16777619u;
-    return h;
 }
 
 } // namespace
@@ -137,6 +126,53 @@ std::optional<Scene> scene_from_json(const json::Value& v, const std::string& ba
         }
         std::stable_sort(g.states.begin(), g.states.end(),
                          [](const RigCue& a, const RigCue& b) { return a.frame < b.frame; });
+        g.hair_style = r["hair_style"].str("cap");
+        if (g.hair_style != "cap" && g.hair_style != "swoop" && g.hair_style != "bob" && g.hair_style != "spiky" &&
+            g.hair_style != "bald") {
+            fail(error, "rig " + g.name + ": hair_style is cap, swoop, bob, spiky or bald");
+            return std::nullopt;
+        }
+        g.lashes = r["lashes"].as_bool();
+        g.lips = colour_or(r["lips"], g.lips);
+        if (!r["mood"].str().empty()) {
+            const auto m = emotion_from_name(r["mood"].str());
+            if (!m) {
+                fail(error, "rig " + g.name + ": no emotion called \"" + r["mood"].str() + "\"");
+                return std::nullopt;
+            }
+            g.mood = *m == Emotion::Mood ? Emotion::Neutral : *m;
+        }
+        g.mood_level = num(r["mood_level"], g.mood_level, 0, 1.5);
+        g.energy = num(r["energy"], g.energy, 0.05, 3);
+        for (const auto& c : r["emotions"].items()) {
+            const auto e = emotion_from_name(c["emotion"].str());
+            if (!e) {
+                fail(error, "rig " + g.name + ": no emotion called \"" + c["emotion"].str() + "\"");
+                return std::nullopt;
+            }
+            EmotionCue cue;
+            cue.frame = std::uint64_t(std::max<std::int64_t>(0, c["frame"].as_int(0)));
+            cue.emotion = *e;
+            cue.intensity = num(c["intensity"], 1.0, 0, 1.5);
+            cue.ease_frames = std::uint32_t(std::clamp<std::int64_t>(c["ease"].as_int(0), 0, 100000));
+            g.emotions.push_back(cue);
+        }
+        std::stable_sort(g.emotions.begin(), g.emotions.end(),
+                         [](const EmotionCue& a, const EmotionCue& b) { return a.frame < b.frame; });
+        for (const auto& c : r["gestures"].items()) {
+            const auto ge = gesture_from_name(c["gesture"].str());
+            if (!ge) {
+                fail(error, "rig " + g.name + ": no gesture called \"" + c["gesture"].str() + "\"");
+                return std::nullopt;
+            }
+            GestureCue cue;
+            cue.frame = std::uint64_t(std::max<std::int64_t>(0, c["frame"].as_int(0)));
+            cue.gesture = *ge;
+            cue.frames = std::uint32_t(std::clamp<std::int64_t>(c["frames"].as_int(0), 0, 100000));
+            g.gestures.push_back(cue);
+        }
+        std::stable_sort(g.gestures.begin(), g.gestures.end(),
+                         [](const GestureCue& a, const GestureCue& b) { return a.frame < b.frame; });
         s.rigs.push_back(std::move(g));
     }
     for (const auto& c : v["cameras"].items()) {
@@ -280,6 +316,39 @@ json::Value scene_to_json(const Scene& s) {
             }
             g["states"] = std::move(st);
         }
+        g["hair_style"] = r.hair_style;
+        if (r.lashes)
+            g["lashes"] = true;
+        if (r.lips.a)
+            g["lips"] = colour_json(r.lips);
+        g["mood"] = emotion_name(r.mood);
+        g["mood_level"] = r.mood_level;
+        g["energy"] = r.energy;
+        if (!r.emotions.empty()) {
+            json::Value em = json::Value::array();
+            for (const EmotionCue& c : r.emotions) {
+                json::Value e = json::Value::object();
+                e["frame"] = std::int64_t(c.frame);
+                e["emotion"] = emotion_name(c.emotion);
+                e["intensity"] = c.intensity;
+                if (c.ease_frames)
+                    e["ease"] = std::int64_t(c.ease_frames);
+                em.push(std::move(e));
+            }
+            g["emotions"] = std::move(em);
+        }
+        if (!r.gestures.empty()) {
+            json::Value ge = json::Value::array();
+            for (const GestureCue& c : r.gestures) {
+                json::Value e = json::Value::object();
+                e["frame"] = std::int64_t(c.frame);
+                e["gesture"] = gesture_name(c.gesture);
+                if (c.frames)
+                    e["frames"] = std::int64_t(c.frames);
+                ge.push(std::move(e));
+            }
+            g["gestures"] = std::move(ge);
+        }
         rigs.push(std::move(g));
     }
     v["rigs"] = std::move(rigs);
@@ -409,12 +478,6 @@ RigState Rig::state_at(std::uint64_t frame) const noexcept {
     return st;
 }
 
-struct Compositor::Pose {
-    double cx = 0, by = 0, u = 1, bob = 0, blink = 0, look = 0;
-    LipFrame lip;
-    RigState state = RigState::Talking;
-};
-
 Compositor::Compositor(Scene scene, const std::map<std::string, std::shared_ptr<const WavClip>>& stems)
     : scene_(std::move(scene)) {
     for (const Rig& r : scene_.rigs) {
@@ -457,6 +520,7 @@ Compositor::Compositor(Scene scene, const std::map<std::string, std::shared_ptr<
         cg_ = std::make_unique<cg::Renderer>();
         cg_layer_ = Image(W, H);
     }
+    perf_ = std::make_unique<Performance>(scene_, lips_, meter_);
 }
 
 Compositor::~Compositor() = default;
@@ -504,104 +568,14 @@ void Compositor::draw_monitor(Image& img, std::uint64_t frame) const {
     }
 }
 
-Compositor::Pose Compositor::pose(std::size_t rig, std::uint64_t frame) const {
-    const Rig& r = scene_.rigs[rig];
-    Pose p;
-    p.u = scene_.height / 1080.0 * r.scale;
-    p.cx = r.x * scene_.width;
-    p.by = r.y * scene_.height;
-    p.lip = lips_[rig].at(frame);
-    p.state = r.state_at(frame);
-    if (p.state != RigState::Talking)
-        p.lip = LipFrame{}; // listening: the mouth rests, whatever the stem says
-    const double fps = double(scene_.fps_num) / scene_.fps_den;
-    const std::uint32_t seed = name_seed(r.name);
-    const double t = double(frame) / fps;
-    p.bob = std::sin(t * 1.6 + (seed % 628) / 100.0) * 3 * p.u - p.lip.open * 5 * p.u;
-    // Blinks: one every 2.5 to 5 s, at frames set by the rig's name.
-    const std::uint64_t span = std::uint64_t(fps * 2.5) + 1;
-    const std::uint64_t slot = frame / span;
-    const std::uint64_t at = slot * span + mix32(seed ^ std::uint32_t(slot)) % (span / 2 + 1);
-    const double blink_len = std::max(3.0, fps * 0.12);
-    if (frame >= at && double(frame - at) < blink_len) {
-        const double k = double(frame - at) / blink_len;
-        p.blink = 1.0 - std::fabs(k * 2 - 1);
-    }
-    p.look = (r.look_left ? -1 : 1) * (5 + 2 * std::sin(t * 0.7 + seed % 7)) * p.u;
-    return p;
-}
-
 LipFrame Compositor::lips(std::size_t rig, std::uint64_t frame) const { return lips_.at(rig).at(frame); }
 
-namespace {
-
-struct Mouth {
-    double w, h;
-};
-
-Mouth mouth_size(const LipFrame& l, double u) {
-    switch (l.shape) {
-    case Viseme::Rest: return {50 * u, 6 * u};
-    case Viseme::Small: return {44 * u, (10 + l.open * 20) * u};
-    case Viseme::Open: return {56 * u, (14 + l.open * 40) * u};
-    case Viseme::Wide: return {72 * u, (10 + l.open * 26) * u};
-    case Viseme::Round: return {34 * u, (18 + l.open * 34) * u};
-    }
-    return {50 * u, 6 * u};
-}
-
-} // namespace
-
 std::array<double, 4> Compositor::mouth_box(std::size_t rig, std::uint64_t frame) const {
-    const Pose p = pose(rig, frame);
-    const Mouth m = mouth_size(p.lip, p.u);
-    const double hy = p.by - 110 * p.u + p.bob;
-    return {p.cx - m.w / 2, hy + 45 * p.u - m.h / 2, m.w, m.h};
+    return puppet_mouth_box(scene_, scene_.rigs.at(rig), perf_->pose(rig, frame));
 }
 
 void Compositor::draw_rig(Image& img, std::size_t rig, std::uint64_t frame) const {
-    const Rig& r = scene_.rigs[rig];
-    const Pose p = pose(rig, frame);
-    const double u = p.u, cx = p.cx, by = p.by;
-    const double hy = by - 110 * u + p.bob;
-    draw::fill_ellipse(img, cx, by + 230 * u, 130 * u, 20 * u, {0, 0, 0, 90});
-    draw::fill_round_rect(img, cx - 115 * u, by + 10 * u, 230 * u, 280 * u, 70 * u, r.shirt);
-    draw::fill_round_rect(img, cx - 30 * u, by + 6 * u, 60 * u, 46 * u, 14 * u, r.accent);
-    draw::fill_round_rect(img, cx - 24 * u, by - 24 * u + p.bob * 0.5, 48 * u, 44 * u, 10 * u, darker(r.skin, 12));
-    draw::fill_ellipse(img, cx - 85 * u, hy + 4 * u, 14 * u, 22 * u, darker(r.skin, 6));
-    draw::fill_ellipse(img, cx + 85 * u, hy + 4 * u, 14 * u, 22 * u, darker(r.skin, 6));
-    if (r.head == "square")
-        draw::fill_round_rect(img, cx - 86 * u, hy - 100 * u, 172 * u, 200 * u, 44 * u, r.skin);
-    else
-        draw::fill_ellipse(img, cx, hy, 86 * u, 100 * u, r.skin);
-    draw::fill_ellipse(img, cx, hy - 66 * u, 92 * u, 50 * u, r.hair);
-    // Eyes, with lids that close on a blink, looking toward the other host.
-    const double open_eye = 1.0 - p.blink;
-    const bool surprised = p.state == RigState::ListeningSurprised;
-    const bool annoyed = p.state == RigState::ListeningAnnoyed;
-    const double eye_h = surprised ? 19 : annoyed ? 10 : 14;
-    for (int side : {-1, 1}) {
-        const double ex = cx + side * 32 * u;
-        draw::fill_ellipse(img, ex, hy - 14 * u, 18 * u, eye_h * u * open_eye + 0.5, {250, 250, 245, 255});
-        draw::fill_ellipse(img, ex + p.look, hy - 13 * u, 8 * u, 8 * u * open_eye + 0.25, r.eyes);
-        const Colour brow = darker(r.hair, 10);
-        if (annoyed) {
-            // Brows pulled down toward the nose: two steps, the inner one lower.
-            draw::fill_round_rect(img, ex - side * 2 * u - 10 * u, hy - 30 * u, 20 * u, 7 * u, 3 * u, brow);
-            draw::fill_round_rect(img, ex + side * 12 * u - 10 * u, hy - 36 * u, 20 * u, 7 * u, 3 * u, brow);
-        } else {
-            const double lift = surprised ? 56 : 40 + p.lip.open * 6;
-            draw::fill_round_rect(img, ex - 20 * u, hy - lift * u, 40 * u, 7 * u, 3 * u, brow);
-        }
-    }
-    // The mouth, from the voice.
-    const Mouth m = mouth_size(p.lip, u);
-    const double my = hy + 45 * u;
-    draw::fill_ellipse(img, cx, my, m.w / 2, m.h / 2, {90, 20, 34, 255});
-    if (p.lip.shape == Viseme::Open || p.lip.shape == Viseme::Wide)
-        draw::fill_round_rect(img, cx - m.w * 0.32, my - m.h / 2 + 1, m.w * 0.64, m.h * 0.22, 2 * u, {245, 245, 240, 255});
-    if (p.lip.shape == Viseme::Open || p.lip.shape == Viseme::Round)
-        draw::fill_ellipse(img, cx, my + m.h * 0.22, m.w * 0.25, m.h * 0.18, {200, 70, 90, 255});
+    draw_puppet(img, scene_, scene_.rigs[rig], perf_->pose(rig, frame));
 }
 
 void Compositor::draw_shader(Image& img, std::uint64_t frame) {

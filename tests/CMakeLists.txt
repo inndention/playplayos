@@ -206,6 +206,10 @@ if(NOT PLAYPLAY_SANITIZE)
   set_tests_properties(nhtv_render_30s PROPERTIES TIMEOUT 600)
 endif()
 
+add_executable(test_puppet test_puppet.cpp)
+target_link_libraries(test_puppet PRIVATE playplay::show playplay_warnings)
+add_test(NAME test_puppet COMMAND test_puppet)
+
 add_executable(test_callin test_callin.cpp)
 target_link_libraries(test_callin PRIVATE playplay::show playplay_warnings)
 add_test(NAME test_callin COMMAND test_callin)

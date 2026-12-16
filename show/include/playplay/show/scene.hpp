@@ -13,6 +13,7 @@
 #include "playplay/cg/cg.hpp"
 #include "playplay/edit/json.hpp"
 #include "playplay/gfx/image.hpp"
+#include "playplay/show/expression.hpp"
 #include "playplay/show/lipsync.hpp"
 #include "playplay/show/wav.hpp"
 
@@ -65,7 +66,15 @@ struct Rig {
         accent{240, 200, 60, 255}, eyes{40, 30, 20, 255};
     std::string head = "round"; ///< round or square
     bool look_left = false;     ///< faces left (the rig on the right)
+    std::string hair_style = "cap"; ///< cap, swoop, bob, spiky or bald
+    bool lashes = false;        ///< lashes at the eyes' outer corners
+    gfx::Colour lips{0, 0, 0, 0}; ///< the lips' colour (clear = from the skin)
+    Emotion mood = Emotion::Neutral; ///< how they are when nothing's cued
+    double mood_level = 0.5;    ///< and how strongly (0 to 1.5)
+    double energy = 1.0;        ///< how much they move (0.2 still to 2 lively)
     std::vector<RigCue> states; ///< from each cue's frame on, in frame order
+    std::vector<EmotionCue> emotions; ///< in frame order
+    std::vector<GestureCue> gestures; ///< in frame order
     RigState state_at(std::uint64_t frame) const noexcept;
 };
 
@@ -118,6 +127,8 @@ json::Value scene_to_json(const Scene& s);
 /// third, 30 s at 1080p60.
 Scene sample_scene();
 
+class Performance;
+
 /// Draws frames of a scene.
 class Compositor {
   public:
@@ -138,8 +149,6 @@ class Compositor {
     std::array<double, 4> mouth_box(std::size_t rig, std::uint64_t frame) const;
 
   private:
-    struct Pose;
-    Pose pose(std::size_t rig, std::uint64_t frame) const;
     void draw_set(gfx::Image& img) const;
     void draw_monitor(gfx::Image& img, std::uint64_t frame) const;
     void draw_rig(gfx::Image& img, std::size_t rig, std::uint64_t frame) const;
@@ -154,6 +163,7 @@ class Compositor {
     gfx::Image set_cache_, monitor_image_, cg_layer_;
     std::vector<std::uint16_t> vig_row_, vig_col_;
     std::unique_ptr<cg::Renderer> cg_;
+    std::unique_ptr<Performance> perf_;
 };
 
 /// FNV-1a over an image's pixels, for checking that renders match.

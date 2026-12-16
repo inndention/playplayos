@@ -300,7 +300,10 @@ int main() {
             c.render(20, annoyed);
             c.render(40, surprised);
             CHECK(annoyed.px.size() == surprised.px.size() && annoyed.px != surprised.px); // the brows and eyes
-            CHECK(c.mouth_box(0, 20)[3] == c.mouth_box(0, 40)[3]);
+            // While listening the mouth doesn't follow the voice: it matches the same scene with no voice.
+            Compositor quiet(*sc, {});
+            CHECK(std::fabs(c.mouth_box(0, 20)[3] - quiet.mouth_box(0, 20)[3]) < 0.5);
+            CHECK(std::fabs(c.mouth_box(0, 40)[3] - quiet.mouth_box(0, 40)[3]) < 0.5);
         }
         auto bad = json::parse(R"({"rigs":[{"name":"gary","states":[{"frame":1,"state":"asleep"}]}]})");
         CHECK(!scene_from_json(*bad, ".", &err) && err.find("asleep") != std::string::npos);

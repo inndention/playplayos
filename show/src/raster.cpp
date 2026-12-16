@@ -163,6 +163,115 @@ void fill_round_rect(Image& img, double x, double y, double w, double h, double 
     });
 }
 
+void fill_polygon(Image& img, const std::vector<Pt>& outline, Colour c) {
+    fill_polygons(img, std::vector<std::vector<Pt>>{outline}, c);
+}
+
+void fill_polygons(Image& img, const std::vector<std::vector<Pt>>& outlines, Colour c) {
+    if (c.a == 0 || img.width == 0 || img.height == 0)
+        return;
+    struct Edge {
+        double y0, y1, x0, dxdy;
+        int dir;
+    };
+    std::vector<Edge> edges;
+    double ymin = 1e300, ymax = -1e300, xmin = 1e300, xmax = -1e300;
+    for (const auto& o : outlines) {
+        const std::size_t n = o.size();
+        if (n < 3)
+            continue;
+        for (std::size_t i = 0; i < n; ++i) {
+            const Pt a = o[i], b = o[(i + 1) % n];
+            if (!std::isfinite(a.x) || !std::isfinite(a.y) || !std::isfinite(b.x) || !std::isfinite(b.y))
+                return;
+            xmin = std::min(xmin, a.x);
+            xmax = std::max(xmax, a.x);
+            if (a.y == b.y)
+                continue;
+            const bool down = a.y < b.y;
+            const Pt p = down ? a : b, q = down ? b : a;
+            edges.push_back({p.y, q.y, p.x, (q.x - p.x) / (q.y - p.y), down ? 1 : -1});
+            ymin = std::min(ymin, p.y);
+            ymax = std::max(ymax, q.y);
+        }
+    }
+    if (edges.empty())
+        return;
+    const int W = int(img.width);
+    const int iy0 = std::max(0, int(std::floor(ymin))), iy1 = std::min(int(img.height), int(std::ceil(ymax)));
+    const int bx0 = std::max(0, int(std::floor(xmin)) - 1), bx1 = std::min(W, int(std::ceil(xmax)) + 1);
+    if (iy0 >= iy1 || bx0 >= bx1)
+        return;
+    std::sort(edges.begin(), edges.end(), [](const Edge& a, const Edge& b) { return a.y0 < b.y0; });
+    const std::uint8_t solid[4] = {std::uint8_t((c.b * c.a + 127) / 255), std::uint8_t((c.g * c.a + 127) / 255),
+                                   std::uint8_t((c.r * c.a + 127) / 255), c.a};
+    std::vector<std::uint8_t> cov(std::size_t(bx1 - bx0));
+    std::vector<std::size_t> active;
+    std::vector<std::pair<double, int>> xs;
+    std::size_t next = 0;
+    const int s_lo = bx0 * 4, s_hi = bx1 * 4; // the sample columns in reach
+    for (int y = iy0; y < iy1; ++y) {
+        std::fill(cov.begin(), cov.end(), std::uint8_t(0));
+        bool any = false;
+        for (int i = 0; i < 4; ++i) {
+            const double ys = y + (i + 0.5) / 4.0;
+            while (next < edges.size() && edges[next].y0 <= ys)
+                active.push_back(next++);
+            xs.clear();
+            for (std::size_t k = 0; k < active.size();) {
+                const Edge& e = edges[active[k]];
+                if (e.y1 <= ys) {
+                    active[k] = active.back();
+                    active.pop_back();
+                    continue;
+                }
+                if (e.y0 <= ys)
+                    xs.push_back({e.x0 + (ys - e.y0) * e.dxdy, e.dir});
+                ++k;
+            }
+            if (xs.size() < 2)
+                continue;
+            std::sort(xs.begin(), xs.end());
+            int wind = 0;
+            double from = 0;
+            for (const auto& [x, d] : xs) {
+                const int before = wind;
+                wind += d;
+                if (before == 0 && wind != 0) {
+                    from = x;
+                } else if (before != 0 && wind == 0) {
+                    // Sample columns s (at (s + 0.5) / 4) with from <= s < x.
+                    int a = int(std::ceil(from * 4 - 0.5)), b = int(std::ceil(x * 4 - 0.5));
+                    a = std::max(a, s_lo);
+                    b = std::min(b, s_hi);
+                    if (a >= b)
+                        continue;
+                    any = true;
+                    int s = a;
+                    for (; s < b && (s & 3); ++s)
+                        ++cov[std::size_t((s >> 2) - bx0)];
+                    for (; s + 4 <= b; s += 4)
+                        cov[std::size_t((s >> 2) - bx0)] = std::uint8_t(cov[std::size_t((s >> 2) - bx0)] + 4);
+                    for (; s < b; ++s)
+                        ++cov[std::size_t((s >> 2) - bx0)];
+                }
+            }
+        }
+        if (!any)
+            continue;
+        std::uint8_t* row = img.row(std::uint32_t(y));
+        for (int x = bx0; x < bx1; ++x) {
+            const std::uint32_t k = std::min<std::uint32_t>(16, cov[std::size_t(x - bx0)]);
+            if (k == 0)
+                continue;
+            if (k == 16 && c.a == 255)
+                std::copy(solid, solid + 4, row + std::size_t(x) * 4);
+            else
+                blend(row + std::size_t(x) * 4, c, k);
+        }
+    }
+}
+
 void over(Image& dst, const Image& src) {
     if (dst.width != src.width || dst.height != src.height)
         return;
