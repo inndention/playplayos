@@ -10,6 +10,7 @@
 #include "playplay/sched/sched.hpp"
 #include "playplay/spot/spot.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <filesystem>
