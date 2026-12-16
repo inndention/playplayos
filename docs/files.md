@@ -33,6 +33,7 @@ the schedule's library and Star Edit.
 | Open in Star Edit | Puts the files in Star Edit's media list and brings Star Edit up |
 | Watch for new files | Watches the mesh drop box (or `Media/Incoming`) and ingests each new video or sound file once it has stopped growing |
 | Copy here | Copies files from the node being looked at into the media folder |
+| Keep in sync here | Keeps the folder being looked at on another node (or the picked folder) copied into `media/NODE/FOLDER`; the mesh service checks it every 5 minutes, copies new files in and never removes anything (see [the mesh](mesh.md#keeping-media-in-step)) |
 | Send to / Send | Picks a node, then sends the files into its drop box |
 | New folder / Rename | Use the name box; Enter there renames the one picked item, or makes a folder when nothing is picked |
 | To trash | Moves items into a `.trash` folder (beside the media folder, or in home); nothing is ever deleted |

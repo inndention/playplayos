@@ -113,6 +113,11 @@ class Files {
     void copy_here();
     /// Sends the picked local files into a node's drop box.
     void send_to(const Place& node);
+    /// Keeps the picked folder (or the one being looked at) on the node being
+    /// looked at copied into the media folder here, by adding a sync rule to
+    /// the mesh config. The mesh service runs it every few minutes; new files
+    /// are copied in, nothing here is ever removed.
+    bool keep_in_sync(int every_s = 300);
 
     std::vector<Transfer> transfers() const;
     /// Assets that finished ingest, for the library (taken once).
@@ -145,6 +150,7 @@ class Files {
     FilesSetup setup_;
     std::string home_, media_;
     mesh::Config mesh_;
+    std::string mesh_path_;
     bool mesh_ok_ = false;
     std::vector<Place> nodes_;
 

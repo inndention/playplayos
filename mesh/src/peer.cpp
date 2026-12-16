@@ -738,6 +738,12 @@ struct Peer::Impl {
             f["name"] = utf8(p.filename().string());
             f["size"] = static_cast<std::int64_t>(ec ? 0 : sz);
             total += ec ? 0 : static_cast<std::int64_t>(sz);
+            const auto mt = fs::last_write_time(p, ec);
+            if (!ec)
+                f["mtimeMs"] = static_cast<std::int64_t>(
+                    std::chrono::duration_cast<std::chrono::milliseconds>(
+                        std::chrono::file_clock::to_sys(mt).time_since_epoch())
+                        .count());
             ++count;
             files.push(std::move(f));
         };

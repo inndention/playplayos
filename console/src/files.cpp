@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The PlayPlay OS authors
 #include "files.hpp"
 
+#include "playplay/console/settings.hpp"
 #include "playplay/edit/probe.hpp"
 
 #include <algorithm>
@@ -134,6 +135,7 @@ Files::Files(FilesSetup s) : setup_(std::move(s)) {
     fs::create_directories(media_ + "/Incoming", ec);
     std::string cfg = setup_.mesh_config.empty() ? "/var/lib/playplay/mesh.conf" : setup_.mesh_config;
     std::string why;
+    mesh_path_ = cfg;
     if (auto c = mesh::load_config(cfg, &why)) {
         mesh_ = mesh::resolved(std::move(*c));
         mesh_ok_ = true;
@@ -590,6 +592,74 @@ void Files::copy_here() {
     }
     status = n ? "Copying " + std::to_string(n) + (n == 1 ? " file" : " files") + " into " + media_
                : "Pick files to copy first";
+}
+
+bool Files::keep_in_sync(int every_s) {
+    if (!place_.mesh() || place_.relay) {
+        status = place_.relay ? place_.name + " is reachable only through the bridge, so it can't be synced from here"
+                              : "Open a folder on another node first";
+        return false;
+    }
+    std::string folder = dir_, leaf;
+    for (const auto& r : picked_rows())
+        if (r.dir) {
+            folder = r.path;
+            break;
+        }
+    if (folder.empty()) {
+        status = "Open or pick a folder on " + place_.name + " first";
+        return false;
+    }
+    {
+        std::string f = folder;
+        while (!f.empty() && (f.back() == '/' || f.back() == '\\'))
+            f.pop_back();
+        const auto cut = f.find_last_of("/\\");
+        leaf = cut == std::string::npos ? f : f.substr(cut + 1);
+    }
+    auto plain = [](const std::string& s) {
+        std::string o;
+        for (char c : s)
+            o += std::isalnum(static_cast<unsigned char>(c)) || c == '-' || c == '_' || c == ' ' ? c : '_';
+        while (!o.empty() && o.back() == ' ')
+            o.pop_back();
+        return o.empty() ? std::string("folder") : o;
+    };
+    if (folder.find('|') != std::string::npos) {
+        status = "That folder's name has a | in it, which a sync rule can't hold";
+        return false;
+    }
+    mesh::SyncRule r;
+    r.name = plain(place_.name) + " - " + plain(leaf);
+    if (r.name.size() > 64)
+        r.name.resize(64);
+    r.peer = place_.peer;
+    r.remote = folder;
+    r.local = (fs::path(media_) / plain(place_.name) / plain(leaf)).string();
+    r.every_s = every_s;
+    // The files must land in a writable share, or the mesh service would
+    // refuse the whole config.
+    const mesh::Shares shares(mesh_.shares);
+    if (!mesh_ok_ || !shares.resolve(media_, true)) {
+        status = "The media folder isn't a writable mesh share, so synced files would have nowhere to land. "
+                 "Add it as a writable share in the mesh config first.";
+        return false;
+    }
+    std::string err;
+    for (const auto& s : mesh_.syncs)
+        if (s.name == r.name) {
+            status = place_.name + "'s " + leaf + " is already kept in sync here";
+            return false;
+        }
+    const std::string line = mesh::sync_line(r);
+    if (!mesh::parse_sync(line, &err) || !add_conf_line(mesh_path_, "sync", line, &err)) {
+        status = "Couldn't add the sync: " + err;
+        return false;
+    }
+    mesh_.syncs.push_back(r);
+    status = "Keeping " + place_.name + "'s " + leaf + " in sync into " + r.local +
+             " every " + std::to_string(every_s / 60) + " minutes. New files are copied in; nothing here is removed.";
+    return true;
 }
 
 void Files::send_to(const Place& node) {

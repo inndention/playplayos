@@ -6,7 +6,7 @@
 # mesh's bridge and checked in with the fleet hub. Uses Star Edit's JSON and
 # HTTP client.
 find_package(Threads REQUIRED)
-add_library(playplay_mesh src/config.cpp src/peer.cpp src/agent.cpp src/client.cpp)
+add_library(playplay_mesh src/config.cpp src/peer.cpp src/agent.cpp src/client.cpp src/connect.cpp)
 add_library(playplay::mesh ALIAS playplay_mesh)
 target_include_directories(playplay_mesh PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)

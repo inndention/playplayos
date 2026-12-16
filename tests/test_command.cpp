@@ -275,7 +275,8 @@ int main() {
         Actions& a = dk.actions();
         for (const char* n : {"console.state", "window.open", "switcher.take", "graphics.lower_third",
                               "graphics.crawl", "schedule.week", "edit.status", "spot.status", "files.list",
-                              "mesh.nodes", "settings.set", "alert.raise", "automation.add"})
+                              "mesh.nodes", "mesh.nearby", "mesh.syncs", "mesh.sync_now", "settings.set", "alert.raise",
+                              "automation.add"})
             CHECK(a.has(n));
         State st;
         st.sources = {"Bars", "Camera 1", "Web"};

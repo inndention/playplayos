@@ -67,20 +67,71 @@ dropbox = /var/lib/playplay/media
 port = 8899
 # Nodes the Files window should list even without the bridge
 node = Studio B:http://192.0.2.31:8899
+# Folders on other nodes kept copied into a folder here (see below)
+sync = Studio B promos | http://192.0.2.31:8899 | D:\Promos | /var/lib/playplay/media/Studio B/Promos | every=300 | types=mp4,mov | changed=keep
 ```
 
 Other keys: `listen` (default `0.0.0.0`), `node_id`, `announce_s` (5),
 `index_s` (300), `checkin_s` (3600), `index_cap` (50000), `spool` (unfinished
 uploads), `state` (`/run/playplay-mesh/state.json`), `role`.
 
+The service notices when this file changes and starts again with it, and
+`playplay-meshd.path` starts it the moment the file first appears, so
+saving in Settings needs no restart.
+
 `playplay-mesh check` says whether the config is good enough to start, and
 `playplay-mesh status` shows whether the bridge and the hub were reached,
 how many files are indexed, and how much went in and out.
+
+## Joining in one step
+
+**Nearby boxes.** Every PlayPlay box says hello on its local network: a small
+UDP broadcast to port 8898 every 5 seconds with its node id, name, peer port
+and OS version, and whether it is on a mesh. It never carries the token or
+any address it knows of. Other boxes list what they hear in Settings under
+NEARBY BOXES, and **Add** puts one in the config as a `node` line, so it
+shows in Files. `beacon = off` stops both saying hello and listening, and
+`beacon_port` moves it.
+
+**Join code.** On a box already on the mesh, Settings **Show join code** (or
+`playplay-mesh code`) gives one string, `PPMESH1-...`, holding the bridge,
+the hub and the token. Pasting it into **Join** on the new box fills all
+three. The code is as secret as the token: it is shown for 30 seconds, never
+logged, and the assistant can't read it.
+
+## Keeping media in step
+
+A `sync` line keeps a folder on another node copied into a folder here:
+
+```
+sync = NAME | http://HOST:PORT | FOLDER THERE | FOLDER HERE [| every=SECONDS] [| types=mp4,mov] [| changed=keep|replace]
+```
+
+- The folder here must be inside a writable share, or the service refuses
+  the config. It is made if missing.
+- Every `every` seconds (300 by default, 30 to 86400) the service lists the
+  folder there (hidden files left out) and copies in each file that is new
+  here, through a `.part` file so a half copy never looks finished.
+- A file whose size changed there is reported and left alone with
+  `changed=keep` (the default). With `changed=replace` the new copy comes in
+  beside it first, then the old one moves to the share's `.trash` folder.
+- A file that is gone there stays here. A sync never removes anything.
+- `types` keeps only those extensions.
+
+The Files window's **Keep in sync here** adds a rule for the folder being
+looked at on another node, landing in `media/NODE/FOLDER`. Settings shows
+how each rule's last pass went and has **Sync now**. The assistant can read
+the rules (`mesh.syncs`), see nearby boxes (`mesh.nearby`) and ask for a
+pass now (`mesh.sync_now`), but it can't add rules, nodes or codes: those
+change the mesh config, which only the operator does.
 
 ## Commands
 
 ```
 playplay-mesh nodes                                  # the mesh's nodes, from the bridge
+playplay-mesh nearby                                 # PlayPlay boxes saying hello on this network
+playplay-mesh code                                   # this mesh's join code (secret)
+playplay-mesh sync                                   # run every sync rule once now
 playplay-mesh browse http://192.0.2.31:8899 media    # a folder on another node
 playplay-mesh pull http://192.0.2.31:8899 'D:\Clips\open.mp4' /var/lib/playplay/media/open.mp4
 playplay-mesh push http://192.0.2.31:8899 /var/lib/playplay/Spots/bakery.mp4 'D:\Dropbox' --conflict skip

@@ -27,6 +27,10 @@ std::string read_private(const std::string& path);
 /// comments; an empty value takes the line out. The file is written mode 600.
 bool set_conf_value(const std::string& path, const std::string& key, const std::string& value,
                     std::string* error = nullptr);
+/// Adds a `key = value` line for a key that may appear many times (a mesh
+/// node, a sync rule), unless the same line is already there.
+bool add_conf_line(const std::string& path, const std::string& key, const std::string& value,
+                   std::string* error = nullptr);
 /// The value of `key` in such a file ("" when absent). Reads private files only
 /// when `secret` is set.
 std::string conf_value(const std::string& path, const std::string& key, bool secret = false);

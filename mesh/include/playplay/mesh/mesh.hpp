@@ -44,6 +44,19 @@ struct Node {
     std::string url; ///< http://host:port
 };
 
+/// A folder on another node kept copied into a folder here.
+/// `sync = NAME | PEER | REMOTE_FOLDER | LOCAL_FOLDER [| every=SECONDS]
+///        [| types=mp4,mov] [| changed=keep|replace]`
+struct SyncRule {
+    std::string name;
+    std::string peer;   ///< http://host:port
+    std::string remote; ///< folder on the peer, as it names it
+    std::string local;  ///< folder on this box, inside a writable share
+    int every_s = 300;
+    std::vector<std::string> types; ///< lower-case extensions without the dot; empty = every file
+    bool replace = false; ///< a file whose size changed there: replace (old copy to .trash) or keep
+};
+
 struct Config {
     std::string node_id;   ///< stable id; empty = made from the machine id
     std::string name;      ///< the node's name on the mesh; empty = the host name
@@ -63,7 +76,15 @@ struct Config {
     std::size_t index_cap = 50000;
     std::string version;   ///< the OS version, for the check-in
     std::string role = "playplay-os";
+    std::vector<SyncRule> syncs;
+    bool beacon = true;    ///< say "here I am" on the local network
+    int beacon_port = 8898;
 };
+
+/// One `sync = ...` value, read; null with a reason when it can't be.
+std::optional<SyncRule> parse_sync(std::string_view value, std::string* error = nullptr);
+/// The rule written back as a config value.
+std::string sync_line(const SyncRule& r);
 
 /// Reads the config. `key = value` lines, `#` comments, and one
 /// `share = NAME:PATH[:rw]` line per share. A file that holds a token and

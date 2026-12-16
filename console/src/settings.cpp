@@ -327,6 +327,29 @@ bool set_conf_value(const std::string& path, const std::string& key, const std::
     return write_private(path, out, error);
 }
 
+bool add_conf_line(const std::string& path, const std::string& key, const std::string& value, std::string* error) {
+    if (key.empty() || value.empty() || key.find_first_of("=\n") != std::string::npos ||
+        value.find('\n') != std::string::npos) {
+        if (error)
+            *error = "a setting can't be empty or hold a line break";
+        return false;
+    }
+    std::string text = read_file(path);
+    std::istringstream in(text);
+    std::string line;
+    while (std::getline(in, line)) {
+        const std::string t = trim(line);
+        const auto eq = t.find('=');
+        if (!t.empty() && t[0] != '#' && eq != std::string::npos && trim(t.substr(0, eq)) == key &&
+            trim(t.substr(eq + 1)) == trim(value))
+            return true;
+    }
+    if (!text.empty() && text.back() != '\n')
+        text += '\n';
+    text += key + " = " + value + "\n";
+    return write_private(path, text, error);
+}
+
 std::string conf_value(const std::string& path, const std::string& key, bool secret) {
     std::istringstream in(secret ? read_private(path) : read_file(path));
     std::string line;

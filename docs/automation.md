@@ -130,6 +130,10 @@ the assistant can neither read nor change it.
   that raise an alert.
 - **Mesh**: this box's name, the bridge and hub it checks in with, and the
   shared token, written to `mesh.conf` (mode 600). Empty boxes leave the saved
-  value alone. The mesh service reads them when it next starts.
+  value alone. The mesh service starts again with them by itself. **Join**
+  takes a join code from a box already on the mesh and fills the bridge, hub
+  and token at once; **Show join code** shows this box's code for 30 seconds.
+  Nearby PlayPlay boxes are listed with an **Add** button each, and each sync
+  rule's last pass is shown with **Sync now** (see [the mesh](mesh.md)).
 - **API**: **New token** makes a new API token at once; the old one stops
   working, and `playplayctl` picks up the new one from the same file.

@@ -134,6 +134,25 @@ std::optional<Config> parse_config(std::string_view text, std::string* error) {
             if (nd.url.rfind("http://", 0) != 0 && nd.url.rfind("https://", 0) != 0)
                 return fail("a node's address must start with http://");
             c.nodes.push_back(std::move(nd));
+        } else if (k == "sync") {
+            std::string why;
+            auto r = parse_sync(v, &why);
+            if (!r)
+                return fail(why);
+            for (const auto& o : c.syncs)
+                if (o.name == r->name)
+                    return fail("two syncs are called " + r->name);
+            c.syncs.push_back(std::move(*r));
+        } else if (k == "beacon") {
+            if (v == "on" || v == "yes" || v == "true")
+                c.beacon = true;
+            else if (v == "off" || v == "no" || v == "false")
+                c.beacon = false;
+            else
+                return fail("beacon = on or off");
+        } else if (k == "beacon_port") {
+            if (!to_int(v, 1, 65535, c.beacon_port))
+                return fail("beacon_port must be 1 to 65535");
         } else if (k == "share") {
             // NAME:PATH[:rw]
             auto a = v.find(':');
@@ -161,6 +180,85 @@ std::optional<Config> parse_config(std::string_view text, std::string* error) {
             return fail("unknown key " + k);
     }
     return c;
+}
+
+std::optional<SyncRule> parse_sync(std::string_view value, std::string* error) {
+    auto fail = [&](const std::string& why) -> std::optional<SyncRule> {
+        if (error)
+            *error = why;
+        return std::nullopt;
+    };
+    std::vector<std::string> parts;
+    std::string cur;
+    for (char ch : value) {
+        if (ch == '|') {
+            parts.push_back(trim(cur));
+            cur.clear();
+        } else {
+            cur += ch;
+        }
+    }
+    parts.push_back(trim(cur));
+    if (parts.size() < 4)
+        return fail("sync = NAME | http://host:port | REMOTE_FOLDER | LOCAL_FOLDER [| every=300] [| types=mp4,mov] "
+                    "[| changed=keep|replace]");
+    SyncRule r;
+    r.name = parts[0];
+    r.peer = parts[1];
+    r.remote = parts[2];
+    r.local = parts[3];
+    if (r.name.empty() || r.name.size() > 64)
+        return fail("a sync needs a name of 1 to 64 characters");
+    if (r.peer.rfind("http://", 0) != 0 && r.peer.rfind("https://", 0) != 0)
+        return fail("a sync's node must start with http://");
+    if (r.remote.empty())
+        return fail("a sync needs the folder on the other node");
+    if (r.local.empty() || r.local[0] != '/')
+        return fail("a sync's folder here must be absolute");
+    for (const auto& seg : fs::path(r.local))
+        if (seg == "..")
+            return fail("a sync's folder here can't hold ..");
+    while (r.local.size() > 1 && r.local.back() == '/')
+        r.local.pop_back();
+    for (std::size_t i = 4; i < parts.size(); ++i) {
+        const std::string& o = parts[i];
+        if (o.rfind("every=", 0) == 0) {
+            if (!to_int(o.substr(6), 30, 86400, r.every_s))
+                return fail("a sync's every= must be 30 to 86400 seconds");
+        } else if (o.rfind("types=", 0) == 0) {
+            std::string t;
+            for (char ch : o.substr(6) + ",") {
+                if (ch == ',') {
+                    t = trim(t);
+                    if (!t.empty() && t[0] == '.')
+                        t.erase(0, 1);
+                    if (!t.empty())
+                        r.types.push_back(t);
+                    t.clear();
+                } else {
+                    t += static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+                }
+            }
+        } else if (o == "changed=keep") {
+            r.replace = false;
+        } else if (o == "changed=replace") {
+            r.replace = true;
+        } else if (!o.empty()) {
+            return fail("a sync doesn't know " + o);
+        }
+    }
+    return r;
+}
+
+std::string sync_line(const SyncRule& r) {
+    std::string s = r.name + " | " + r.peer + " | " + r.remote + " | " + r.local + " | every=" + std::to_string(r.every_s);
+    if (!r.types.empty()) {
+        s += " | types=";
+        for (std::size_t i = 0; i < r.types.size(); ++i)
+            s += (i ? "," : "") + r.types[i];
+    }
+    s += r.replace ? " | changed=replace" : " | changed=keep";
+    return s;
 }
 
 std::optional<Config> load_config(const std::string& path, std::string* error) {
@@ -201,6 +299,15 @@ std::vector<std::string> validate(const Config& c) {
         std::error_code ec;
         if (!fs::is_directory(s.path, ec))
             why.push_back("the share " + s.name + " is not a folder on this box");
+    }
+    for (const auto& r : c.syncs) {
+        // The folder may not exist yet; its share must, and must take files.
+        bool in_rw = false;
+        for (const auto& s : c.shares)
+            if (s.writable && inside(r.local, s.path))
+                in_rw = true;
+        if (!in_rw)
+            why.push_back("the sync " + r.name + " copies into " + r.local + ", which is not in a share marked rw");
     }
     for (const auto* u : {&c.bridge, &c.hub})
         if (!u->empty() && u->rfind("http://", 0) != 0 && u->rfind("https://", 0) != 0)

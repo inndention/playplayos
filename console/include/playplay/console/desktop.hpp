@@ -249,6 +249,10 @@ class Desktop {
     void save_mesh();
     void save_settings();
     std::string mesh_conf() const;
+    std::string mesh_state() const;   ///< the mesh service's state file
+    bool join_mesh();                 ///< a pasted join code into the mesh config
+    void mesh_sync_now(std::string* note = nullptr); ///< asks the mesh service to run every sync rule
+    void add_nearby(std::size_t i);   ///< a nearby box into the mesh config as a node
     void refresh_settings_view();
     void watch_load(std::int64_t now_ms); ///< the meters and the CPU and disk alerts
     void register_io_actions();            ///< desktop_io.cpp

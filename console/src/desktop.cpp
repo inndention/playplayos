@@ -1226,6 +1226,7 @@ void Desktop::click_hot(const Hot& h) {
         case 10: F.ingest(files_cat_); break;
         case 11: F.add_to_library(files_cat_); break;
         case 12: F.copy_here(); break;
+        case 40: F.keep_in_sync(); break;
         case 13:
             if (nodes.empty())
                 F.status = F.mesh_ready() ? "No nodes yet: press Find nodes" : "Set up the mesh config to reach other nodes";
@@ -1592,6 +1593,7 @@ void Desktop::submit_field(int field) {
     case SetMeshBridge:
     case SetMeshHub:
     case SetMeshToken:
+    case SetMeshJoin:
         save_mesh();
         break;
     case AutoName:
@@ -3253,7 +3255,53 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
         field({3 * m + 2 * mw, y, mw, bh}, SetMeshHub, now_or("Hub", sv.mesh_hub));
         field({4 * m + 3 * mw, y, mw, bh}, SetMeshToken, "Token: " + sv.mesh_token);
         button({5 * m + 4 * mw, y, bw, bh}, "Save mesh", Act::SetBtn, 11, "save_mesh", lit);
-        y += bh + m;
+        y += bh + gap;
+        // Joining in one step: paste another box's join code, or show this one's.
+        {
+            const std::uint32_t jw = VW > 5 * m + 3 * bw ? VW - 5 * m - 3 * bw : VW / 3;
+            field({m, y, jw, bh}, SetMeshJoin, "Paste a join code from a box already on the mesh");
+            button({2 * m + jw, y, bw, bh}, "Join", Act::SetBtn, 16, "join_mesh", lit);
+            button({3 * m + jw + bw, y, bw, bh}, "Show join code", Act::SetBtn, 17, "show_join_code");
+            button({4 * m + jw + 2 * bw, y, bw, bh}, "Sync now", Act::SetBtn, 18, "sync_now");
+            y += bh + gap;
+            const auto now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                    std::chrono::steady_clock::now().time_since_epoch())
+                                    .count();
+            if (!sv.join_code.empty() && now_ms < sv.join_code_until) {
+                put(sf, m, y, clip_text(sf, "Join code: " + sv.join_code, VW - 2 * m), kText);
+                y += lh + gap;
+            } else if (!sv.join_code.empty()) {
+                sv_->join_code.clear();
+            }
+            // Boxes saying hello on this network, each one click from being a node.
+            if (!sv.mesh_running) {
+                put(sf, m, y, "The mesh service isn't running yet (it starts once the mesh has a name or a join code).",
+                    kFaint);
+                y += lh + gap;
+            } else {
+                put(sf, m, y,
+                    sv.nearby.empty() ? std::string("No other PlayPlay boxes nearby right now.")
+                                      : std::string("NEARBY BOXES"),
+                    kFaint);
+                y += lh + gap / 2;
+                const std::uint32_t nw = std::max(140u, VW / 5);
+                for (std::size_t i = 0; i < sv.nearby.size() && i < 4; ++i) {
+                    const std::uint32_t nx = m + std::uint32_t(i) * (nw + m);
+                    if (nx + nw > VW)
+                        break;
+                    const auto& near_box = sv.nearby[i];
+                    button({nx, y, nw, bh}, "Add " + near_box.name + (near_box.on_mesh ? " (on a mesh)" : ""), Act::SetBtn,
+                           20 + std::uint32_t(i), "add_nearby." + std::to_string(i));
+                }
+                if (!sv.nearby.empty())
+                    y += bh + gap;
+                for (std::size_t i = 0; i < sv.syncs.size() && i < 3; ++i) {
+                    put(sf, m, y, clip_text(sf, "Sync " + sv.syncs[i], VW - 2 * m), kDim);
+                    y += lh + 2;
+                }
+            }
+        }
+        y += m / 2;
 
         heading("API AND PLAYPLAYCTL");
         const std::string api_l = "API token: " + sv.api_token;
@@ -3765,8 +3813,10 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
         for (const auto& p : places)
             if (p.mesh())
                 nodes.push_back(&p);
-        if (F.place().mesh())
+        if (F.place().mesh()) {
             act("Copy here", 12, "copyhere");
+            act("Keep in sync here", 40, "keepsync");
+        }
         act(nodes.empty() ? std::string("Send to: no nodes") : "Send to: " + nodes[files_node_ % nodes.size()]->name, 14,
             "sendto");
         act("Send", 13, "send");

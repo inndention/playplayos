@@ -11,10 +11,15 @@
 #include "star_edit.hpp"
 
 #include "playplay/edit/ai.hpp"
+#include "playplay/edit/json.hpp"
+#include "playplay/mesh/connect.hpp"
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <sstream>
 
 namespace playplay::console {
@@ -116,6 +121,37 @@ void Desktop::refresh_settings_view() {
     v.mesh_bridge = mc.empty() ? std::string() : conf_value(mc, "bridge", true);
     v.mesh_hub = mc.empty() ? std::string() : conf_value(mc, "hub", true);
     v.mesh_token = masked(mc.empty() ? std::string() : conf_value(mc, "token", true));
+    // What the mesh service says (it writes this every second or so).
+    v.nearby.clear();
+    v.syncs.clear();
+    v.mesh_running = false;
+    if (const std::string st = mesh_state(); !st.empty()) {
+        std::ifstream f(st);
+        std::stringstream ss;
+        ss << f.rdbuf();
+        auto j = json::parse(ss.str());
+        const auto age = std::chrono::duration_cast<std::chrono::seconds>(
+                             std::chrono::system_clock::now().time_since_epoch())
+                             .count() -
+                         (j ? (*j)["updated"].as_int() : 0);
+        if (j && j->is_object() && age < 30) {
+            v.mesh_running = true;
+            for (const auto& n : (*j)["nearby"].items())
+                v.nearby.push_back({n["name"].str(), n["url"].str(), n["onMesh"].as_bool()});
+            for (const auto& s : (*j)["syncs"].items()) {
+                std::string line = s["name"].str() + ": ";
+                if (s["lastRun"].as_int() == 0)
+                    line += "not run yet";
+                else if (!s["error"].str().empty())
+                    line += s["error"].str();
+                else
+                    line += std::to_string(s["copied"].as_int()) + " copied, " + std::to_string(s["same"].as_int()) +
+                            " already here, " + std::to_string(s["changedFiles"].as_int()) + " changed there, " +
+                            std::to_string(s["failed"].as_int()) + " failed";
+                v.syncs.push_back(std::move(line));
+            }
+        }
+    }
     v.api_token = cfg_.state_dir.empty() ? std::string("off (no state folder)")
                                          : masked(api_token(cfg_.state_dir + "/api-token"));
 }
@@ -171,7 +207,80 @@ void Desktop::save_model_keys() {
     sv_->read_frame = -1000;
 }
 
+std::string Desktop::mesh_state() const {
+    const std::string mc = mesh_conf();
+    if (mc.empty())
+        return {};
+    const std::string st = conf_value(mc, "state", true);
+    return st.empty() ? std::string("/run/playplay-mesh/state.json") : st;
+}
+
+bool Desktop::join_mesh() {
+    std::string& f = fields_[std::size_t(SetMeshJoin)];
+    const std::string code = trim(f);
+    f.clear();
+    if (code.empty())
+        return false;
+    const std::string mc = mesh_conf();
+    if (mc.empty()) {
+        sv_->status = "There is no mesh config file to write (no state folder).";
+        return true;
+    }
+    std::string err;
+    auto j = mesh::read_join_code(code, &err);
+    if (!j) {
+        sv_->status = err;
+        return true;
+    }
+    if ((!j->bridge.empty() && !set_conf_value(mc, "bridge", j->bridge, &err)) ||
+        (!j->hub.empty() && !set_conf_value(mc, "hub", j->hub, &err)) || !set_conf_value(mc, "token", j->token, &err)) {
+        sv_->status = "Couldn't save the join code: " + err;
+        return true;
+    }
+    sv_->status = "Joined: the bridge, hub and token are saved. The mesh service starts (or starts again) with them by itself.";
+    sv_->read_frame = -1000;
+    return true;
+}
+
+void Desktop::mesh_sync_now(std::string* note) {
+    const std::string st = mesh_state();
+    std::string msg;
+    if (st.empty()) {
+        msg = "There is no mesh config yet.";
+    } else {
+        std::ofstream(std::filesystem::path(st).parent_path() / "sync-now") << "now\n";
+        msg = "Asked the mesh service to run every sync rule now.";
+    }
+    if (note)
+        *note = msg;
+    else
+        sv_->status = msg;
+}
+
+void Desktop::add_nearby(std::size_t i) {
+    if (i >= sv_->nearby.size())
+        return;
+    const auto& n = sv_->nearby[i];
+    const std::string mc = mesh_conf();
+    // The name goes in a "NAME:URL" line, so keep it to plain text with no colon.
+    std::string name;
+    for (char c : n.name)
+        if (c != ':' && c != '=' && static_cast<unsigned char>(c) >= 0x20)
+            name += c;
+    name = trim(name);
+    std::string err;
+    if (mc.empty() || name.empty() || n.url.rfind("http://", 0) != 0 ||
+        !add_conf_line(mc, "node", name + ":" + n.url, &err)) {
+        sv_->status = "Couldn't add " + n.name + (err.empty() ? "" : ": " + err);
+        return;
+    }
+    sv_->status = "Added " + name + " as a mesh node. It shows in Files once the mesh service starts again with it.";
+    sv_->read_frame = -1000;
+}
+
 void Desktop::save_mesh() {
+    // A pasted join code fills the bridge, hub and token by itself.
+    const bool joined = join_mesh();
     const std::string mc = mesh_conf();
     if (mc.empty()) {
         sv_->status = "There is no mesh config file to write (no state folder).";
@@ -214,8 +323,10 @@ void Desktop::save_mesh() {
         }
         ++saved;
     }
+    if (saved == 0 && joined)
+        return;
     sv_->status = saved == 0 ? "Type in a box first. Empty boxes leave the saved values as they are."
-                             : "Mesh settings saved. The mesh service picks them up when it next starts.";
+                             : "Mesh settings saved. The mesh service starts again with them by itself.";
     sv_->read_frame = -1000;
 }
 
@@ -279,6 +390,36 @@ void Desktop::settings_click(std::uint32_t what) {
         sv_->read_frame = -1000;
         return;
     }
+    case 16:
+        save_mesh();
+        return;
+    case 17: {
+        const std::string mc = mesh_conf();
+        const std::string code = mc.empty() ? std::string()
+                                            : mesh::make_join_code({conf_value(mc, "bridge", true),
+                                                                    conf_value(mc, "hub", true),
+                                                                    conf_value(mc, "token", true)});
+        if (code.empty()) {
+            sv_->status = "This box has no mesh token yet, so there is no join code to give.";
+            return;
+        }
+        sv_->join_code = code;
+        sv_->join_code_until = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                   std::chrono::steady_clock::now().time_since_epoch())
+                                   .count() +
+                               30000;
+        sv_->status = "The join code is as secret as the token. It goes away from the screen in 30 seconds.";
+        return;
+    }
+    case 18:
+        mesh_sync_now();
+        return;
+    case 20:
+    case 21:
+    case 22:
+    case 23:
+        add_nearby(what - 20);
+        return;
     default:
         return;
     }

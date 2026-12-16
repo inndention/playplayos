@@ -856,6 +856,42 @@ void Desktop::register_actions() {
         fm_->find_nodes();
         return R::done(json::Value(fm_->status));
     });
+    A.add({"mesh.nearby",
+           "PlayPlay boxes saying hello on this network (from the mesh service), whether or not they are nodes yet. "
+           "Adding one as a node is done by the operator in Settings.",
+           Risk::Read, {}},
+          [this](const json::Value&) {
+              refresh_settings_view();
+              json::Value out = json::Value::array();
+              for (const auto& n : sv_->nearby) {
+                  json::Value o = json::Value::object();
+                  o["name"] = n.name;
+                  o["url"] = n.url;
+                  o["on_mesh"] = n.on_mesh;
+                  out.push(std::move(o));
+              }
+              return R::done(std::move(out));
+          });
+    A.add({"mesh.syncs",
+           "The folders kept in sync from other nodes, and how each one's last pass went. Sync rules are added "
+           "by the operator (Files: Keep in sync here).",
+           Risk::Read, {}},
+          [this](const json::Value&) {
+              refresh_settings_view();
+              json::Value out = json::Value::array();
+              for (const auto& s : sv_->syncs)
+                  out.push(s);
+              if (!sv_->mesh_running)
+                  return R::fail("the mesh service isn't running");
+              return R::done(std::move(out));
+          });
+    A.add({"mesh.sync_now", "Ask the mesh service to run every sync rule now (it only copies in; it never removes).",
+           Risk::Change, {}},
+          [this](const json::Value&) {
+              std::string note;
+              mesh_sync_now(&note);
+              return R::done(json::Value(note));
+          });
     A.add({"files.send", "Send the picked files to another node's drop folder.", Risk::Change,
            {P("node", "string", "a node name from mesh.nodes", true)}},
           [this](const json::Value& a) {

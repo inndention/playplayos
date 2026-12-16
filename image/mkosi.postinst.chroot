@@ -7,7 +7,7 @@ systemctl enable playplay-selftest.service
 # The operator console takes the machine's screen instead of the text login.
 systemctl enable playplay-console.service
 # The mesh peer; it waits for its config on the data partition before it starts.
-systemctl enable playplay-meshd.service
+systemctl enable playplay-meshd.service playplay-meshd.path
 # The console owns the first screen, so no text login starts there, even
 # for a moment while the boot screen hands over.
 systemctl mask getty@tty1.service

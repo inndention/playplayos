@@ -28,12 +28,13 @@ enum Field : int {
     AssistAsk, AutoName, AutoWhen, AutoDo,
     SetOpenRouter, SetAnthropic, SetGemini,          // model keys (shown as dots)
     SetMeshName, SetMeshBridge, SetMeshHub, SetMeshToken,
+    SetMeshJoin,                                      // a join code (as secret as the token)
     IoAction, IoArgs, IoOutName, IoOutTarget, IoOutRate,
     NetName, NetUrl, NetOnvif, NetUser, NetPass, NetPtzHost, // a network camera
 };
 /// Text boxes that hold a secret: drawn as dots, emptied once saved.
 inline bool secret_field(int f) {
-    return f == SetOpenRouter || f == SetAnthropic || f == SetGemini || f == SetMeshToken || f == NetPass;
+    return f == SetOpenRouter || f == SetAnthropic || f == SetGemini || f == SetMeshToken || f == SetMeshJoin || f == NetPass;
 }
 } // namespace desk
 
@@ -58,6 +59,17 @@ struct Desktop::SetView {
     std::vector<std::string> routes;
     std::string mesh_name, mesh_bridge, mesh_hub, mesh_token; // token masked
     std::string api_token; // masked
+    // From the mesh service's state file: boxes saying hello nearby, and
+    // how each sync rule went last time.
+    struct NearbyBox {
+        std::string name, url;
+        bool on_mesh = false;
+    };
+    std::vector<NearbyBox> nearby;
+    std::vector<std::string> syncs;
+    bool mesh_running = false;
+    std::string join_code;               // shown after "Show join code", for a short while
+    std::int64_t join_code_until = 0;    // steady-clock ms it goes away
     std::string status = "Keys are kept readable only by the console's user and are never shown again.";
 };
 

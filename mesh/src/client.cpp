@@ -5,6 +5,7 @@
 // files straight between peers. A copy goes peer to peer, never through the
 // bridge, which is many times faster on a LAN.
 #include "playplay/edit/http.hpp"
+#include "playplay/mesh/connect.hpp"
 #include "playplay/mesh/mesh.hpp"
 
 #include <cerrno>
@@ -156,6 +157,11 @@ std::optional<edit::http::Url> peer_url(const std::string& peer, std::string* er
 std::optional<json::Value> browse(const std::string& peer, const std::string& token, const std::string& path,
                                   std::string* error) {
     return get_json(trim_slash(peer) + "/api/browse?path=" + url_encode(path), token, error);
+}
+
+std::optional<json::Value> walk(const std::string& peer, const std::string& token, const std::string& path,
+                                std::string* error) {
+    return get_json(trim_slash(peer) + "/api/walk?path=" + url_encode(path), token, error);
 }
 
 std::optional<json::Value> drives(const std::string& peer, const std::string& token, std::string* error) {
