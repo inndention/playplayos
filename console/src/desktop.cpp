@@ -13,6 +13,8 @@
 #include "spot_lab.hpp"
 #include "render_queue.hpp"
 #include "star_edit.hpp"
+#include "playplay/console/brand.hpp"
+#include "playplay/gfx/image.hpp"
 #include "playplay/gfx/pixels.hpp"
 #include "playplay/edit/ai.hpp"
 #include "playplay/link/browser.hpp"
@@ -40,13 +42,14 @@ namespace {
 
 using gfx::Colour;
 
-const Colour kDesk0{16, 20, 30, 255}, kDesk1{8, 9, 14, 255};
-const Colour kBar{18, 20, 28, 255}, kBarLine{58, 64, 82, 255};
+const Colour kDesk0{20, 23, 29, 255}, kDesk1{9, 11, 14, 255}; // Titanium background #090B0E
+const Colour kBar{16, 18, 23, 255}, kBarLine{58, 64, 82, 255};
 const Colour kTitleOn{40, 44, 58, 255}, kTitleOff{29, 32, 42, 255};
 const Colour kClient{22, 24, 32, 255}, kBorderOn{92, 100, 126, 255}, kBorderOff{52, 57, 72, 255};
 const Colour kBtn{46, 51, 66, 255}, kBtnHover{62, 69, 90, 255}, kField{14, 16, 22, 255};
 const Colour kText{230, 232, 238, 255}, kDim{140, 146, 160, 255}, kFaint{96, 102, 118, 255};
-const Colour kAccent{255, 170, 0, 255}, kRed{220, 30, 40, 255}, kGreen{30, 190, 80, 255};
+const Colour kAccent{255, 115, 0, 255}, // Titanium accent #FF7300
+             kRed{220, 30, 40, 255}, kGreen{30, 190, 80, 255};
 const Colour kCloseHover{196, 43, 28, 255};
 
 std::int64_t now_ns() {
@@ -161,6 +164,44 @@ const char* app_letter(App a) {
     case App::CG: return "T";
     }
     return "?";
+}
+
+/// str cut on a character boundary so it fits in room pixels.
+std::string fit_text(gfx::TextRenderer& t, std::string str, std::uint32_t room) {
+    if (!t.ok())
+        return str;
+    while (!str.empty() && t.measure(str) > room) {
+        str.pop_back();
+        while (!str.empty() && (static_cast<unsigned char>(str.back()) & 0xC0) == 0x80)
+            str.pop_back();
+        if (!str.empty() && (static_cast<unsigned char>(str.back()) & 0xC0) == 0xC0)
+            str.pop_back();
+    }
+    return str;
+}
+
+/// The Titanium artwork icon for an app, where the pack has one.
+BrandIcon brand_icon(App a) {
+    switch (a) {
+    case App::Multiviewer: return BrandIcon::Monitor;
+    case App::StarEdit: return BrandIcon::Edit;
+    case App::Automations: return BrandIcon::Automation;
+    case App::IO: return BrandIcon::Encode;
+    default: return BrandIcon::Count;
+    }
+}
+
+/// An app's icon in an is x is square: the artwork icon when there is one,
+/// else the coloured square with the app's letter.
+void draw_app_icon(Frame& s, App a, std::uint32_t x, std::uint32_t y, std::uint32_t is, gfx::TextRenderer& icf) {
+    if (const gfx::Image* img = Brand::get().icon(brand_icon(a), is)) {
+        gfx::draw_image(s, *img, std::int32_t(x), std::int32_t(y));
+        return;
+    }
+    gfx::fill_rect_bgra(s, {x, y, is, is}, app_colour(a));
+    if (icf.ok())
+        icf.draw(s, std::int32_t(x + (is - icf.measure(app_letter(a))) / 2), std::int32_t(y + (is + icf.ascender()) / 2 - 1),
+                 app_letter(a), kText);
 }
 
 struct Group {
@@ -1844,7 +1885,12 @@ void Desktop::draw_background(Frame& s) {
                 p[3] = 255;
             }
         }
-        if (f_->bold && f_->bold->ok()) {
+        // The Titanium desktop picture over the desktop area, when installed.
+        const core::Rect area = desktop_area();
+        const gfx::Image* wall = Brand::get().wallpaper(area.w, area.h);
+        if (wall)
+            gfx::draw_image(b, *wall, std::int32_t(area.x), std::int32_t(area.y));
+        else if (f_->bold && f_->bold->ok()) {
             gfx::TextRenderer big(gfx::default_font_path(), std::max(24u, H_ / 14));
             if (big.ok()) {
                 const std::string mark = "PLAY PLAY";
@@ -1951,11 +1997,7 @@ void Desktop::draw_window(Frame& s, Win& w, const Switcher& sw, const State& st)
         gfx::fill_rect_bgra(s, {tb.x, tb.y, tb.w, 2}, kAccent);
     // Icon and title.
     const std::uint32_t is = tb.h * 6 / 10, ix = tb.x + tb.h / 3, iy = tb.y + (tb.h - is) / 2;
-    gfx::fill_rect_bgra(s, {ix, iy, is, is}, app_colour(w.app));
-    auto& icf = *f_->icon;
-    if (icf.ok())
-        icf.draw(s, std::int32_t(ix + (is - icf.measure(app_letter(w.app))) / 2),
-                 std::int32_t(iy + (is + icf.ascender()) / 2 - 1), app_letter(w.app), kText);
+    draw_app_icon(s, w.app, ix, iy, is, *f_->icon);
     auto& uf = *f_->ui;
     if (uf.ok())
         uf.draw(s, std::int32_t(ix + is + tb.h / 3), std::int32_t(tb.y + (tb.h + uf.ascender()) / 2 - 1),
@@ -4684,20 +4726,26 @@ void Desktop::draw_taskbar(Frame& s, const State& st) {
     };
 
     // PLAY PLAY: opens the launcher.
+    // The Titanium logo when the artwork is installed, else a play triangle
+    // and the name.
     const std::string start = "PLAY PLAY";
+    const gfx::Image* logo = Brand::get().logo(std::max(8u, tb / 2));
     const std::uint32_t tri = tb * 2 / 5;
-    const std::uint32_t sw = (text ? bf.measure(start) : 90) + tri + tb;
+    const std::uint32_t sw = logo ? logo->width + tb * 2 / 3 : (text ? bf.measure(start) : 90) + tri + tb;
     const core::Rect sb{0, y0 + 1, sw, tb - 1};
     const bool hover = inside(sb, px_, py_);
-    gfx::fill_rect_bgra(s, sb, launcher_ ? Colour{70, 52, 14, 255} : hover ? kBtnHover : Colour{30, 33, 44, 255});
-    // A play triangle in the accent colour.
-    const std::uint32_t tx = tb / 3, ty = y0 + (tb - tri) / 2;
-    for (std::uint32_t i = 0; i < tri; ++i) {
-        const std::uint32_t half = i < tri / 2 ? i : tri - i;
-        gfx::fill_rect_bgra(s, {tx, ty + i, half * 2 / 1 + 1, 1}, kAccent);
+    gfx::fill_rect_bgra(s, sb, launcher_ ? Colour{74, 38, 8, 255} : hover ? kBtnHover : Colour{24, 27, 34, 255});
+    if (logo) {
+        gfx::draw_image(s, *logo, std::int32_t(tb / 3), std::int32_t(y0 + (tb - logo->height) / 2));
+    } else {
+        const std::uint32_t tx = tb / 3, ty = y0 + (tb - tri) / 2;
+        for (std::uint32_t i = 0; i < tri; ++i) {
+            const std::uint32_t half = i < tri / 2 ? i : tri - i;
+            gfx::fill_rect_bgra(s, {tx, ty + i, half * 2 / 1 + 1, 1}, kAccent);
+        }
+        if (text)
+            bf.draw(s, std::int32_t(tx + tri + tb / 4), mid(bf, y0, tb), start, kText);
     }
-    if (text)
-        bf.draw(s, std::int32_t(tx + tri + tb / 4), mid(bf, y0, tb), start, kText);
     hot_.push_back({sb, -1, Act::Start, 0, "start"});
 
     // Right side, from the right edge: the clock, alerts, the load meters,
@@ -4807,11 +4855,8 @@ void Desktop::draw_taskbar(Frame& s, const State& st) {
         else if (!w.minimized)
             gfx::fill_rect_bgra(s, {b.x + b.w / 3, b.y + b.h - 3, b.w / 3, 3}, kFaint);
         const std::uint32_t is = tb / 2, iy = y0 + (tb - is) / 2;
-        gfx::fill_rect_bgra(s, {b.x + is / 2, iy, is, is}, app_colour(w.app));
+        draw_app_icon(s, w.app, b.x + is / 2, iy, is, *f_->icon);
         if (text) {
-            auto& icf = *f_->icon;
-            icf.draw(s, std::int32_t(b.x + is / 2 + (is - icf.measure(app_letter(w.app))) / 2),
-                     std::int32_t(iy + (is + icf.ascender()) / 2 - 1), app_letter(w.app), kText);
             std::string name = app_name(w.app);
             const std::uint32_t avail = b.w > 2 * is ? b.w - 2 * is : 0;
             while (!name.empty() && uf.measure(name) > avail)
@@ -4897,23 +4942,34 @@ void Desktop::draw_launcher(Frame& s) {
     const core::Rect a = desktop_area();
     const std::uint32_t m = std::max(8u, H_ / 100);
     const std::uint32_t lw = std::min(W_, std::max(340u, W_ * 22 / 100));
-    const std::uint32_t ih = std::max(34u, H_ / 22);
-    const std::uint32_t gh = text ? sf.line_height() + m : 16;
+    std::uint32_t ih = std::max(34u, H_ / 22);
+    std::uint32_t gh = text ? sf.line_height() + m : 16;
     const std::uint32_t sh = std::max(28u, H_ / 30);
     const auto items = launcher_items();
 
-    // Height: title, search, then the groups (or the results).
-    std::uint32_t body = 0;
+    // Height: title, search, then the groups (or the results). When every
+    // app does not fit, the rows get shorter, down to two lines of text.
+    std::uint32_t nheads = 0, rows = 0;
     if (search_.empty()) {
-        for (const Group& g : groups())
-            body += gh + std::uint32_t(g.apps.size()) * ih;
+        for (const Group& g : groups()) {
+            ++nheads;
+            rows += std::uint32_t(g.apps.size());
+        }
     } else {
-        body = gh + std::max<std::uint32_t>(1, std::uint32_t(items.size())) * ih;
+        nheads = 1;
+        rows = std::max<std::uint32_t>(1, std::uint32_t(items.size()));
     }
     const std::uint32_t title_h = (text ? bf.line_height() : 16) + m;
     const std::uint32_t foot = (text ? sf.line_height() : 12) + m;
-    const std::uint32_t lh = std::min(a.h, m + title_h + sh + m + body + foot + m);
-    const core::Rect box{std::min(m / 2, W_ - lw), a.h - lh - m / 2, lw, lh};
+    const std::uint32_t min_ih = text ? uf.line_height() + sf.line_height() + 2 : 24;
+    auto fixed_for = [&] { return m + title_h + sh + m + nheads * gh + foot + m + m / 2; };
+    if (a.h > fixed_for() && rows * min_ih > a.h - fixed_for() && text)
+        gh = sf.line_height() + 3; // tight: closer group headings
+    const std::uint32_t fixed = fixed_for();
+    if (a.h > fixed && rows * ih > a.h - fixed)
+        ih = std::max(min_ih, (a.h - fixed) / rows);
+    const std::uint32_t lh = std::min(a.h, fixed - m / 2 + rows * ih);
+    const core::Rect box{std::min(m / 2, W_ - lw), a.h > lh + m / 2 ? a.h - lh - m / 2 : 0, lw, lh};
     darken(s, {box.x + 6, box.y + 6, box.w, box.h}, 90);
     gfx::fill_rect_bgra(s, box, {24, 27, 36, 255});
     frame_rect(s, box, 1, kBorderOn);
@@ -4921,7 +4977,9 @@ void Desktop::draw_launcher(Frame& s) {
     hot_.push_back({box, -2, Act::Field, 99, "launcher"}); // clicks inside never fall through
 
     std::uint32_t y = box.y + m;
-    if (text)
+    if (const gfx::Image* logo = Brand::get().logo(std::max(8u, bf.line_height() * 9 / 10)))
+        gfx::draw_image(s, *logo, std::int32_t(box.x + m), std::int32_t(y));
+    else if (text)
         bf.draw(s, std::int32_t(box.x + m), std::int32_t(y + bf.ascender()), "PLAY PLAY", kAccent);
     y += title_h;
     // Search box: typing goes here while the launcher is open.
@@ -4950,16 +5008,15 @@ void Desktop::draw_launcher(Frame& s) {
         if (sel)
             gfx::fill_rect_bgra(s, {r.x, r.y, 3, r.h}, kAccent);
         const std::uint32_t is = ih * 6 / 10, iy = r.y + (ih - is) / 2;
-        gfx::fill_rect_bgra(s, {r.x + m, iy, is, is}, app_colour(app));
+        draw_app_icon(s, app, r.x + m, iy, is, *f_->icon);
         if (text) {
-            auto& icf = *f_->icon;
-            icf.draw(s, std::int32_t(r.x + m + (is - icf.measure(app_letter(app))) / 2),
-                     std::int32_t(iy + (is + icf.ascender()) / 2 - 1), app_letter(app), kText);
             const std::uint32_t tx = r.x + m + is + m;
             const std::uint32_t two = uf.line_height() + sf.line_height();
             const std::uint32_t top = r.y + (ih > two ? (ih - two) / 2 : 0);
+            const std::uint32_t tw = r.x + r.w > tx + m ? r.x + r.w - tx - m : 0;
             uf.draw(s, std::int32_t(tx), std::int32_t(top + uf.ascender()), app_name(app), kText);
-            sf.draw(s, std::int32_t(tx), std::int32_t(top + uf.line_height() + sf.ascender()), app_blurb(app), kDim);
+            sf.draw(s, std::int32_t(tx), std::int32_t(top + uf.line_height() + sf.ascender()),
+                    fit_text(sf, app_blurb(app), tw), kDim);
             if (find_win(app))
                 sf.draw(s, std::int32_t(r.x + r.w - m - sf.measure("open")), std::int32_t(top + uf.ascender()), "open",
                         kGreen);
@@ -4970,7 +5027,7 @@ void Desktop::draw_launcher(Frame& s) {
     };
     auto heading = [&](const char* g) {
         if (text)
-            sf.draw(s, std::int32_t(box.x + m), std::int32_t(y + m / 2 + sf.ascender()), g, kFaint);
+            sf.draw(s, std::int32_t(box.x + m), std::int32_t(y + (gh - sf.line_height()) / 2 + sf.ascender()), g, kFaint);
         y += gh;
     };
     if (search_.empty()) {

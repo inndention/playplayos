@@ -6,14 +6,15 @@
 # through libdrm) and the keyboard (evdev).
 include(GNUInstallDirs)
 add_library(playplay_console src/switcher.cpp src/multiview.cpp src/control.cpp src/page.cpp src/desktop.cpp src/cast_hub.cpp src/star_edit.cpp src/spot_lab.cpp src/files.cpp src/actions.cpp src/settings.cpp src/agent.cpp src/desktop_actions.cpp src/desktop_settings.cpp src/tray.cpp src/io_scan.cpp src/io_capture.cpp src/io_hub.cpp
-    src/desktop_io.cpp src/desktop_cg.cpp src/desktop_agent.cpp src/desktop_render.cpp src/render_queue.cpp src/remote.cpp src/remote_page.cpp src/net_find.cpp src/net_hub.cpp src/ndi.cpp)
+    src/desktop_io.cpp src/desktop_cg.cpp src/desktop_agent.cpp src/desktop_render.cpp src/render_queue.cpp src/remote.cpp src/remote_page.cpp src/net_find.cpp src/net_hub.cpp src/ndi.cpp src/brand.cpp)
 add_library(playplay::console ALIAS playplay_console)
 target_include_directories(playplay_console PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
 target_link_libraries(playplay_console PUBLIC playplay::gfx playplay::link playplay::cast playplay::sched playplay::edit playplay::spot playplay::mesh playplay::cg Threads::Threads PRIVATE playplay_warnings ${CMAKE_DL_LIBS})
 target_compile_definitions(playplay_console PRIVATE
   PLAYPLAY_CONSOLE_SHARE_DIR="${CMAKE_INSTALL_FULL_DATADIR}/playplay/console"
-  PLAYPLAY_VAPOURSYNTH_DIR="${CMAKE_INSTALL_FULL_DATADIR}/playplay/vapoursynth")
+  PLAYPLAY_VAPOURSYNTH_DIR="${CMAKE_INSTALL_FULL_DATADIR}/playplay/vapoursynth"
+  PLAYPLAY_CONSOLE_SOURCE_SHARE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/share")
 
 # MJPEG cameras need a decoder: libavcodec when it is there (Debian:
 # libavcodec-dev to build). Without it, cameras that send YUYV, UYVY or NV12

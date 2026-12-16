@@ -194,7 +194,7 @@ bool draw_card_png(const edit::Card& c, const edit::Format& f, const std::string
     gfx::Frame fr;
     img.view(fr);
     const gfx::Colour bg{std::uint8_t(c.colour >> 16), std::uint8_t(c.colour >> 8), std::uint8_t(c.colour), 255};
-    const gfx::Colour text{240, 242, 246, 255}, dim{190, 196, 210, 255}, accent{255, 170, 0, 255};
+    const gfx::Colour text{240, 242, 246, 255}, dim{190, 196, 210, 255}, accent{255, 115, 0, 255};
     const std::string font = gfx::default_font_path();
     gfx::TextRenderer big(font, std::max(12u, H / 14)), small(font, std::max(10u, H / 28));
     auto fits = [](gfx::TextRenderer& t, std::string s, std::uint32_t w) {

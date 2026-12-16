@@ -1,30 +1,57 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 The PlayPlay OS authors
 #
-# PlayPlay OS boot screen. The logo sits in the middle of a dark screen with a
-# thin orange progress bar under it. The pictures come from
-# tools/make_boot_theme.py. Colours match the console's desktop.
+# PlayPlay OS boot screen, Titanium look: the sign-in picture fills the screen
+# and a thin #FF7300 progress bar runs under the logo printed on it. Without
+# the picture, the drawn logo sits in the middle of the #090B0E background.
+# The pictures come from tools/make_boot_theme.py.
 
-Window.SetBackgroundTopColor(0.063, 0.078, 0.118);
-Window.SetBackgroundBottomColor(0.031, 0.035, 0.055);
+Window.SetBackgroundTopColor(0.035, 0.043, 0.055);
+Window.SetBackgroundBottomColor(0.035, 0.043, 0.055);
 
+screen_x = Window.GetX();
+screen_y = Window.GetY();
 screen_w = Window.GetWidth();
 screen_h = Window.GetHeight();
 
-logo.image = Image("logo.png");
-# Shrink the logo on small screens so it never runs off the edge.
-if (logo.image.GetWidth() > screen_w * 0.8)
-  logo.image = logo.image.Scale(screen_w * 0.8,
-                                logo.image.GetHeight() * screen_w * 0.8 / logo.image.GetWidth());
-logo.sprite = Sprite(logo.image);
-logo.x = Window.GetX() + (screen_w - logo.image.GetWidth()) / 2;
-logo.y = Window.GetY() + screen_h / 2 - logo.image.GetHeight();
-logo.sprite.SetPosition(logo.x, logo.y, 1);
-
-bar.w = Math.Int(screen_w * 0.3);
-bar.h = 3;
-bar.x = Window.GetX() + (screen_w - bar.w) / 2;
-bar.y = logo.y + logo.image.GetHeight() + 40;
+splash.image = Image("splash.png");
+if (splash.image) {
+  # Fill the screen, cropping the sides or the top and bottom (1920 x 1080
+  # picture, logo at x 168..858, y 490..582).
+  scale = screen_w / 1920;
+  if (screen_h / 1080 > scale)
+    scale = screen_h / 1080;
+  sw = Math.Int(1920 * scale);
+  sh = Math.Int(1080 * scale);
+  ox = screen_x + (screen_w - sw) / 2;
+  oy = screen_y + (screen_h - sh) / 2;
+  splash.sprite = Sprite(splash.image.Scale(sw, sh));
+  splash.sprite.SetPosition(ox, oy, 0);
+  bar.x = ox + Math.Int(168 * scale);
+  bar.w = Math.Int(690 * scale);
+  bar.y = oy + Math.Int(640 * scale);
+  bar.h = Math.Int(4 * scale);
+  if (bar.h < 2) bar.h = 2;
+  # A screen much narrower than 16:9 crops the logo: centre the bar instead.
+  if (bar.x < screen_x) {
+    bar.w = Math.Int(screen_w * 0.5);
+    bar.x = screen_x + (screen_w - bar.w) / 2;
+  }
+} else {
+  logo.image = Image("logo.png");
+  # Shrink the logo on small screens so it never runs off the edge.
+  if (logo.image.GetWidth() > screen_w * 0.8)
+    logo.image = logo.image.Scale(screen_w * 0.8,
+                                  logo.image.GetHeight() * screen_w * 0.8 / logo.image.GetWidth());
+  logo.sprite = Sprite(logo.image);
+  logo.x = screen_x + (screen_w - logo.image.GetWidth()) / 2;
+  logo.y = screen_y + screen_h / 2 - logo.image.GetHeight();
+  logo.sprite.SetPosition(logo.x, logo.y, 1);
+  bar.w = Math.Int(screen_w * 0.3);
+  bar.h = 3;
+  bar.x = screen_x + (screen_w - bar.w) / 2;
+  bar.y = logo.y + logo.image.GetHeight() + 40;
+}
 
 track.image = Image("track.png").Scale(bar.w, bar.h);
 track.sprite = Sprite(track.image);

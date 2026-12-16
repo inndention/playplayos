@@ -1,26 +1,31 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 The PlayPlay OS authors
-"""Draw the pictures for the PlayPlay boot screen (the Plymouth theme).
+"""Make the pictures for the PlayPlay boot screen (the Plymouth theme).
 
 The pictures are committed, so an image build needs no Python imaging. Run
 this again after changing the look, with Pillow and the DejaVu fonts installed:
 
     python3 tools/make_boot_theme.py [FONT.ttf]
 
-Colours match the desktop: dark blue-black, with the orange accent.
+The splash is the Titanium sign-in picture (console/share/brand/login.png),
+which already carries the logo; the drawn logo.png is the fallback when no
+splash is installed. Colours are the Titanium ones: #FF7300 on #090B0E.
 """
 import pathlib
+import shutil
 import sys
 
 from PIL import Image, ImageDraw, ImageFont
 
-ACCENT = (255, 170, 0, 255)
+ACCENT = (255, 115, 0, 255)
 TEXT = (230, 232, 238, 255)
 DIM = (140, 146, 160, 255)
-TRACK = (46, 51, 66, 255)
+TRACK = (46, 50, 58, 255)
 
-OUT = pathlib.Path(__file__).resolve().parent.parent / "image/mkosi.extra/usr/share/plymouth/themes/playplay"
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+OUT = ROOT / "image/mkosi.extra/usr/share/plymouth/themes/playplay"
+SPLASH = ROOT / "console/share/brand/login.png"
 FONT = sys.argv[1] if len(sys.argv) > 1 else "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 SMALL = FONT.replace("-Bold", "")
 
@@ -59,6 +64,7 @@ def main() -> int:
     logo().save(OUT / "logo.png", optimize=True)
     solid(TRACK).save(OUT / "track.png", optimize=True)
     solid(ACCENT).save(OUT / "fill.png", optimize=True)
+    shutil.copyfile(SPLASH, OUT / "splash.png")
     print(f"wrote {OUT}")
     return 0
 

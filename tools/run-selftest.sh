@@ -42,7 +42,7 @@ fi
 # Boot screen, on an installed image only: the theme is in place and chosen.
 if [ -d /etc/plymouth ]; then
     theme=/usr/share/plymouth/themes/playplay
-    if [ -f "$theme/playplay.script" ] && [ -f "$theme/logo.png" ] &&
+    if [ -f "$theme/playplay.script" ] && [ -f "$theme/logo.png" ] && [ -f "$theme/splash.png" ] &&
         grep -qx 'Theme=playplay' /etc/plymouth/plymouthd.conf && [ -x /usr/bin/plymouth ]; then
         echo "  pass  boot screen"
     else

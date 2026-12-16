@@ -17,7 +17,7 @@ namespace {
 inline std::uint8_t clamp8(int v) noexcept { return static_cast<std::uint8_t>(v < 0 ? 0 : v > 255 ? 255 : v); }
 
 const gfx::Colour kBg{14, 16, 22, 255}, kPanel{28, 31, 40, 255}, kText{230, 232, 238, 255},
-    kDim{140, 146, 160, 255}, kRed{220, 30, 40, 255}, kGreen{30, 190, 80, 255}, kAccent{255, 170, 0, 255};
+    kDim{140, 146, 160, 255}, kRed{220, 30, 40, 255}, kGreen{30, 190, 80, 255}, kAccent{255, 115, 0, 255};
 
 void frame_rect(Frame& f, core::Rect r, std::uint32_t t, gfx::Colour c) noexcept {
     if (r.w < 2 * t || r.h < 2 * t)

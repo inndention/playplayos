@@ -3,6 +3,7 @@
 //
 // Remote desktop in a browser (see remote.hpp).
 #include "playplay/console/remote.hpp"
+#include "playplay/console/brand.hpp"
 #include "playplay/console/console.hpp"
 #include "playplay/console/settings.hpp"
 #include "playplay/edit/json.hpp"
@@ -25,6 +26,8 @@
 #include <condition_variable>
 #include <cstdio>
 #include <cstring>
+#include <fstream>
+#include <iterator>
 #include <map>
 #include <mutex>
 #include <thread>
@@ -692,13 +695,33 @@ struct RemoteDesktop::Impl {
         }
     }
 
+    std::mutex brand_m;
+    std::map<std::string, std::string> brand_cache;
+
+    std::string brand_png(const std::string& name) {
+        std::lock_guard<std::mutex> l(brand_m);
+        auto it = brand_cache.find(name);
+        if (it != brand_cache.end())
+            return it->second;
+        std::string data;
+        const std::string dir = brand_dir();
+        if (!dir.empty()) {
+            std::ifstream in(dir + "/" + name, std::ios::binary);
+            data.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+            if (data.size() > (16u << 20) || data.compare(0, 8, "\x89PNG\r\n\x1a\n") != 0)
+                data.clear();
+        }
+        brand_cache[name] = data;
+        return data;
+    }
+
     std::string page_head(int code) {
         // The page's own script and style only; pictures come as blobs.
         return std::string("HTTP/1.1 ") + std::to_string(code) + " " + status_text(code) +
                "\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\n"
                "X-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\n"
                "Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
-               "img-src blob:; connect-src 'self' ws: wss:; frame-ancestors 'none'; form-action 'none'\r\n"
+               "img-src blob: 'self'; connect-src 'self' ws: wss:; frame-ancestors 'none'; form-action 'none'\r\n"
                "Connection: close\r\n";
     }
 
@@ -753,6 +776,19 @@ struct RemoteDesktop::Impl {
         if (method == "GET" && (path == "/" || path == "/index.html")) {
             const std::string page = kRemotePage;
             send_all(c, page_head(200) + "Content-Length: " + std::to_string(page.size()) + "\r\n\r\n" + page);
+            return;
+        }
+        if (method == "GET" && (path == "/brand/login.png" || path == "/brand/logo.png")) {
+            // The Titanium sign-in picture and logo: fixed names only, read
+            // from the artwork folder, nothing taken from the request.
+            const std::string png = brand_png(path.substr(7));
+            if (png.empty()) {
+                send_all(c, reply(404, "text/plain", "not found\n"));
+                return;
+            }
+            send_all(c, std::string("HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nCache-Control: max-age=3600\r\n"
+                                    "X-Content-Type-Options: nosniff\r\nConnection: close\r\nContent-Length: ") +
+                            std::to_string(png.size()) + "\r\n\r\n" + png);
             return;
         }
         if (method == "GET" && path == "/session") {

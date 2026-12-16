@@ -6,6 +6,7 @@
 #include "check.hpp"
 #include "loopback.hpp"
 #include "playplay/cast/discover.hpp"
+#include "playplay/console/brand.hpp"
 #include "playplay/console/cast_hub.hpp"
 #include "playplay/console/console.hpp"
 #include "playplay/console/desktop.hpp"
@@ -114,7 +115,29 @@ void run(Switcher& sw, std::int64_t& i, int n) {
 
 } // namespace
 
+void brand() {
+    using playplay::console::Brand;
+    using playplay::console::BrandIcon;
+    // The Titanium artwork, found in the source tree in a build.
+    CHECK(!playplay::console::brand_dir().empty());
+    Brand& b = Brand::get();
+    CHECK(b.available());
+    const auto* logo = b.logo(20);
+    CHECK(logo && logo->height == 20 && logo->width == 138); // 1380 x 200
+    CHECK(b.logo(20) == logo);                                // kept, not redone
+    const auto* wall = b.wallpaper(640, 300);
+    CHECK(wall && wall->width == 640 && wall->height == 300);
+    for (BrandIcon i : {BrandIcon::Automation, BrandIcon::Edit, BrandIcon::Encode, BrandIcon::Monitor, BrandIcon::Audio}) {
+        const auto* ic = b.icon(i, 24);
+        CHECK(ic && ic->width == 24 && ic->height == 24);
+    }
+    CHECK(!b.icon(BrandIcon::Count, 24));
+    CHECK(playplay::console::kBrandAccent.r == 0xFF && playplay::console::kBrandAccent.g == 0x73 &&
+          playplay::console::kBrandAccent.b == 0x00);
+}
+
 int main() {
+    brand();
     // Switching and tally.
     SwitcherConfig cfg;
     cfg.width = 320;

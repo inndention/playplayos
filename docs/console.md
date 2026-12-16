@@ -14,6 +14,10 @@ by the console itself each frame.
 - **Launcher**: a small menu above the PLAY PLAY button. Type to search, use
   the arrow keys and Enter, or click. F1 or the Windows key opens and closes
   it, and Esc closes it.
+- **Look**: the Titanium artwork, orange `#FF7300` on `#090B0E`: the logo on
+  the start button and launcher, the desktop picture as wallpaper, and icons
+  for the Multiviewer, Star Edit, Automations and Inputs and outputs. See
+  [the artwork notes](../console/share/brand/README.md).
 - **Windows**: each tool has one window that can be moved by its title bar,
   resized from its bottom-right corner, minimised, maximised (or double-click
   the title bar) and closed. Alt+F4 closes the window in front.

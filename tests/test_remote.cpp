@@ -170,6 +170,13 @@ void live(const std::string& dir) {
     std::string page = http(port, "GET / HTTP/1.1\r\nHost: x\r\n\r\n");
     CHECK(has(page, "200 OK") && has(page, "Content-Security-Policy") && has(page, "X-Frame-Options: DENY"));
     CHECK(has(page, "PlayPlay remote desktop"));
+    // The sign-in picture and logo: two fixed names, nothing else from the
+    // artwork folder or beside it.
+    const std::string logo = http(port, "GET /brand/logo.png HTTP/1.1\r\nHost: x\r\n\r\n");
+    CHECK(has(logo, "200 OK") && has(logo, "Content-Type: image/png") && has(logo, "\x89PNG"));
+    CHECK(has(page, "img-src blob: 'self'"));
+    CHECK(has(http(port, "GET /brand/desktop.png HTTP/1.1\r\nHost: x\r\n\r\n"), "404"));
+    CHECK(has(http(port, "GET /brand/../brand/logo.png HTTP/1.1\r\nHost: x\r\n\r\n"), "404"));
     CHECK(has(http(port, "GET /session HTTP/1.1\r\nHost: x\r\n\r\n"), "\"password_set\":false"));
 
     // No password yet: nobody gets in.

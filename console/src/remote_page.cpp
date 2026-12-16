@@ -11,19 +11,22 @@ const char* const kRemotePage = R"PP(<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PlayPlay remote desktop</title>
 <style>
-html,body{margin:0;height:100%;background:#111317;color:#e8e8ec;font:15px system-ui,sans-serif}
+html,body{margin:0;height:100%;background:#090b0e;color:#e8e8ec;font:15px system-ui,sans-serif}
 #bar{display:flex;align-items:center;gap:12px;height:36px;padding:0 12px;background:#1c1f26;border-bottom:1px solid #2c303a}
+body.out{background:#090b0e url(/brand/login.png) center/cover no-repeat fixed}
+#logo{height:16px;display:block}
 #bar b{font-weight:600}#state{color:#9aa0ac;flex:1}
 button{background:#2c303a;color:#e8e8ec;border:1px solid #3a3f4b;border-radius:4px;padding:5px 12px;font:inherit;cursor:pointer}
-button.go{background:#2563eb;border-color:#2563eb}
-#login{max-width:340px;margin:12vh auto;padding:24px;background:#1c1f26;border:1px solid #2c303a;border-radius:8px}
+button.go{background:#ff7300;border-color:#ff7300;color:#090b0e;font-weight:600}
+#login{max-width:340px;margin:12vh auto;padding:24px;background:rgba(20,23,29,.92);border:1px solid #2c303a;border-radius:8px}
 #login h1{font-size:19px;margin:0 0 6px}#login p{color:#9aa0ac;margin:0 0 16px}
 #login input{width:100%;box-sizing:border-box;padding:8px;margin:0 0 12px;background:#111317;color:#e8e8ec;border:1px solid #3a3f4b;border-radius:4px;font:inherit}
+@media (min-width:900px) and (min-height:560px){body.out #login{margin:58vh 0 0 9vw}}
 #why{color:#f87171;min-height:20px;margin-top:10px}
 #view{display:none;height:calc(100% - 37px);align-items:center;justify-content:center}
 #screen{max-width:100%;max-height:100%;cursor:default;outline:none;image-rendering:auto}
 </style></head><body>
-<div id="bar"><b>PlayPlay remote desktop</b><span id="state">Not signed in</span>
+<div id="bar"><img id="logo" src="/brand/logo.png" alt=""><b>PlayPlay remote desktop</b><span id="state">Not signed in</span>
 <button id="full" hidden>Full screen</button><button id="out" hidden>Sign out</button></div>
 <form id="login" autocomplete="off">
 <h1>Sign in</h1><p>The password is the one set in the console's Settings, under Remote desktop.</p>
@@ -47,10 +50,11 @@ F11:87,F12:88};
 'ASDFGHJKL'.split('').forEach((c,i)=>K['Key'+c]=30+i);
 'ZXCVBNM'.split('').forEach((c,i)=>K['Key'+c]=44+i);
 for(let i=1;i<=10;i++)K['F'+i]=58+i;
+$('logo').addEventListener('error',()=>{$('logo').style.display='none'});
 function state(t){$('state').textContent=t}
 function send(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))}
 function showLogin(why){
-  $('login').style.display='block';$('view').style.display='none';
+  document.body.classList.add('out');$('login').style.display='block';$('view').style.display='none';
   $('out').hidden=true;$('full').hidden=true;$('why').textContent=why||'';state('Not signed in');$('pw').focus();
 }
 async function check(){
@@ -82,7 +86,7 @@ function draw(blob){
   }).catch(()=>{}).finally(()=>{busy=false;if(next){const n=next;next=null;draw(n)}});
 }
 function watch(){
-  $('login').style.display='none';$('view').style.display='flex';$('out').hidden=false;$('full').hidden=false;
+  document.body.classList.remove('out');$('login').style.display='none';$('view').style.display='flex';$('out').hidden=false;$('full').hidden=false;
   state('Connecting…');
   ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
   ws.binaryType='blob';

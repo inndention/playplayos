@@ -14,7 +14,7 @@ const char* const kControlPage = R"PAGE(<!doctype html>
 :root{color-scheme:dark}
 body{margin:0;font:15px/1.4 system-ui,sans-serif;background:#0e1016;color:#e6e8ee}
 header{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:#1c1f28}
-header b{color:#ffaa00;font-size:18px}
+header b{color:#ff7300;font-size:18px}
 main{display:grid;grid-template-columns:minmax(0,3fr) minmax(260px,1fr);gap:16px;padding:16px}
 img{width:100%;background:#000;border-radius:4px;display:block}
 section{background:#1c1f28;border-radius:6px;padding:12px;margin-bottom:12px}
@@ -24,12 +24,12 @@ button{font:inherit;padding:10px 14px;border-radius:5px;border:1px solid #3a3f4c
 button.pgm{background:#c81e28;border-color:#c81e28}
 button.pvw{background:#1e9e50;border-color:#1e9e50}
 button.take{font-weight:700;min-width:84px}
-button.on{outline:2px solid #ffaa00}
+button.on{outline:2px solid #ff7300}
 input{font:inherit;width:100%;box-sizing:border-box;margin:4px 0;padding:8px;border-radius:5px;border:1px solid #3a3f4c;background:#12141a;color:inherit}
 #status{color:#8c92a0;font-size:13px}
 .note{color:#8c92a0;font-size:13px;margin-bottom:8px}
 .scr{display:flex;align-items:center;gap:8px;margin-bottom:6px}.scr span{flex:1}
-.scr small{color:#8c92a0}.scr .live{color:#1e9e50}.scr .bad{color:#ffaa00}
+.scr small{color:#8c92a0}.scr .live{color:#1e9e50}.scr .bad{color:#ff7300}
 @media (max-width:800px){main{grid-template-columns:1fr}}
 </style></head><body>
 <header><b>PlayPlay OS</b><span id="status">connecting…</span></header>

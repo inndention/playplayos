@@ -28,8 +28,10 @@ it for a station or on a shared network.
 ## Boot screen
 
 From early boot until the operator console takes the screen, Plymouth shows
-the PlayPlay logo with a thin orange progress bar (`splash` on the kernel
-command line). The theme is in `mkosi.extra/usr/share/plymouth/themes/playplay`
-and its pictures are drawn by `tools/make_boot_theme.py`. The console asks
+the Titanium sign-in picture with a thin `#FF7300` progress bar under its logo
+(`splash` on the kernel command line). The theme is in
+`mkosi.extra/usr/share/plymouth/themes/playplay`; `tools/make_boot_theme.py`
+copies the picture from `console/share/brand/login.png` and draws the bar and
+the fallback logo. The console asks
 Plymouth to quit with `--retain-splash`, so the screen never goes black in
 between. Boot messages still go to the serial port.

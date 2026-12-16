@@ -77,6 +77,10 @@ if(PLAYPLAY_HAVE_CONSOLE)
 endif()
 install(TARGETS playplay-staredit playplay-spot playplay-mesh playplayctl pp RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES console/share/clock.html DESTINATION ${CMAKE_INSTALL_DATADIR}/playplay/console)
+install(FILES console/share/brand/logo.png console/share/brand/login.png console/share/brand/desktop.png
+  console/share/brand/icon-automation.png console/share/brand/icon-edit.png console/share/brand/icon-encode.png
+  console/share/brand/icon-monitor.png console/share/brand/icon-audio.png
+  DESTINATION ${CMAKE_INSTALL_DATADIR}/playplay/console/brand)
 install(FILES console/share/vapoursynth/_source.py console/share/vapoursynth/template.vpy
   console/share/vapoursynth/upscale-1080.vpy console/share/vapoursynth/deinterlace-bob.vpy
   DESTINATION ${CMAKE_INSTALL_DATADIR}/playplay/vapoursynth)
