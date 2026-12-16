@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The PlayPlay OS authors
+//
+// The console's own settings and the files that hold secrets. Everything
+// lives in the state folder (the service's /var/lib/playplay, or
+// ~/.config/playplay when run by hand). Files that hold a key or a token are
+// written whole, mode 600, and only read back when nobody else can read
+// them; their values are never logged.
+#pragma once
+
+#include <string>
+
+namespace playplay::console {
+
+/// The state folder: $STATE_DIRECTORY, else $XDG_CONFIG_HOME/playplay, else
+/// ~/.config/playplay. Made (mode 700) if missing.
+std::string state_dir();
+
+/// Writes `text` to `path` through a temporary file, mode 600, then renames
+/// it into place. False (and why) when that fails.
+bool write_private(const std::string& path, const std::string& text, std::string* error = nullptr);
+/// Reads a file only if it is a regular file this user owns and nobody else
+/// can read. Empty when it isn't.
+std::string read_private(const std::string& path);
+
+/// Sets `key = value` in a `key = value` file, keeping its other lines and
+/// comments; an empty value takes the line out. The file is written mode 600.
+bool set_conf_value(const std::string& path, const std::string& key, const std::string& value,
+                    std::string* error = nullptr);
+/// The value of `key` in such a file ("" when absent). Reads private files only
+/// when `secret` is set.
+std::string conf_value(const std::string& path, const std::string& key, bool secret = false);
+
+/// The API token: read from `path`, or made (32 random bytes, hex) and saved
+/// there the first time. Empty if neither works.
+std::string api_token(const std::string& path, bool make_new = false);
+/// Compares two secrets in time that doesn't depend on where they differ.
+bool same_secret(const std::string& a, const std::string& b) noexcept;
+/// The last four characters behind dots ("••••1a2b"), or "not set".
+std::string masked(const std::string& secret);
+
+struct ConsoleSettings {
+    bool clock_24h = true;
+    bool clock_seconds = true;
+    bool clock_date = true;
+    /// The assistant may run on-air and remove actions without asking.
+    bool ai_on_air = false;
+    bool ai_remove = false;
+    std::string ai_route = "sonnet";
+    /// Where the control page and the API listen (read at start-up).
+    std::string api_listen = "127.0.0.1:8080";
+    /// Remote desktop in a browser (needs its password set).
+    bool remote = false;
+    std::string remote_listen = "0.0.0.0:8090";
+    int remote_fps = 15;
+    /// Alerts: warn when the CPU stays above this, or a disk has less free.
+    int cpu_alert_pct = 90;
+    int disk_alert_pct = 92;
+
+    static ConsoleSettings load(const std::string& path);
+    bool save(const std::string& path, std::string* error = nullptr) const;
+};
+
+/// A password stored as PBKDF2-HMAC-SHA256 ("pbkdf2-sha256$ROUNDS$SALT$HASH",
+/// hex). check_password() compares in constant time.
+std::string hash_password(const std::string& password);
+bool check_password(const std::string& password, const std::string& stored);
+/// SHA-256 of `data`, hex.
+std::string sha256_hex(const std::string& data);
+
+} // namespace playplay::console

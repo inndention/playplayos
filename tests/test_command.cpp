@@ -1,0 +1,338 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The PlayPlay OS authors
+//
+// The command layer: actions, MCP, the assistant protocol, automations, the
+// settings files and the HTTP API, with a fake model so nothing leaves the box.
+#include "check.hpp"
+#include "playplay/console/agent.hpp"
+#include "playplay/console/console.hpp"
+#include "playplay/console/desktop.hpp"
+#include "playplay/console/settings.hpp"
+
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include <atomic>
+#include <cstdlib>
+#include <cstring>
+#include <deque>
+#include <fstream>
+#include <string>
+#include <thread>
+
+using namespace playplay;
+using namespace playplay::console;
+
+namespace {
+
+bool has(const std::string& s, const std::string& part) { return s.find(part) != std::string::npos; }
+
+int mode_of(const std::string& path) {
+    struct stat st{};
+    return ::stat(path.c_str(), &st) == 0 ? int(st.st_mode & 0777) : -1;
+}
+
+json::Value obj(const std::string& text) {
+    auto v = json::parse(text);
+    return v ? *v : json::Value::object();
+}
+
+/// A model that answers from a list, and remembers what it was sent.
+struct FakeModel {
+    std::deque<std::string> replies;
+    std::vector<std::string> seen; ///< the last message of each turn
+    ModelCall fn() {
+        return [this](const std::string&, const std::vector<std::pair<std::string, std::string>>& msgs,
+                      std::string* err) -> std::string {
+            seen.push_back(msgs.empty() ? std::string() : msgs.back().second);
+            if (replies.empty()) {
+                if (err)
+                    *err = "out of replies";
+                return {};
+            }
+            std::string r = replies.front();
+            replies.pop_front();
+            return r;
+        };
+    }
+};
+
+} // namespace
+
+int main() {
+    char tmpl[] = "/tmp/pp-command-XXXXXX";
+    const std::string dir = ::mkdtemp(tmpl);
+
+    // --- actions: arguments are checked, calls are logged, events come out ----
+    {
+        Actions a;
+        int value = 0;
+        a.add({"test.set", "set a number", Risk::Change,
+               {{"n", "integer", "the number", true, {}}, {"how", "string", "", false, {"add", "set"}}}},
+              [&](const json::Value& args) {
+                  if (args["how"].str() == "add")
+                      value += int(args["n"].as_int(0));
+                  else
+                      value = int(args["n"].as_int(0));
+                  return ActionResult::done(json::Value(value));
+              });
+        CHECK(a.has("test.set"));
+        CHECK(a.call("test.set", obj(R"({"n":4})"), "test").ok);
+        CHECK_EQ(value, 4);
+        CHECK(a.call("test.set", obj(R"({"n":2,"how":"add"})"), "test").ok);
+        CHECK_EQ(value, 6);
+        CHECK(!a.call("test.set", obj("{}"), "test").ok);                      // missing
+        CHECK(!a.call("test.set", obj(R"({"n":"x"})"), "test").ok);             // wrong type
+        CHECK(!a.call("test.set", obj(R"({"n":1,"how":"times"})"), "test").ok); // not a choice
+        CHECK(!a.call("test.set", obj(R"({"n":1,"extra":true})"), "test").ok);  // unknown
+        CHECK(!a.call("no.such", obj("{}"), "test").ok);
+        CHECK_EQ(value, 6);
+        const auto log = a.log();
+        CHECK(log.size() >= 6);
+        CHECK(log.front().who == "test" && log.front().ok);
+        bool done_event = false;
+        for (const auto& e : a.events_since(0))
+            done_event |= e.name == "action.done" && e.data["action"].str() == "test.set";
+        CHECK(done_event);
+        const json::Value schema = input_schema(*a.spec("test.set"));
+        CHECK(schema["required"].items().size() == 1);
+
+        // From another thread, a call waits for the owner's pump().
+        std::atomic<bool> got{false};
+        std::thread t([&] { got = a.call_wait("test.set", obj(R"({"n":9})"), "api", 5000).ok; });
+        for (int i = 0; i < 200 && !got; ++i) {
+            a.pump();
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+        t.join();
+        CHECK(got);
+        CHECK_EQ(value, 9);
+
+        // MCP: initialize, list the tools, call one.
+        const std::string init =
+            mcp_handle(a, R"({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}})");
+        CHECK(has(init, "\"protocolVersion\"") && has(init, "\"tools\""));
+        CHECK(mcp_handle(a, R"({"jsonrpc":"2.0","method":"notifications/initialized"})").empty());
+        const std::string tools = mcp_handle(a, R"({"jsonrpc":"2.0","id":2,"method":"tools/list"})");
+        CHECK(has(tools, "test.set") && has(tools, "inputSchema"));
+        const std::string call = mcp_handle(
+            a, R"({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"test.set","arguments":{"n":11}}})");
+        CHECK(has(call, "\"isError\":false"));
+        CHECK_EQ(value, 11);
+        const std::string bad = mcp_handle(
+            a, R"({"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"test.set","arguments":{}}})");
+        CHECK(has(bad, "\"isError\":true"));
+        CHECK(has(mcp_handle(a, "not json"), "-32700"));
+    }
+
+    // --- the assistant's reply format -----------------------------------------
+    {
+        AgentReply r = parse_agent_reply(
+            "Sure.\n```json\n{\"say\":\"Cutting\",\"calls\":[{\"action\":\"switcher.take\",\"args\":{\"source\":1}}],"
+            "\"done\":false}\n```");
+        CHECK(r.parsed && r.say == "Cutting" && !r.done);
+        CHECK(r.calls.size() == 1 && r.calls[0].action == "switcher.take");
+        r = parse_agent_reply("just words");
+        CHECK(!r.parsed && r.say == "just words" && r.done);
+    }
+
+    // --- the assistant: reads and changes run, on-air waits for the operator --
+    {
+        Actions a;
+        int reads = 0, airs = 0;
+        a.add({"test.look", "look", Risk::Read, {}}, [&](const json::Value&) {
+            ++reads;
+            return ActionResult::done(json::Value("all quiet"));
+        });
+        a.add({"test.air", "air", Risk::OnAir, {}}, [&](const json::Value&) {
+            ++airs;
+            return ActionResult::done();
+        });
+        FakeModel m;
+        m.replies = {R"({"say":"Looking","calls":[{"action":"test.look","args":{}}],"done":false})",
+                     R"({"say":"Taking it","calls":[{"action":"test.air","args":{}}],"done":false})",
+                     R"({"say":"Done","calls":[],"done":true})"};
+        Assistant ai(a, m.fn());
+        CHECK(ai.ask("check and take"));
+        ai.run_until_idle(5000);
+        CHECK_EQ(reads, 1);
+        CHECK(ai.waiting().has_value()); // on air: waits
+        CHECK_EQ(airs, 0);
+        CHECK(has(m.seen.back(), "all quiet"));
+        ai.allow();
+        ai.run_until_idle(5000);
+        CHECK_EQ(airs, 1);
+        CHECK(!ai.busy());
+
+        // Said no: the model hears it and nothing runs.
+        m.replies = {R"({"say":"Taking it","calls":[{"action":"test.air","args":{}}],"done":false})",
+                     R"({"say":"OK","done":true})"};
+        CHECK(ai.ask("take again"));
+        ai.run_until_idle(5000);
+        CHECK(ai.waiting().has_value());
+        ai.deny();
+        ai.run_until_idle(5000);
+        CHECK_EQ(airs, 1);
+        CHECK(has(m.seen.back(), "operator said no"));
+
+        // Nobody there: refused, not waiting.
+        m.replies = {R"({"say":"Taking it","calls":[{"action":"test.air","args":{}}],"done":false})",
+                     R"({"say":"Could not","done":true})"};
+        CHECK(ai.ask("take unattended", true, "automation:test"));
+        ai.run_until_idle(5000);
+        CHECK(!ai.waiting().has_value());
+        CHECK_EQ(airs, 1);
+        CHECK(has(m.seen.back(), "refused"));
+
+        // No model: says so.
+        Assistant none(a, nullptr);
+        none.ask("hello");
+        none.run_until_idle(1000);
+        CHECK(!none.transcript().empty() && none.transcript().back().who == "error");
+    }
+
+    // --- automations ---------------------------------------------------------------
+    {
+        CHECK(parse_trigger("every 15m").kind == "every" && parse_trigger("every 15m").every_s == 900);
+        CHECK(parse_trigger("every 2h").every_s == 7200);
+        CHECK(parse_trigger("every 5s").kind.empty()); // under ten seconds
+        CHECK(parse_trigger("at 06:30").kind == "at" && parse_trigger("at 06:30").minute == 30);
+        CHECK(parse_trigger("at 25:00").kind.empty());
+        CHECK(parse_trigger("on files.ingested").event == "files.ingested");
+        CHECK(parse_trigger("sometimes").kind.empty());
+
+        Actions a;
+        int hits = 0;
+        a.add({"test.hit", "hit", Risk::Change, {}}, [&](const json::Value&) {
+            ++hits;
+            return ActionResult::done();
+        });
+        const std::string path = dir + "/automations.json";
+        Automations au(a, path);
+        au.attach();
+        CHECK(a.has("automation.add") && a.has("automation.run"));
+        Automation x;
+        x.name = "on-ingest";
+        x.when = "on files.ingested";
+        x.calls = obj(R"([{"action":"test.hit","args":{}}])");
+        CHECK(au.add(x).empty());
+        Automation y = x;
+        y.name = "bad";
+        y.when = "whenever";
+        CHECK(!au.add(y).empty());
+        a.emit("files.ingested");
+        au.tick(1'000'000);
+        CHECK_EQ(hits, 1);
+        CHECK(au.run("on-ingest"));
+        CHECK_EQ(hits, 2);
+        CHECK(au.enable("on-ingest", false));
+        a.emit("files.ingested");
+        au.tick(2'000'000);
+        CHECK_EQ(hits, 2);
+        CHECK(au.save());
+        CHECK_EQ(mode_of(path), 0600);
+        Automations again(a, path);
+        CHECK(again.load());
+        CHECK(again.list().size() == 1 && !again.list()[0].on);
+        // On air through an automation needs the operator, so the assistant
+        // can't use one to get round asking.
+        CHECK(a.spec("automation.add")->risk == Risk::OnAir);
+        CHECK(a.spec("automation.run")->risk == Risk::OnAir);
+    }
+
+    // --- the files that hold secrets -------------------------------------------
+    {
+        const std::string f = dir + "/secret";
+        CHECK(write_private(f, "abc\n"));
+        CHECK_EQ(mode_of(f), 0600);
+        CHECK(read_private(f) == "abc\n");
+        ::chmod(f.c_str(), 0644);
+        CHECK(read_private(f).empty()); // others can read it: refused
+        const std::string tok = api_token(dir + "/api-token");
+        CHECK(tok.size() == 67 && tok.rfind("pp_", 0) == 0);
+        CHECK(api_token(dir + "/api-token") == tok);
+        CHECK(api_token(dir + "/api-token", true) != tok);
+        CHECK(same_secret("abc", "abc") && !same_secret("abc", "abd") && !same_secret("abc", "ab"));
+        const std::string h = hash_password("correct horse");
+        CHECK(check_password("correct horse", h) && !check_password("wrong", h));
+        CHECK(masked("abcdef1234567890") == "\xE2\x80\xA2\xE2\x80\xA2\xE2\x80\xA2\xE2\x80\xA2" "7890");
+        const std::string conf = dir + "/console.conf";
+        ConsoleSettings s;
+        s.clock_24h = false;
+        s.cpu_alert_pct = 75;
+        CHECK(s.save(conf));
+        const ConsoleSettings back = ConsoleSettings::load(conf);
+        CHECK(!back.clock_24h && back.cpu_alert_pct == 75);
+    }
+
+    // --- the desktop as actions, and the HTTP API --------------------------------
+    {
+        DesktopConfig dc;
+        dc.web = false;
+        dc.state_dir = dir;
+        dc.ai_key_file = dir + "/no-keys";
+        Desktop dk(dc);
+        Actions& a = dk.actions();
+        for (const char* n : {"console.state", "window.open", "switcher.take", "graphics.lower_third",
+                              "graphics.crawl", "schedule.week", "edit.status", "spot.status", "files.list",
+                              "mesh.nodes", "settings.set", "alert.raise", "automation.add"})
+            CHECK(a.has(n));
+        State st;
+        st.sources = {"Bars", "Camera 1", "Web"};
+        dk.tick(st);
+        CHECK(a.call("window.open", obj(R"({"app":"assistant"})"), "test").ok);
+        bool open = false;
+        for (const auto& w : dk.windows())
+            open |= w.app == App::Assistant;
+        CHECK(open);
+        dk.take_commands();
+        CHECK(a.call("switcher.take", obj(R"({"source":"Camera 1"})"), "test").ok);
+        auto cmds = dk.take_commands();
+        CHECK(cmds.size() == 2 && cmds[0].op == Op::Preview && cmds[0].value == 1 && cmds[1].op == Op::Cut);
+        CHECK(!a.call("switcher.take", obj(R"({"source":"Camera 9"})"), "test").ok);
+        CHECK(a.call("graphics.lower_third", obj(R"({"name":"Jane","title":"Mayor","show":true})"), "test").ok);
+        cmds = dk.take_commands();
+        CHECK(cmds.size() == 2 && cmds[0].op == Op::SetLowerThird && cmds[0].text == "Jane" &&
+              cmds[1].op == Op::LowerThird);
+        // Asking for it up again before the switcher says so doesn't toggle it back down.
+        CHECK(a.call("graphics.lower_third", obj(R"({"show":true})"), "test").ok);
+        CHECK(dk.take_commands().empty());
+        CHECK(!a.call("browser_input.load", obj(R"({"url":"file:///etc/passwd"})"), "test").ok);
+        CHECK(a.call("settings.set", obj(R"({"key":"clock_24h","value":false})"), "test").ok);
+        CHECK(!dk.settings().clock_24h);
+        CHECK_EQ(mode_of(dir + "/console.conf"), 0600);
+        CHECK(!a.call("settings.set", obj(R"({"key":"ai_on_air","value":true})"), "test").ok); // operator only
+        CHECK(a.call("alert.raise", obj(R"({"text":"Disk nearly full","level":"warning"})"), "test").ok);
+        CHECK(dk.alerts().size() == 1);
+        const auto info = a.call("system.info", obj("{}"), "test");
+        CHECK(info.ok && info.value["cpus"].as_int(0) > 0);
+
+        ControlBus bus;
+        WebControl web(bus);
+        const std::string token = api_token(dir + "/api-token");
+        web.set_actions(&a, token);
+        CHECK(has(web.handle("GET /api/v1/actions HTTP/1.1\r\nHost: x\r\n\r\n"), " 401 "));
+        CHECK(has(web.handle("GET /api/v1/actions HTTP/1.1\r\nAuthorization: Bearer nope\r\n\r\n"), " 401 "));
+        const std::string auth = "Authorization: Bearer " + token + "\r\n";
+        const std::string list = web.handle("GET /api/v1/actions HTTP/1.1\r\n" + auth + "\r\n");
+        CHECK(has(list, " 200 ") && has(list, "switcher.take"));
+        // handle() runs here, on the owner thread, so call_wait runs it straight away.
+        const std::string body = R"({"action":"alert.clear"})";
+        const std::string resp = web.handle("POST /api/v1/call HTTP/1.1\r\n" + auth +
+                                            "Content-Length: " + std::to_string(body.size()) + "\r\n\r\n" + body);
+        CHECK(has(resp, " 200 ") && has(resp, "\"ok\":true"));
+        CHECK(dk.alerts().empty());
+        const std::string mcp = R"({"jsonrpc":"2.0","id":7,"method":"tools/list"})";
+        CHECK(has(web.handle("POST /mcp HTTP/1.1\r\n" + auth + "\r\n" + mcp), "graphics.crawl"));
+        const std::string events = web.handle("GET /api/v1/events?after=0 HTTP/1.1\r\n" + auth + "\r\n");
+        CHECK(has(events, "action.done"));
+        CHECK(has(web.handle("GET /api/v1/log HTTP/1.1\r\n" + auth + "\r\n"), "\"who\""));
+        // The old control page keeps working without the token.
+        CHECK(has(web.handle("GET /api/state HTTP/1.1\r\n\r\n"), " 200 "));
+        WebControl off(bus);
+        CHECK(has(off.handle("GET /api/v1/actions HTTP/1.1\r\n" + auth + "\r\n"), " 404 "));
+    }
+
+    (void)!std::system(("rm -rf '" + dir + "'").c_str());
+    CHECK_DONE();
+}

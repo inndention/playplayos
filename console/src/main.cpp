@@ -9,6 +9,7 @@
 #include "playplay/console/cast_hub.hpp"
 #include "playplay/console/console.hpp"
 #include "playplay/console/desktop.hpp"
+#include "playplay/console/settings.hpp"
 
 #include <csignal>
 #include <cstdio>
@@ -41,12 +42,13 @@ void usage() {
                  "                        [--cast-port PORT|off] [--cast-host ADDR] [--cast-kbps N]\n"
                  "                        [--schedule PATH|off] [--today YYYY-MM-DD]\n"
                  "                        [--edit PROJECT.starproj] [--ai-keys PATH] [--spots DIR]\n"
-                 "                        [--media DIR] [--mesh-config PATH]\n"
+                 "                        [--media DIR] [--mesh-config PATH] [--no-api]\n"
                  "       playplay-console --snapshot OUT.png [--frames N] [--ops preview:3,auto,l3,crawl]\n"
                  "                        [--open APP,..] [--close APP,..] [--launcher] [--search TEXT]\n"
                  "                        [--click NAME,..] [--pointer X,Y] [--multiviewer-only]\n"
                  "                        [--demo-screens] ...\n"
-                 "       apps: multiviewer switcher graphics browser web health cast grid hour recipes edit spot files\n");
+                 "       apps: multiviewer switcher graphics browser web health cast grid hour recipes edit spot files\n"
+                 "             assistant automations\n");
 }
 
 bool parse_size(const char* s, std::uint32_t& w, std::uint32_t& h) {
@@ -121,6 +123,10 @@ bool parse_apps(const std::string& s, std::vector<App>& out) {
             out.push_back(App::SpotLab);
         else if (a == "files")
             out.push_back(App::Files);
+        else if (a == "assistant")
+            out.push_back(App::Assistant);
+        else if (a == "automations")
+            out.push_back(App::Automations);
         else
             return false;
         at = comma + 1;
@@ -156,7 +162,7 @@ int main(int argc, char** argv) {
     std::string listen = "127.0.0.1:8080", snapshot, selftest_file = "/run/playplay/selftest-result";
     std::uint32_t screen_w = 0, screen_h = 0;
     std::int64_t frames = 120;
-    bool display = true, launcher = false, mv_only = false, demo_screens = false;
+    bool display = true, api = true, launcher = false, mv_only = false, demo_screens = false;
     CastHub::Options cast_opt;
     std::vector<Command> ops;
     std::vector<App> open_apps, close_apps;
@@ -193,6 +199,8 @@ int main(int argc, char** argv) {
                      : r == "59.94" ? core::rates::ntsc_59_94 : core::rates::ntsc_29_97;
         } else if (a == "--listen") {
             listen = need();
+        } else if (a == "--no-api") {
+            api = false;
         } else if (a == "--no-browser") {
             cfg.browser = false;
         } else if (a == "--browser-url") {
@@ -301,6 +309,10 @@ int main(int argc, char** argv) {
     dcfg.media_folder = media;
     dcfg.mesh_config = mesh_config;
     dcfg.today = today;
+    // Settings, keys, the API token and automations live in the state folder
+    // (never in snapshot mode, which must not leave anything behind).
+    if (snapshot.empty())
+        dcfg.state_dir = state_dir();
     Desktop desk(dcfg);
 
     if (!snapshot.empty()) {
@@ -434,6 +446,14 @@ int main(int argc, char** argv) {
 
     ControlBus bus;
     WebControl web(bus);
+    if (listen != "off" && api && !dcfg.state_dir.empty()) {
+        // The API token is made the first time, mode 600, in the state folder.
+        const std::string token = api_token(dcfg.state_dir + "/api-token");
+        if (token.empty())
+            std::fprintf(stderr, "playplay-console: no API token, so the API is off\n");
+        else
+            web.set_actions(&desk.actions(), token);
+    }
     if (listen != "off") {
         if (web.start(listen, &err))
             std::fprintf(stderr, "playplay-console: control page on http://%s/\n", listen.c_str());
@@ -494,6 +514,8 @@ int main(int argc, char** argv) {
         }
         State st = sw.state();
         hub.fill(st);
+        // Actions queued by the API, the assistant's turns and automations.
+        desk.tick(st);
         const std::int64_t due = start + (index + 1) * period;
         core::Frame& canvas = screen.ok() ? screen.canvas() : headless;
         const bool share = index % 20 == 0;

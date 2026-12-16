@@ -48,6 +48,9 @@ add_test(NAME test_mesh COMMAND test_mesh)
 add_executable(test_console test_console.cpp)
 target_link_libraries(test_console PRIVATE playplay::console playplay_warnings)
 add_test(NAME test_console COMMAND test_console)
+add_executable(test_command test_command.cpp)
+target_link_libraries(test_command PRIVATE playplay::console playplay_warnings)
+add_test(NAME test_command COMMAND test_command)
 
 # The plugin ABI must stay plain C and load with dlopen.
 add_executable(test_plugin_load test_plugin_load.c)

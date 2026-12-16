@@ -10,7 +10,10 @@
 // out as Commands (take_commands) for the engine loop to apply.
 #pragma once
 
+#include "playplay/console/actions.hpp"
+#include "playplay/console/agent.hpp"
 #include "playplay/console/console.hpp"
+#include "playplay/console/settings.hpp"
 #include "playplay/edit/project.hpp"
 #include "playplay/sched/sched.hpp"
 
@@ -41,8 +44,10 @@ enum class App : std::uint8_t {
     StarEdit, ///< the non-linear editor and its model harness
     SpotLab,  ///< the spot generator: brief, stages and review
     Files,    ///< the file manager: this box, the mesh, ingest and sends
+    Assistant,   ///< talk to a model that drives the console through actions
+    Automations, ///< actions or assistant jobs on a timer or an event
 };
-inline constexpr std::size_t kAppCount = 13;
+inline constexpr std::size_t kAppCount = 15;
 
 namespace detail {
 class StarEdit;
@@ -79,6 +84,17 @@ struct DesktopConfig {
     /// The mesh service's config (for the token, the bridge and the named
     /// nodes); empty = /var/lib/playplay/mesh.conf.
     std::string mesh_config;
+    /// Where the console keeps its settings, automations and API token; empty
+    /// = nothing is saved (tests and snapshots).
+    std::string state_dir;
+};
+
+/// Something the operator should know about, shown in the tray.
+struct Alert {
+    std::int64_t at_ms = 0;
+    std::string level; ///< info, warning or error
+    std::string text;
+    std::string from;  ///< who raised it
 };
 
 /// One key from the keyboard, with the modifiers held at the time.
@@ -163,6 +179,20 @@ class Desktop {
     const std::string& files_media() const;
     void files_wait();
 
+    /// The command layer: every function above is also an action (see
+    /// actions.hpp), for the HTTP API, MCP, the assistant and automations.
+    Actions& actions() noexcept { return *act_; }
+    Assistant& assistant() noexcept { return *ai_; }
+    Automations& automations() noexcept { return *auto_; }
+    ConsoleSettings& settings() noexcept { return set_; }
+    /// Once a frame on the console thread, before draw(): keeps the last
+    /// state for actions, runs queued calls, the assistant and automations.
+    void tick(const State& st);
+    const State& last_state() const noexcept { return st_; }
+    void alert(const std::string& level, const std::string& text, const std::string& from = "console");
+    const std::vector<Alert>& alerts() const noexcept { return alerts_; }
+    void clear_alerts();
+
   private:
     struct Win;
     struct Hot;
@@ -186,6 +216,8 @@ class Desktop {
     void layout_defaults();
     void spot_fields(); ///< fill Spot Lab's text boxes from its brief
     void spot_brief();  ///< and its brief from the text boxes
+    void register_actions();        ///< desktop_actions.cpp
+    void submit_automation();       ///< the Automations window's form
 
     void draw_background(Frame& s);
     void draw_window(Frame& s, Win& w, const Switcher& sw, const State& st);
@@ -233,11 +265,22 @@ class Desktop {
 
     // Text boxes: which one has the keyboard (-1 = none) and their text.
     int focus_field_ = -1;
-    static constexpr std::size_t kFields = 15;
+    static constexpr std::size_t kFields = 19;
     std::array<std::string, kFields> fields_;
     std::array<bool, kFields> edited_{}; // typed into since last sent
     std::int64_t frame_ = 0;
     std::vector<std::string> cast_ids_; // the Cast window's rows, last frame
+
+    std::unique_ptr<Actions> act_;
+    std::unique_ptr<Assistant> ai_;
+    std::unique_ptr<Automations> auto_;
+    ConsoleSettings set_;
+    State st_;
+    std::vector<Alert> alerts_;
+    std::optional<bool> want_l3_, want_crawl_; // toggles sent, not yet seen in the state
+    std::int64_t clock_min_ = -1;
+    std::size_t ai_top_ = 0;   // assistant lines scrolled back
+    std::string auto_status_ = "Name it, say when, and say what to do";
 };
 
 } // namespace playplay::console

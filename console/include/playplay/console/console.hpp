@@ -14,6 +14,7 @@
 #include "playplay/gfx/nodes.hpp"
 
 #include <atomic>
+#include <condition_variable>
 #include <cstdint>
 #include <memory>
 #include <mutex>
@@ -26,6 +27,8 @@ class BrowserInput;
 }
 
 namespace playplay::console {
+
+class Actions;
 
 using core::Frame;
 using core::FrameRef;
@@ -191,17 +194,29 @@ class WebControl {
   public:
     explicit WebControl(ControlBus& bus) : bus_(bus) {}
     ~WebControl();
+    /// Turns on the API: /api/v1/actions, /api/v1/call, /api/v1/events,
+    /// /api/v1/log and /mcp, each needing "Authorization: Bearer <token>".
+    /// Call before start(). An empty token leaves the API off.
+    void set_actions(Actions* actions, std::string token);
     bool start(const std::string& listen, std::string* error = nullptr);
     void stop();
-    /// One request in, one response out (exposed for tests).
+    /// One request (head and body) in, one response out (exposed for tests).
     std::string handle(const std::string& request);
 
   private:
     void run();
+    void serve(int fd);
+    std::string api(const std::string& method, const std::string& path, const std::string& query,
+                    const std::string& head, const std::string& body);
     ControlBus& bus_;
+    Actions* actions_ = nullptr;
+    std::string token_;
     int fd_ = -1;
     std::atomic<bool> stop_{false};
     std::thread th_;
+    std::mutex conn_m_;
+    std::condition_variable conn_cv_;
+    int conns_ = 0;
 };
 
 std::string url_decode(const std::string& s);

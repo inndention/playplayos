@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The PlayPlay OS authors
 #include "playplay/console/console.hpp"
+#include "playplay/console/actions.hpp"
+#include "playplay/console/settings.hpp"
 
 #include <arpa/inet.h>
 #include <netinet/in.h>
@@ -14,6 +16,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <algorithm>
+#include <chrono>
 #include <map>
 
 namespace playplay::console {
@@ -150,7 +154,126 @@ std::string state_json(const State& s) {
 
 } // namespace
 
-std::string WebControl::handle(const std::string& req) {
+namespace {
+
+std::string lower_text(std::string s) {
+    for (char& c : s)
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return s;
+}
+
+/// A header's value ("" when absent), the name matched without case.
+std::string header(const std::string& head, const std::string& name) {
+    const std::string low = lower_text(head), want = "\r\n" + lower_text(name) + ":";
+    const std::size_t at = low.find(want);
+    if (at == std::string::npos)
+        return {};
+    std::size_t b = at + want.size();
+    const std::size_t e = head.find("\r\n", b);
+    while (b < e && (head[b] == ' ' || head[b] == '\t'))
+        ++b;
+    std::size_t end = e == std::string::npos ? head.size() : e;
+    while (end > b && (head[end - 1] == ' ' || head[end - 1] == '\t'))
+        --end;
+    return head.substr(b, end - b);
+}
+
+std::string json_response(int code, const json::Value& v) { return response(code, "application/json", json::dump(v)); }
+
+std::string json_error(int code, const std::string& why) {
+    json::Value o = json::Value::object();
+    o["ok"] = false;
+    o["error"] = why;
+    return json_response(code, o);
+}
+
+} // namespace
+
+void WebControl::set_actions(Actions* actions, std::string token) {
+    actions_ = actions;
+    token_ = std::move(token);
+}
+
+std::string WebControl::api(const std::string& method, const std::string& path, const std::string& query,
+                            const std::string& head, const std::string& body) {
+    if (!actions_ || token_.empty())
+        return json_error(404, "the API is off on this console");
+    const std::string auth = header(head, "Authorization");
+    if (auth.size() < 8 || lower_text(auth.substr(0, 7)) != "bearer " || !same_secret(auth.substr(7), token_))
+        return json_error(401, "this needs the console's API token (Authorization: Bearer ...)");
+    std::map<std::string, std::string> args;
+    std::size_t at = 0;
+    while (at < query.size()) {
+        std::size_t amp = query.find('&', at);
+        if (amp == std::string::npos)
+            amp = query.size();
+        const std::string kv = query.substr(at, amp - at);
+        const std::size_t eq = kv.find('=');
+        args[url_decode(kv.substr(0, eq))] = eq == std::string::npos ? "" : url_decode(kv.substr(eq + 1));
+        at = amp + 1;
+    }
+    if (path == "/mcp") {
+        if (method != "POST")
+            return response(405, "text/plain", "use POST\n", "Allow: POST\r\n");
+        const std::string out = mcp_handle(*actions_, body, "mcp");
+        return out.empty() ? response(202, "application/json", "") : response(200, "application/json", out);
+    }
+    if (method == "GET" && path == "/api/v1/actions")
+        return json_response(200, actions_->catalog());
+    if (method == "GET" && path == "/api/v1/events") {
+        const std::uint64_t after = std::strtoull(args["after"].c_str(), nullptr, 10);
+        json::Value out = json::Value::array();
+        for (const auto& e : actions_->events_since(after)) {
+            json::Value o = json::Value::object();
+            o["seq"] = std::int64_t(e.seq);
+            o["name"] = e.name;
+            o["data"] = e.data;
+            o["at_ms"] = e.at_ms;
+            out.push(std::move(o));
+        }
+        return json_response(200, out);
+    }
+    if (method == "GET" && path == "/api/v1/log") {
+        json::Value out = json::Value::array();
+        for (const auto& l : actions_->log()) {
+            json::Value o = json::Value::object();
+            o["at_ms"] = l.at_ms;
+            o["who"] = l.who;
+            o["action"] = l.name;
+            o["ok"] = l.ok;
+            if (!l.error.empty())
+                o["error"] = l.error;
+            out.push(std::move(o));
+        }
+        return json_response(200, out);
+    }
+    if (path == "/api/v1/call") {
+        if (method != "POST")
+            return response(405, "text/plain", "use POST\n", "Allow: POST\r\n");
+        json::ParseError pe;
+        const auto v = json::parse(body, &pe);
+        if (!v || !v->is_object() || !(*v)["action"].is_string())
+            return json_error(400, "send JSON {\"action\": \"name\", \"args\": {...}}");
+        const json::Value* a = v->find("args");
+        const json::Value call_args = a ? *a : json::Value::object();
+        const std::string who = header(head, "X-PlayPlay-Who");
+        const ActionResult r =
+            actions_->call_wait((*v)["action"].str(), call_args, who.empty() ? "api" : "api:" + who.substr(0, 40));
+        json::Value o = json::Value::object();
+        o["ok"] = r.ok;
+        if (r.ok)
+            o["result"] = r.value;
+        else
+            o["error"] = r.error;
+        return json_response(r.ok ? 200 : 422, o);
+    }
+    return json_error(404, "no such API route");
+}
+
+std::string WebControl::handle(const std::string& full) {
+    const std::size_t hend = full.find("\r\n\r\n");
+    const std::string req = hend == std::string::npos ? full : full.substr(0, hend + 2);
+    const std::string body = hend == std::string::npos ? std::string() : full.substr(hend + 4);
     const std::size_t eol = req.find("\r\n");
     const std::string line = req.substr(0, eol);
     const std::size_t sp1 = line.find(' '), sp2 = line.find(' ', sp1 == std::string::npos ? 0 : sp1 + 1);
@@ -175,6 +298,8 @@ std::string WebControl::handle(const std::string& req) {
         }
     }
 
+    if (path == "/mcp" || path.rfind("/api/v1/", 0) == 0)
+        return api(method, path, q == std::string::npos ? std::string() : target.substr(q + 1), req, body);
     if (method == "GET" && path == "/")
         return response(200, "text/html; charset=utf-8", kControlPage);
     if (method == "GET" && path == "/api/state")
@@ -271,6 +396,11 @@ void WebControl::stop() {
     stop_ = true;
     if (th_.joinable())
         th_.join();
+    {
+        // Connections finish within their timeouts; wait for them.
+        std::unique_lock<std::mutex> l(conn_m_);
+        conn_cv_.wait_for(l, std::chrono::seconds(30), [this] { return conns_ == 0; });
+    }
     if (fd_ >= 0)
         ::close(fd_);
     fd_ = -1;
@@ -284,29 +414,68 @@ void WebControl::run() {
         const int c = ::accept4(fd_, nullptr, nullptr, SOCK_CLOEXEC);
         if (c < 0)
             continue;
-        timeval tv{2, 0};
-        ::setsockopt(c, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
-        ::setsockopt(c, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
-        std::string req;
-        char buf[4096];
-        while (req.size() < 16384 && req.find("\r\n\r\n") == std::string::npos) {
-            const ssize_t n = ::recv(c, buf, sizeof buf, 0);
-            if (n <= 0)
-                break;
-            req.append(buf, static_cast<std::size_t>(n));
+        {
+            std::lock_guard<std::mutex> l(conn_m_);
+            if (conns_ >= 8) {
+                const std::string busy = response(503, "text/plain", "busy, try again\n");
+                (void)!::send(c, busy.data(), busy.size(), MSG_NOSIGNAL);
+                ::close(c);
+                continue;
+            }
+            ++conns_;
         }
-        if (req.find("\r\n\r\n") != std::string::npos) {
-            const std::string out = handle(req);
-            std::size_t at = 0;
-            while (at < out.size()) {
-                const ssize_t n = ::send(c, out.data() + at, out.size() - at, MSG_NOSIGNAL);
+        // A call to an action can wait a frame or more for the main loop, so
+        // each connection gets its own short-lived thread.
+        std::thread([this, c] {
+            serve(c);
+            std::lock_guard<std::mutex> l(conn_m_);
+            --conns_;
+            conn_cv_.notify_all();
+        }).detach();
+    }
+}
+
+void WebControl::serve(int c) {
+    timeval tv{2, 0};
+    ::setsockopt(c, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+    tv = timeval{20, 0};
+    ::setsockopt(c, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
+    std::string req;
+    char buf[8192];
+    while (req.size() < 16384 && req.find("\r\n\r\n") == std::string::npos) {
+        const ssize_t n = ::recv(c, buf, sizeof buf, 0);
+        if (n <= 0)
+            break;
+        req.append(buf, static_cast<std::size_t>(n));
+    }
+    const std::size_t hend = req.find("\r\n\r\n");
+    if (hend != std::string::npos) {
+        std::string out;
+        // A body: read as much as Content-Length says, up to 1 MB.
+        const std::string len = header(req.substr(0, hend + 2), "Content-Length");
+        char* end = nullptr;
+        const unsigned long long want = len.empty() ? 0 : std::strtoull(len.c_str(), &end, 10);
+        if (!len.empty() && (*end || want > (1u << 20))) {
+            out = response(413, "text/plain", "body too large (1 MB at most)\n");
+        } else {
+            while (req.size() - (hend + 4) < want) {
+                const ssize_t n = ::recv(c, buf, sizeof buf, 0);
                 if (n <= 0)
                     break;
-                at += static_cast<std::size_t>(n);
+                req.append(buf, static_cast<std::size_t>(n));
             }
+            req.resize(std::min<std::size_t>(req.size(), hend + 4 + want));
+            out = handle(req);
         }
-        ::close(c);
+        std::size_t at = 0;
+        while (at < out.size()) {
+            const ssize_t n = ::send(c, out.data() + at, out.size() - at, MSG_NOSIGNAL);
+            if (n <= 0)
+                break;
+            at += static_cast<std::size_t>(n);
+        }
     }
+    ::close(c);
 }
 
 } // namespace playplay::console

@@ -1,0 +1,112 @@
+# Automation and AI control
+
+Everything the console's windows can do is also an **action**: a named
+function with typed arguments, such as `switcher.take`, `graphics.crawl`,
+`schedule.set_hour`, `edit.do`, `spot.run`, `files.ingest` or `files.send`.
+One list of actions serves every way of driving the console:
+
+- the **Assistant** window, where you ask a model in plain words and it runs
+  actions for you,
+- **Automations**, which run actions (or give the assistant a job) on a
+  timer, at a time of day, or when something happens,
+- the **HTTP API** and **MCP** endpoint, for scripts and outside agents,
+- **`playplayctl`**, the same API from a shell.
+
+Every call is checked against the action's arguments, runs on the console's
+own thread, and goes into the activity log with who made it (`operator`,
+`assistant`, `automation:NAME`, `api`, `mcp`, `cli`).
+
+## Risk levels
+
+Each action carries a risk level:
+
+| Risk | Meaning | Examples |
+| --- | --- | --- |
+| `read` | only looks | `console.state`, `schedule.week`, `files.list` |
+| `change` | changes the console but nothing on air | `switcher.preview`, `schedule.set_hour`, `edit.do` |
+| `on-air` | changes what goes out | `switcher.take`, `graphics.lower_third`, `cast.start`, `automation.add` |
+| `remove` | moves something to the trash | `files.trash`, `automation.remove` |
+
+The assistant runs `read` and `change` actions straight away. An `on-air` or
+`remove` action waits in the Assistant window for you to press **Allow** or
+**Deny**, unless you turn that off in Settings. When nobody is there (an
+automation's job for the assistant), those actions are refused instead.
+
+Making, turning on or running an automation is itself `on-air`, so the
+assistant can't use an automation to get round asking. No action reads or
+changes a key, a token or a password, or the assistant's own permissions;
+those change only in the Settings window. Nothing is ever deleted: trash
+moves files to the trash folder.
+
+## The API
+
+The console's control server (`PLAYPLAY_LISTEN`, `127.0.0.1:8080` by
+default, so only this box can reach it) answers these, each needing
+`Authorization: Bearer <token>`:
+
+| Method and path | What it does |
+| --- | --- |
+| `GET /api/v1/actions` | the actions, with a JSON Schema for each one's arguments |
+| `POST /api/v1/call` | runs one: `{"action": "switcher.preview", "args": {"source": 2}}` |
+| `GET /api/v1/events?after=N` | events after sequence number N (alerts, finished actions, ingests) |
+| `GET /api/v1/log` | the last 200 calls and who made them |
+| `POST /mcp` | Model Context Protocol (JSON-RPC 2.0): `initialize`, `tools/list`, `tools/call` |
+
+The token is made the first time the console starts, as `api-token` in its
+state folder (`/var/lib/playplay`), readable only by the console's user.
+A call that fails answers `422` with `{"ok": false, "error": "..."}`.
+An `X-PlayPlay-Who: NAME` header puts `api:NAME` in the log.
+
+Run the console with `--no-api` to turn the API off.
+
+### From a shell
+
+```sh
+sudo -u playplay playplayctl list
+sudo -u playplay playplayctl call switcher.preview '{"source": 2}'
+sudo -u playplay playplayctl call graphics.crawl '{"text": "School closings at 6", "show": true}'
+sudo -u playplay playplayctl events 0
+sudo -u playplay playplayctl log
+```
+
+### From an AI agent over MCP
+
+Point an MCP client at `http://127.0.0.1:8080/mcp` with the bearer token.
+Every action is a tool; on-air and remove tools carry `destructiveHint`.
+Tools called this way run with the token's full authority, so give the token
+only to agents you trust to run the console.
+
+## Automations
+
+An automation has a name, a trigger, and either a list of actions or a job for
+the assistant:
+
+```json
+{
+  "name": "Morning crawl",
+  "when": "at 06:00",
+  "calls": [
+    {"action": "graphics.crawl", "args": {"text": "Good morning", "show": true}}
+  ]
+}
+```
+
+Triggers:
+
+- `every 15m`, `every 2h`, `every 30s` (ten seconds at least),
+- `at 06:00`, each day at that local time,
+- `on EVENT`, when an event happens: `files.ingested`, `alert`,
+  `action.done`, `automation.ran`.
+
+Make them in the Automations window, or with the `automation.add` action.
+They are kept in `automations.json` in the state folder (mode 600). An `on`
+automation runs at most once every two seconds and never starts itself.
+
+## The assistant
+
+The assistant talks to whichever model you set up for Star Edit (OpenRouter,
+Anthropic, the Gemini command line, or a model on this box), with keys from
+the key file in the state folder. It answers in a small JSON format: what to
+say, which actions to call, and whether it is done. Results go back to it until
+it says it is done, up to twelve turns per job. The current local time is in
+its instructions, so "at six, put up the weather crawl" makes sense to it.

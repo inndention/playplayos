@@ -7,16 +7,19 @@
 // clickable in the last frame drawn.
 #include "playplay/console/desktop.hpp"
 
+#include "desktop_parts.hpp"
 #include "files.hpp"
 #include "spot_lab.hpp"
 #include "star_edit.hpp"
 #include "playplay/gfx/pixels.hpp"
+#include "playplay/edit/ai.hpp"
 #include "playplay/link/browser.hpp"
 
 #include <linux/input-event-codes.h>
 #include <sys/utsname.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
@@ -27,6 +30,8 @@
 #include <sstream>
 
 namespace playplay::console {
+
+using namespace desk;
 
 namespace {
 
@@ -98,6 +103,8 @@ const char* app_blurb(App a) {
     case App::StarEdit: return "Cut video: timeline, titles and a model to ask";
     case App::SpotLab: return "Make an ad, promo or PSA from a short brief";
     case App::Files: return "Files here and on the mesh: copy, send, ingest";
+    case App::Assistant: return "Ask a model to run the console for you";
+    case App::Automations: return "Run actions or jobs on a timer or an event";
     }
     return "";
 }
@@ -117,6 +124,8 @@ Colour app_colour(App a) {
     case App::StarEdit: return {240, 200, 40, 255};
     case App::SpotLab: return {235, 95, 70, 255};
     case App::Files: return {70, 180, 210, 255};
+    case App::Assistant: return {120, 110, 240, 255};
+    case App::Automations: return {110, 190, 60, 255};
     }
     return kDim;
 }
@@ -136,6 +145,8 @@ const char* app_letter(App a) {
     case App::StarEdit: return "E";
     case App::SpotLab: return "A";
     case App::Files: return "F";
+    case App::Assistant: return "?";
+    case App::Automations: return "@";
     }
     return "?";
 }
@@ -153,6 +164,7 @@ const std::vector<Group>& groups() {
         {"FILES", {App::Files}},
         {"OUTPUTS", {App::Cast}},
         {"SYSTEM", {App::Health}},
+        {"CONTROL", {App::Assistant, App::Automations}},
     };
     return g;
 }
@@ -206,12 +218,6 @@ std::string read_first_line(const char* path) {
     return s;
 }
 
-// Text box numbers.
-enum Field : int {
-    L3Name, L3Title, CrawlText, BrowserUrl, WebUrl, EditAsk, EditPath,
-    SpotName, SpotHeadline, SpotPoints, SpotAction, SpotContact,
-    FilesPath, FilesFilter, FilesName,
-};
 
 // What a clickable place does.
 enum class Act : std::uint8_t {
@@ -266,6 +272,9 @@ enum class Act : std::uint8_t {
     FilesRow,   // value = row: pick it (a picked folder: open it)
     FilesPick,  // value = row: add to or take from the picked files
     FilesPlace, // value = place index
+    AssistBtn,  // value: 0 ask, 1 stop, 2 clear, 3 allow, 4 deny, 5 older, 6 newer
+    AutoBtn,    // value: 0 add
+    AutoRow,    // value = row * 4 + (0 on/off, 1 run, 2 delete)
 };
 
 } // namespace
@@ -285,17 +294,11 @@ const char* app_name(App a) noexcept {
     case App::StarEdit: return "Star Edit";
     case App::SpotLab: return "Spot Lab";
     case App::Files: return "Files";
+    case App::Assistant: return "Assistant";
+    case App::Automations: return "Automations";
     }
     return "";
 }
-
-struct Desktop::Win {
-    App app;
-    std::int32_t x = 0, y = 0, w = 0, h = 0; // w == 0: not placed yet
-    bool minimized = false, maximized = false;
-    core::Rect restore{};
-    std::uint64_t order = 0; // taskbar order: when it was opened
-};
 
 struct Desktop::Hot {
     core::Rect r;
@@ -318,46 +321,6 @@ struct Desktop::Web {
     std::string url, status = "Type an address and press Enter";
 };
 
-// The schedule the grid, hour log and recipes windows share. Planning a
-// week takes a few milliseconds, so it is redone only after a change.
-struct Desktop::Sched {
-    sched::Schedule s;
-    std::string path;
-    std::string status;
-    sched::Date today, monday;
-    int dow = 0, hour = 0;                         // the picked hour
-    std::optional<std::array<std::string, 24>> clip; // a copied day
-    std::string recipe;                            // the picked recipe
-    std::vector<sched::Hour> plan;                 // the shown week
-    bool dirty = true, unsaved = false;
-
-    void changed() {
-        dirty = true;
-        unsaved = true;
-    }
-    void replan() {
-        if (!dirty)
-            return;
-        sched::Rotation rot;
-        plan = sched::plan_days(s, rot, monday, 7);
-        dirty = false;
-    }
-    const sched::Hour* at(int d, int h) {
-        replan();
-        const std::size_t i = std::size_t(d) * 24 + std::size_t(h);
-        return i < plan.size() ? &plan[i] : nullptr;
-    }
-    std::vector<std::string> names() const {
-        std::vector<std::string> out;
-        for (const auto& [name, r] : s.recipes)
-            out.push_back(name);
-        return out;
-    }
-    sched::Recipe* picked() {
-        auto it = s.recipes.find(recipe);
-        return it == s.recipes.end() ? nullptr : &it->second;
-    }
-};
 
 namespace {
 
@@ -447,9 +410,97 @@ Desktop::Desktop(DesktopConfig cfg)
     open(App::Multiviewer);
     open(App::Graphics);
     open(App::Switcher);
+
+    // The command layer, the assistant and automations.
+    if (!cfg_.state_dir.empty())
+        set_ = ConsoleSettings::load(cfg_.state_dir + "/console.conf");
+    act_ = std::make_unique<Actions>();
+    std::string key_file = cfg_.ai_key_file;
+    if (key_file.empty() && !cfg_.state_dir.empty())
+        key_file = cfg_.state_dir + "/ai-keys";
+    const std::string route = set_.ai_route;
+    ai_ = std::make_unique<Assistant>(
+        *act_, [key_file, route](const std::string& system, const std::vector<std::pair<std::string, std::string>>& msgs,
+                                 std::string* error) {
+            edit::ai::Harness h(edit::ai::Settings::from_env(key_file));
+            edit::ai::Request r;
+            r.route = route;
+            r.system = system;
+            r.max_tokens = 4096;
+            for (const auto& [role, text] : msgs)
+                r.messages.push_back({role, text});
+            edit::ai::Result res = h.complete(r);
+            if (!res.ok && error)
+                *error = res.error;
+            return res.ok ? res.text : std::string();
+        });
+    ai_->may_run = [this](Risk r) {
+        return r == Risk::Read || r == Risk::Change || (r == Risk::OnAir && set_.ai_on_air) ||
+               (r == Risk::Remove && set_.ai_remove);
+    };
+    auto_ = std::make_unique<Automations>(*act_, cfg_.state_dir.empty() ? std::string()
+                                                                       : cfg_.state_dir + "/automations.json");
+    {
+        std::string err;
+        if (!auto_->load(&err))
+            alert("warning", "Automations: " + err);
+    }
+    auto_->ask = [this](const std::string& prompt, const std::string& who) {
+        return ai_->ask(prompt, true, who);
+    };
+    auto_->attach();
+    register_actions();
 }
 
 Desktop::~Desktop() = default;
+
+void Desktop::tick(const State& st) {
+    st_ = st;
+    if (want_l3_ && *want_l3_ == st.lower_third)
+        want_l3_.reset();
+    if (want_crawl_ && *want_crawl_ == st.crawl)
+        want_crawl_.reset();
+    act_->pump();
+    ai_->tick();
+    const std::int64_t now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                    std::chrono::system_clock::now().time_since_epoch())
+                                    .count();
+    auto_->tick(now_ms);
+    // The assistant may want the time; keep its notes current (a minute at a time).
+    if (now_ms / 60000 != clock_min_) {
+        clock_min_ = now_ms / 60000;
+        const std::time_t t = std::time_t(now_ms / 1000);
+        std::tm tm{};
+        localtime_r(&t, &tm);
+        char buf[64];
+        std::strftime(buf, sizeof buf, "%A %Y-%m-%d %H:%M", &tm);
+        ai_->extra_prompt = std::string("The console's local time is ") + buf + ".";
+    }
+}
+
+void Desktop::alert(const std::string& level, const std::string& text, const std::string& from) {
+    const std::int64_t now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                    std::chrono::system_clock::now().time_since_epoch())
+                                    .count();
+    // The same alert again only refreshes its time.
+    for (auto& a : alerts_)
+        if (a.text == text && a.level == level) {
+            a.at_ms = now_ms;
+            return;
+        }
+    alerts_.push_back({now_ms, level, text, from});
+    if (alerts_.size() > 50)
+        alerts_.erase(alerts_.begin());
+    if (act_) {
+        json::Value d = json::Value::object();
+        d["level"] = level;
+        d["text"] = text;
+        d["from"] = from;
+        act_->emit("alert", std::move(d));
+    }
+}
+
+void Desktop::clear_alerts() { alerts_.clear(); }
 
 const sched::Schedule& Desktop::schedule() const { return sc_->s; }
 
@@ -486,12 +537,27 @@ void Desktop::files_wait() {
 
 void Desktop::files_take() {
     int n = 0;
-    for (sched::Asset& a : fm_->take_assets())
-        if (sc_->s.library.add(std::move(a)))
+    json::Value added = json::Value::array();
+    for (sched::Asset& a : fm_->take_assets()) {
+        json::Value x = json::Value::object();
+        x["id"] = a.id;
+        x["title"] = a.title;
+        x["category"] = a.category;
+        if (sc_->s.library.add(std::move(a))) {
+            added.push(std::move(x));
             ++n;
+        }
+    }
     if (n) {
         sc_->changed();
         sc_->status = std::to_string(n) + (n == 1 ? " file" : " files") + " added to the library from Files";
+        if (act_) {
+            // Automations can start on "on files.ingested".
+            json::Value d = json::Value::object();
+            d["count"] = n;
+            d["items"] = std::move(added);
+            act_->emit("files.ingested", std::move(d));
+        }
     }
 }
 
@@ -651,6 +717,8 @@ void Desktop::place_default(Win& w) {
     case App::StarEdit: f = {0.015, 0.02, 0.97, 0.96}; break;
     case App::SpotLab: f = {0.04, 0.03, 0.92, 0.93}; break;
     case App::Files: f = {0.06, 0.04, 0.84, 0.90}; break;
+    case App::Assistant: f = {0.50, 0.04, 0.46, 0.90}; break;
+    case App::Automations: f = {0.10, 0.08, 0.62, 0.80}; break;
     }
     w.x = std::int32_t(f.x * W);
     w.y = std::int32_t(f.y * H);
@@ -1123,6 +1191,44 @@ void Desktop::click_hot(const Hot& h) {
             F.pick_only(r.path);
         break;
     }
+    case Act::AssistBtn:
+        switch (h.value) {
+        case 0: submit_field(AssistAsk); break;
+        case 1: ai_->stop(); break;
+        case 2: ai_->clear(); ai_top_ = 0; break;
+        case 3: ai_->allow(); break;
+        case 4: ai_->deny(); break;
+        case 5: ai_top_ += 4; break;
+        case 6: ai_top_ = ai_top_ > 4 ? ai_top_ - 4 : 0; break;
+        default: break;
+        }
+        break;
+    case Act::AutoBtn: submit_automation(); break;
+    case Act::AutoRow: {
+        const auto items = auto_->list();
+        const std::size_t row = h.value / 4;
+        if (row >= items.size())
+            break;
+        const Automation& a = items[row];
+        switch (h.value % 4) {
+        case 0:
+            auto_->enable(a.name, !a.on);
+            auto_status_ = a.name + (a.on ? " switched off" : " switched on");
+            break;
+        case 1:
+            auto_->run(a.name);
+            for (const auto& x : auto_->list())
+                if (x.name == a.name)
+                    auto_status_ = a.name + ": " + x.last;
+            break;
+        case 2:
+            auto_->remove(a.name);
+            auto_status_ = "Deleted " + a.name;
+            break;
+        default: break;
+        }
+        break;
+    }
     case Act::FilesPlace: {
         const auto places = fm_->places();
         if (h.value < places.size()) {
@@ -1344,9 +1450,66 @@ void Desktop::submit_field(int field) {
             fields_[FilesName].clear();
         break;
     }
+    case AssistAsk:
+        if (ai_->ask(fields_[AssistAsk], false, "assistant")) {
+            fields_[AssistAsk].clear();
+            ai_top_ = 0;
+        }
+        edited_[AssistAsk] = false;
+        break;
+    case AutoName:
+    case AutoWhen:
+    case AutoDo:
+        submit_automation();
+        break;
     default:
         break;
     }
+}
+
+void Desktop::submit_automation() {
+    auto trim = [](std::string s) {
+        while (!s.empty() && std::isspace(static_cast<unsigned char>(s.front())))
+            s.erase(s.begin());
+        while (!s.empty() && std::isspace(static_cast<unsigned char>(s.back())))
+            s.pop_back();
+        return s;
+    };
+    Automation a;
+    a.name = trim(fields_[AutoName]);
+    a.when = trim(fields_[AutoWhen]);
+    const std::string what = trim(fields_[AutoDo]);
+    if (!what.empty() && (what.front() == '[' || what.front() == '{')) {
+        // Action calls written out as JSON: one call or a list of them.
+        auto v = json::parse(what);
+        if (!v) {
+            auto_status_ = "What to do looks like JSON but doesn't parse";
+            return;
+        }
+        if (v->is_object()) {
+            json::Value list = json::Value::array();
+            list.push(*v);
+            a.calls = std::move(list);
+        } else {
+            a.calls = *v;
+        }
+        for (const auto& c : a.calls.items())
+            if (!act_->has(c["action"].str())) {
+                auto_status_ = "No action called " + c["action"].str();
+                return;
+            }
+    } else {
+        a.prompt = what;
+    }
+    if (std::string why = auto_->add(a); !why.empty()) {
+        auto_status_ = why;
+        return;
+    }
+    auto_status_ = "Saved " + a.name;
+    fields_[AutoName].clear();
+    fields_[AutoWhen].clear();
+    fields_[AutoDo].clear();
+    focus_field_ = -1;
 }
 
 void Desktop::type_into(std::string& field, const KeyPress& k) {
@@ -1399,6 +1562,9 @@ void Desktop::key(const KeyPress& k) {
             // Down Spot Lab's brief (Shift+Tab back up).
             else if (focus_field_ >= SpotName && focus_field_ <= SpotContact)
                 focus_field_ = SpotName + (focus_field_ - SpotName + (k.shift ? 4 : 1)) % 5;
+            // Across the automation form.
+            else if (focus_field_ >= AutoName && focus_field_ <= AutoDo)
+                focus_field_ = AutoName + (focus_field_ - AutoName + (k.shift ? 2 : 1)) % 3;
             return;
         default:
             type_into(fields_[std::size_t(focus_field_)], k);
@@ -2709,6 +2875,118 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
         }
 
         put(sf, m, VH - status_h + m / 2, clip_text(sf, L.status, VW - 2 * m), kDim);
+        break;
+    }
+
+    case App::Assistant: {
+        Assistant& A = *ai_;
+        const std::uint32_t lh = text ? sf.line_height() : 12;
+        const auto waiting = A.waiting();
+        std::uint32_t y = m;
+        put(bf, m, y, A.busy() ? (waiting ? "Waiting for you to allow a step" : "Working...") : "Ready",
+            A.busy() ? kAccent : kDim);
+        const std::string perm = std::string("On-air steps: ") + (set_.ai_on_air ? "allowed" : "ask me") +
+                                 "   Trash steps: " + (set_.ai_remove ? "allowed" : "ask me");
+        if (text && VW > uf.measure(perm) + 2 * m)
+            put(sf, VW - m - sf.measure(perm), y + 2, perm, kFaint);
+        y += (text ? bf.line_height() : 14) + m / 2;
+
+        // The ask row at the bottom.
+        const std::uint32_t ask_y = VH > bh + m ? VH - bh - m : 0;
+        const std::uint32_t bw = std::max(70u, VW / 9);
+        const std::uint32_t fw = VW > 4 * bw + 6 * m ? VW - 4 * bw - 6 * m : VW / 2;
+        field({m, ask_y, fw, bh}, AssistAsk, "Ask the assistant to do something, then press Enter");
+        button({m * 2 + fw, ask_y, bw, bh}, "Ask", Act::AssistBtn, 0, "ask", kAccent);
+        button({m * 3 + fw + bw, ask_y, bw, bh}, "Stop", Act::AssistBtn, 1, "stop");
+        button({m * 4 + fw + 2 * bw, ask_y, bw, bh}, "Clear", Act::AssistBtn, 2, "clear");
+        button({m * 5 + fw + 3 * bw, ask_y, bw / 2 - 2, bh}, "^", Act::AssistBtn, 5, "older");
+        button({m * 5 + fw + 3 * bw + bw / 2 + 2, ask_y, bw / 2 - 2, bh}, "v", Act::AssistBtn, 6, "newer");
+        std::uint32_t bottom = ask_y > m ? ask_y - m : 0;
+
+        // A step waiting for the operator.
+        if (waiting) {
+            const auto spec = act_->spec(waiting->action);
+            const std::string what = "Allow " + waiting->action + "?  " +
+                                     (spec ? spec->help + " [" + to_string(spec->risk) + "]" : std::string());
+            const auto lines = wrap(sf, what + "\n" + json::dump(waiting->args), VW - 4 * m);
+            const std::uint32_t ph = std::uint32_t(std::min<std::size_t>(lines.size(), 4)) * lh + bh + 3 * m;
+            const std::uint32_t py = bottom > ph ? bottom - ph : 0;
+            gfx::fill_rect_bgra(v, {m, py, VW - 2 * m, ph}, kField);
+            frame_rect(v, {m, py, VW - 2 * m, ph}, 2, kAccent);
+            std::uint32_t ly = py + m;
+            for (std::size_t i = 0; i < lines.size() && i < 4; ++i, ly += lh)
+                put(sf, 2 * m, ly, clip_text(sf, lines[i], VW - 4 * m), i == 0 ? kText : kDim);
+            button({2 * m, ly + m / 2, bw, bh}, "Allow", Act::AssistBtn, 3, "allow", kGreen);
+            button({3 * m + bw, ly + m / 2, bw, bh}, "Deny", Act::AssistBtn, 4, "deny", kRed);
+            bottom = py > m ? py - m : 0;
+        }
+
+        // The conversation, newest at the bottom.
+        std::vector<std::pair<std::string, Colour>> shown;
+        for (const auto& line : A.transcript()) {
+            std::string lead;
+            Colour c = kText;
+            if (line.who == "you") { lead = "You: "; c = kText; }
+            else if (line.who == "assistant") { lead = ""; c = kAccent; }
+            else if (line.who == "action") { lead = "> "; c = kDim; }
+            else if (line.who == "result") { lead = "  "; c = kFaint; }
+            else if (line.who == "error") { lead = "! "; c = kRed; }
+            else { lead = "- "; c = kDim; }
+            for (const auto& wl : wrap(sf, lead + line.text, VW - 3 * m))
+                shown.push_back({wl, c});
+        }
+        if (shown.empty())
+            shown.push_back({"Try: \"Put the lower third up with Jane Doe, Mayor\", \"What's on at 7 tonight?\" or "
+                             "\"Every morning at 6, fill empty hours with the news recipe and save the schedule\".",
+                             kFaint});
+        const std::size_t fit = bottom > y ? (bottom - y) / std::max(1u, lh) : 0;
+        if (ai_top_ + fit > shown.size())
+            ai_top_ = shown.size() > fit ? shown.size() - fit : 0;
+        const std::size_t end = shown.size() - ai_top_;
+        const std::size_t first = end > fit ? end - fit : 0;
+        for (std::size_t i = first; i < end; ++i, y += lh)
+            put(sf, m, y, clip_text(sf, shown[i].first, VW - 2 * m), shown[i].second);
+        break;
+    }
+
+    case App::Automations: {
+        const std::uint32_t lh = text ? sf.line_height() : 12;
+        const auto items = auto_->list();
+        std::uint32_t y = m;
+        // The form: name, when, what to do.
+        const std::uint32_t bw = std::max(70u, VW / 10);
+        const std::uint32_t nw = VW / 5, ww = VW / 5;
+        const std::uint32_t dw = VW > nw + ww + bw + 5 * m ? VW - nw - ww - bw - 5 * m : VW / 3;
+        field({m, y, nw, bh}, AutoName, "Name");
+        field({2 * m + nw, y, ww, bh}, AutoWhen, "every 15m / at 06:00 / on files.ingested");
+        field({3 * m + nw + ww, y, dw, bh}, AutoDo, "A job for the assistant, or JSON action calls");
+        button({4 * m + nw + ww + dw, y, bw, bh}, "Save", Act::AutoBtn, 0, "save", app_colour(App::Automations));
+        y += bh + m / 2;
+        put(sf, m, y, clip_text(sf, auto_status_, VW - 2 * m), kDim);
+        y += lh + m;
+        // The list.
+        const std::uint32_t cw = std::max(60u, VW / 12);
+        const std::uint32_t text_w = VW > 3 * cw + 6 * m ? VW - 3 * cw - 6 * m : VW / 2;
+        put(sf, m, y, "NAME / WHEN / WHAT IT DOES / LAST RUN", kFaint);
+        y += lh + m / 2;
+        const std::uint32_t row_h = std::max(bh, 2 * lh + 4) + m / 2;
+        for (std::size_t i = 0; i < items.size() && y + row_h <= VH; ++i, y += row_h) {
+            const Automation& a = items[i];
+            gfx::fill_rect_bgra(v, {m, y, VW - 2 * m, row_h - m / 2}, i % 2 ? kField : kBtn);
+            const std::string does = a.prompt.empty() ? json::dump(a.calls) : "Assistant: " + a.prompt;
+            put(uf, 2 * m, y + 2, clip_text(uf, a.name + "   " + a.when, text_w), a.on ? kText : kFaint);
+            put(sf, 2 * m, y + 2 + lh, clip_text(sf, does + (a.last.empty() ? "" : "   Last: " + a.last), text_w),
+                kDim);
+            const std::uint32_t bx = VW - 3 * cw - 3 * m;
+            const std::uint32_t by = y + (row_h - m / 2 - bh) / 2;
+            const std::uint32_t row = std::uint32_t(i) * 4;
+            button({bx, by, cw, bh}, a.on ? "On" : "Off", Act::AutoRow, row, "on." + a.name,
+                   a.on ? std::optional<Colour>(kGreen) : std::nullopt);
+            button({bx + cw + m, by, cw, bh}, "Run", Act::AutoRow, row + 1, "run." + a.name);
+            button({bx + 2 * (cw + m), by, cw, bh}, "Delete", Act::AutoRow, row + 2, "delete." + a.name);
+        }
+        if (items.empty())
+            put(sf, m, y, "None yet. The assistant can make them too: ask it \"every hour, ...\".", kFaint);
         break;
     }
 
