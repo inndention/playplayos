@@ -152,7 +152,7 @@ std::string Desktop::io_bind(const std::string& trigger, const std::string& acti
     if (!io_)
         return kNoHub;
     const auto spec = act_->spec(action);
-    if (!spec)
+    if (!spec || spec->internal)
         return "there is no action called " + action;
     if (spec->risk == Risk::Remove)
         return action + " removes things, so a button can't run it";
@@ -208,7 +208,7 @@ void Desktop::io_tick() {
         if (b == binds.end())
             continue;
         const auto spec = act_->spec(b->action);
-        if (!spec || spec->risk == Risk::Remove) {
+        if (!spec || spec->internal || spec->risk == Risk::Remove) {
             alert("warning", (b->label.empty() ? b->trigger : b->label) + ": that action can't run from a button", "io");
             continue;
         }

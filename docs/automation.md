@@ -10,7 +10,9 @@ One list of actions serves every way of driving the console:
 - **Automations**, which run actions (or give the assistant a job) on a
   timer, at a time of day, or when something happens,
 - the **HTTP API** and **MCP** endpoint, for scripts and outside agents,
-- **`playplayctl`**, the same API from a shell.
+- **`pp`**, the command line: chat with the assistant from a terminal, or run
+  any action directly (see [pp](cli.md)); `playplayctl` is its plain
+  JSON-in, JSON-out cousin for scripts.
 
 Every call is checked against the action's arguments, runs on the console's
 own thread, and goes into the activity log with who made it (`operator`,
@@ -110,6 +112,11 @@ the key file in the state folder. It answers in a small JSON format: what to
 say, which actions to call, and whether it is done. Results go back to it until
 it says it is done, up to twelve turns per job. The current local time is in
 its instructions, so "at six, put up the weather crawl" makes sense to it.
+
+What it does shows up as cards in the chat: an hour of the schedule, the week,
+the program or preview picture, a graphic it made, transfers and render jobs,
+each with buttons (see [pp](cli.md#cards)). It can show one on purpose with the
+`ui.show` action. The same conversation can be had from a terminal with `pp`.
 
 ## The Settings window
 

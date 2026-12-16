@@ -458,8 +458,7 @@ Desktop::Desktop(DesktopConfig cfg)
     sv_ = std::make_unique<SetView>();
     iv_ = std::make_unique<IoView>();
     load_ = std::make_unique<LoadMeter>();
-    ai_ = std::make_unique<Assistant>(
-        *act_, [key_file, route_of = ai_route_](const std::string& system, const std::vector<std::pair<std::string, std::string>>& msgs,
+    model_ = ModelCall([key_file, route_of = ai_route_](const std::string& system, const std::vector<std::pair<std::string, std::string>>& msgs,
                                  std::string* error) {
             edit::ai::Harness h(edit::ai::Settings::from_env(key_file));
             edit::ai::Request r;
@@ -473,10 +472,8 @@ Desktop::Desktop(DesktopConfig cfg)
                 *error = res.error;
             return res.ok ? res.text : std::string();
         });
-    ai_->may_run = [this](Risk r) {
-        return r == Risk::Read || r == Risk::Change || (r == Risk::OnAir && set_.ai_on_air) ||
-               (r == Risk::Remove && set_.ai_remove);
-    };
+    ai_ = std::make_unique<Assistant>(*act_, model_);
+    setup_chat(*ai_);
     auto_ = std::make_unique<Automations>(*act_, cfg_.state_dir.empty() ? std::string()
                                                                        : cfg_.state_dir + "/automations.json");
     {
@@ -491,6 +488,7 @@ Desktop::Desktop(DesktopConfig cfg)
     register_actions();
     register_io_actions();
     register_cg_actions();
+    register_agent_actions();
 }
 
 Desktop::~Desktop() = default;
@@ -503,6 +501,18 @@ void Desktop::tick(const State& st) {
         want_crawl_.reset();
     act_->pump();
     ai_->tick();
+    for (auto it = chats_.begin(); it != chats_.end();) {
+        it->second->tick();
+        // A command-line conversation nobody has used for half an hour goes.
+        const std::int64_t idle = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                      std::chrono::system_clock::now().time_since_epoch())
+                                      .count() -
+                                  it->second->last_active_ms();
+        if (!it->second->busy() && idle > 30 * 60 * 1000)
+            it = chats_.erase(it);
+        else
+            ++it;
+    }
     const std::int64_t now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
                                     std::chrono::system_clock::now().time_since_epoch())
                                     .count();
@@ -518,6 +528,8 @@ void Desktop::tick(const State& st) {
         char buf[64];
         std::strftime(buf, sizeof buf, "%A %Y-%m-%d %H:%M", &tm);
         ai_->extra_prompt = std::string("The console's local time is ") + buf + ".";
+        for (auto& [id, c] : chats_)
+            c->extra_prompt = ai_->extra_prompt;
     }
 }
 
@@ -1328,7 +1340,10 @@ void Desktop::click_hot(const Hot& h) {
         case 4: ai_->deny(); break;
         case 5: ai_top_ += 4; break;
         case 6: ai_top_ = ai_top_ > 4 ? ai_top_ - 4 : 0; break;
-        default: break;
+        default:
+            if (h.value >= 100)
+                chat_press(h.value - 100);
+            break;
         }
         break;
     case Act::AutoBtn: submit_automation(); break;
@@ -2063,8 +2078,17 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
             }
             const std::int32_t base = std::int32_t(r.y + (r.h + uf.ascender()) / 2 - 1);
             std::int32_t end = std::int32_t(r.x + m);
-            if (shown.empty() && !focus)
-                uf.draw(v, end, base, placeholder, kFaint);
+            if (shown.empty() && !focus) {
+                std::string hint = placeholder;
+                while (!hint.empty() && uf.measure(hint) > room) {
+                    hint.pop_back();
+                    while (!hint.empty() && (static_cast<unsigned char>(hint.back()) & 0xC0) == 0x80)
+                        hint.pop_back();
+                    if (!hint.empty() && (static_cast<unsigned char>(hint.back()) & 0xC0) == 0xC0)
+                        hint.pop_back();
+                }
+                uf.draw(v, end, base, hint, kFaint);
+            }
             else
                 end = uf.draw(v, end, base, shown, kText);
             if (focus && (frame_ / 15) % 2 == 0)
@@ -3128,9 +3152,19 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
             bottom = py > m ? py - m : 0;
         }
 
-        // The conversation, newest at the bottom.
-        std::vector<std::pair<std::string, Colour>> shown;
+        // The conversation, newest at the bottom: lines of text and cards.
+        struct Entry {
+            std::string text;
+            Colour c;
+            json::Value card; // set for a card
+            std::uint64_t n = 0;
+        };
+        std::vector<Entry> shown;
         for (const auto& line : A.transcript()) {
+            if (line.who == "widget" && line.widget.is_object()) {
+                shown.push_back({{}, kText, widget_live(line.widget), line.n});
+                continue;
+            }
             std::string lead;
             Colour c = kText;
             if (line.who == "you") { lead = "You: "; c = kText; }
@@ -3140,19 +3174,44 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
             else if (line.who == "error") { lead = "! "; c = kRed; }
             else { lead = "- "; c = kDim; }
             for (const auto& wl : wrap(sf, lead + line.text, VW - 3 * m))
-                shown.push_back({wl, c});
+                shown.push_back({wl, c, {}, line.n});
         }
         if (shown.empty())
-            shown.push_back({"Try: \"Put the lower third up with Jane Doe, Mayor\", \"What's on at 7 tonight?\" or "
-                             "\"Every morning at 6, fill empty hours with the news recipe and save the schedule\".",
-                             kFaint});
-        const std::size_t fit = bottom > y ? (bottom - y) / std::max(1u, lh) : 0;
-        if (ai_top_ + fit > shown.size())
-            ai_top_ = shown.size() > fit ? shown.size() - fit : 0;
-        const std::size_t end = shown.size() - ai_top_;
-        const std::size_t first = end > fit ? end - fit : 0;
-        for (std::size_t i = first; i < end; ++i, y += lh)
-            put(sf, m, y, clip_text(sf, shown[i].first, VW - 2 * m), shown[i].second);
+            shown.push_back({"Try: \"Put the lower third up with Jane Doe, Mayor\", \"What's on at 7 tonight?\", "
+                             "\"Show me tomorrow's 6 PM hour\" or \"Make a storm warning crawl\".",
+                             kFaint, {}, 0});
+        const std::uint32_t card_w = std::min(VW > 2 * m ? VW - 2 * m : VW, std::max(360u, VW * 2 / 3));
+        auto height_of = [&](Entry& e) -> std::uint32_t {
+            if (!e.card.is_object())
+                return lh;
+            return draw_widget(v, e.card, m, 0, card_w, sw, true, at, e.n) + m / 2;
+        };
+        if (ai_top_ >= shown.size())
+            ai_top_ = shown.empty() ? 0 : shown.size() - 1;
+        // Walk up from the newest shown entry until the room runs out.
+        std::size_t end = shown.size() - ai_top_;
+        std::size_t first = end;
+        std::uint32_t used = 0;
+        const std::uint32_t room = bottom > y ? bottom - y : 0;
+        while (first > 0) {
+            const std::uint32_t h = height_of(shown[first - 1]);
+            if (used + h > room)
+                break;
+            used += h;
+            --first;
+        }
+        if (first == end && end > 0) // a card taller than the window: show it anyway, cut at the bottom
+            --first;
+        chat_btns_.clear();
+        for (std::size_t i = first; i < end; ++i) {
+            Entry& e = shown[i];
+            if (e.card.is_object()) {
+                y += draw_widget(v, e.card, m, y, card_w, sw, false, at, e.n) + m / 2;
+            } else {
+                put(sf, m, y, clip_text(sf, e.text, VW - 2 * m), e.c);
+                y += lh;
+            }
+        }
         break;
     }
 
@@ -4233,6 +4292,280 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
         break;
     }
     }
+}
+
+// --- chat cards ------------------------------------------------------------------------
+
+struct Desktop::ChatPic {
+    std::string key;   // the graphic it was made from
+    cg::Graphic g;
+    cg::Renderer r;
+    std::int64_t t0 = 0;
+};
+
+std::uint32_t Desktop::draw_widget(Frame& v, const json::Value& c, std::uint32_t x, std::uint32_t y,
+                                   std::uint32_t w, const Switcher& sw, bool measure, core::Rect at,
+                                   std::uint64_t line_n) {
+    auto& uf = *f_->ui;
+    auto& sf = *f_->small;
+    auto& bf = *f_->bold;
+    const bool text = uf.ok() && !measure;
+    const std::uint32_t m = std::max(8u, H_ / 100);
+    const std::uint32_t bh = std::max(26u, H_ / 32);
+    const std::uint32_t lh = uf.ok() ? sf.line_height() : 12;
+    const std::uint32_t VW = v.desc.width, VH = v.desc.height;
+    auto put = [&](gfx::TextRenderer& t, std::uint32_t px, std::uint32_t py, const std::string& s, Colour col) {
+        if (text)
+            t.draw(v, std::int32_t(px), std::int32_t(py + t.ascender()), s, col);
+    };
+    auto fit = [&](gfx::TextRenderer& t, std::string s, std::uint32_t room) {
+        if (!uf.ok())
+            return s;
+        while (!s.empty() && t.measure(s) > room) {
+            s.pop_back();
+            while (!s.empty() && (static_cast<unsigned char>(s.back()) & 0xC0) == 0x80)
+                s.pop_back();
+            if (!s.empty() && (static_cast<unsigned char>(s.back()) & 0xC0) == 0xC0)
+                s.pop_back();
+        }
+        return s;
+    };
+    auto fill = [&](core::Rect r, Colour col) {
+        if (!measure && r.x < VW && r.y < VH)
+            gfx::fill_rect_bgra(v, {r.x, r.y, std::min(r.w, VW - r.x), std::min(r.h, VH - r.y)}, col);
+    };
+    const std::string kind = c["kind"].str();
+    const std::uint32_t inner = w > 2 * m ? w - 2 * m : w;
+    std::uint32_t cy = y + m / 2;
+    // The card's frame comes last (its height is known then); the body first.
+    if (!measure)
+        fill({x, y, w, 1}, kField); // placeholder, overdrawn below
+    const std::uint32_t head_h = (uf.ok() ? bf.line_height() : 14) + m / 2;
+    const std::uint32_t body_top = y + head_h + m / 2;
+    cy = body_top;
+
+    struct Btn {
+        std::string label, action;
+        json::Value args;
+    };
+    std::vector<Btn> btns;
+
+    if (kind == "schedule") {
+        std::string head = c["date"].str();
+        if (!c["recipe"].str().empty())
+            head += "   recipe " + c["recipe"].str();
+        if (c["gap_ms"].as_int(0) > 0)
+            head += "   " + std::to_string(c["gap_ms"].as_int(0) / 1000) + " s not filled";
+        put(sf, x + m, cy, fit(sf, head, inner), kDim);
+        cy += lh;
+        const json::Value& rows = c["rows"];
+        const std::size_t show = std::min<std::size_t>(rows.size(), 8);
+        const std::uint32_t cw = uf.ok() ? sf.measure("00:00:00  ") : 70;
+        for (std::size_t i = 0; i < show; ++i) {
+            const json::Value& r = rows.items()[i];
+            put(sf, x + m, cy, r["at"].str(), kText);
+            put(sf, x + m + cw, cy, r["length"].str(), kFaint);
+            put(sf, x + m + 2 * cw, cy, fit(sf, r["title"].str(), inner > 2 * cw ? inner - 2 * cw : 0),
+                r["category"].str() == "spot" || r["category"].str() == "promo" ? kAccent : kText);
+            cy += lh;
+        }
+        if (rows.size() > show) {
+            put(sf, x + m, cy, std::to_string(rows.size() - show) + " more in the hour log", kFaint);
+            cy += lh;
+        }
+        if (rows.size() == 0) {
+            put(sf, x + m, cy, "Nothing planned in this hour", kFaint);
+            cy += lh;
+        }
+        const json::Value& warn = c["warnings"];
+        for (std::size_t i = 0; i < warn.size() && i < 2; ++i, cy += lh)
+            put(sf, x + m, cy, fit(sf, "! " + warn.items()[i].str(), inner), kAccent);
+        json::Value a = json::Value::object();
+        a["day"] = c["day"].str();
+        a["hour"] = c["hour"].as_int(0);
+        btns.push_back({"Open hour log", "window.open.hourlog", a});
+    } else if (kind == "week") {
+        static const char* const kShort[7] = {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"};
+        const std::uint32_t lw = uf.ok() ? sf.measure("Wed ") + m / 2 : 36;
+        const std::uint32_t cell = inner > lw ? (inner - lw) / 24 : 1;
+        const json::Value& days = c["days"];
+        put(sf, x + m, cy, "Week of " + c["monday"].str() + ", hours 0 to 23", kDim);
+        cy += lh;
+        for (std::size_t d = 0; d < 7; ++d) {
+            put(sf, x + m, cy, kShort[d], kDim);
+            static const json::Value kNone;
+            const json::Value& hours = d < days.size() ? days.items()[d]["hours"] : kNone;
+            for (std::size_t h = 0; h < 24; ++h) {
+                const std::string r = h < hours.size() ? hours.items()[h].str() : std::string();
+                Colour col = kField;
+                if (!r.empty()) {
+                    std::uint32_t hsh = 2166136261u;
+                    for (char ch : r)
+                        hsh = (hsh ^ std::uint8_t(ch)) * 16777619u;
+                    col = {std::uint8_t(60 + hsh % 150), std::uint8_t(60 + (hsh >> 8) % 150),
+                           std::uint8_t(60 + (hsh >> 16) % 150), 255};
+                }
+                fill({x + m + lw + std::uint32_t(h) * cell, cy + 1, cell > 1 ? cell - 1 : 1, lh > 3 ? lh - 3 : lh}, col);
+            }
+            cy += lh;
+        }
+        btns.push_back({"Open week grid", "window.open", [] {
+                            json::Value a = json::Value::object();
+                            a["app"] = "grid";
+                            return a;
+                        }()});
+    } else if (kind == "preview") {
+        const std::string src = c["source"].str();
+        const std::uint32_t pw = std::min(inner, std::max(160u, VW / 3));
+        const std::uint32_t ph = pw * 9 / 16;
+        if (!measure) {
+            const FrameRef& f = src == "preview" ? sw.preview() : sw.program();
+            const core::Rect area{x + m, cy, pw, ph};
+            if (area.y + area.h <= VH && area.x + area.w <= VW) {
+                if (f)
+                    blit_scaled(*f, v, area);
+                else
+                    gfx::fill_rect_bgra(v, area, {0, 0, 0, 255});
+                frame_rect(v, area, 2, src == "preview" ? kGreen : kRed);
+            }
+        }
+        cy += ph + m / 2;
+        std::string line = "Program: " + c["program"].str() + "   Preview: " + c["preview"].str();
+        if (!c["cg"].str().empty())
+            line += "   CG: " + c["cg"].str() + " (" + c["cg_phase"].str() + ")";
+        put(sf, x + m, cy, fit(sf, line, inner), kDim);
+        cy += lh;
+        if (src == "preview") {
+            json::Value cut = json::Value::object(), dis = json::Value::object();
+            cut["kind"] = "cut";
+            dis["kind"] = "auto";
+            btns.push_back({"Cut to air", "switcher.transition", cut});
+            btns.push_back({"Dissolve", "switcher.transition", dis});
+        } else {
+            json::Value a = json::Value::object();
+            a["app"] = "multiviewer";
+            btns.push_back({"Open multiviewer", "window.open", a});
+        }
+    } else if (kind == "graphic") {
+        const std::uint32_t pw = std::min(inner, std::max(160u, VW / 3));
+        const std::uint32_t ph = pw * 9 / 16;
+        if (!measure) {
+            auto& pic = chat_pics_[line_n];
+            const std::string key = json::dump(c["graphic"]);
+            if (!pic || pic->key != key) {
+                pic = std::make_shared<ChatPic>();
+                pic->key = key;
+                std::string err;
+                if (auto g = cg::from_json(c["graphic"], &err))
+                    pic->g = std::move(*g);
+                pic->t0 = frame_;
+            }
+            const core::Rect area{x + m, cy, pw, ph};
+            if (area.y + area.h <= VH && area.x + area.w <= VW && pw > 8 && ph > 8) {
+                const std::uint32_t sq = std::max(6u, ph / 12);
+                for (std::uint32_t yy = 0; yy < ph; yy += sq)
+                    for (std::uint32_t xx = 0; xx < pw; xx += sq)
+                        gfx::fill_rect_bgra(v, {area.x + xx, area.y + yy, std::min(sq, pw - xx), std::min(sq, ph - yy)},
+                                            ((xx / sq + yy / sq) % 2) ? Colour{48, 52, 62, 255} : Colour{36, 40, 48, 255});
+                gfx::Image img(pw, ph);
+                const double clock = double(frame_ - pic->t0) * 1000.0 / 30.0;
+                pic->r.draw(pic->g, {}, cg::Phase::On, 0, clock, img);
+                gfx::draw_image(v, img, std::int32_t(area.x), std::int32_t(area.y));
+                frame_rect(v, area, 1, kBorderOff);
+            }
+            // Keep only the newest few pictures.
+            while (chat_pics_.size() > 8)
+                chat_pics_.erase(chat_pics_.begin());
+        }
+        cy += ph + m / 2;
+        const std::string phase = c["phase"].str();
+        put(sf, x + m, cy, phase == "off" ? "Not on air" : "On the CG channel: " + phase,
+            phase == "off" ? kDim : kRed);
+        cy += lh;
+        json::Value in = json::Value::object();
+        in["graphic"] = c["graphic"];
+        btns.push_back({"Edit", "cg.edit", c["graphic"]});
+        btns.push_back({"Take in", "cg.take_in", in});
+        btns.push_back({"Take out", "cg.take_out", json::Value::object()});
+    } else if (kind == "transfers" || kind == "render") {
+        const json::Value& items = c["items"];
+        if (items.size() == 0) {
+            put(sf, x + m, cy, kind == "render" ? "No render jobs" : "No copies or sends yet", kFaint);
+            cy += lh;
+        }
+        for (std::size_t i = 0; i < items.size() && i < 6; ++i) {
+            const json::Value& t = items.items()[i];
+            const std::string state = t["state"].str();
+            const double total = t["total"].as_number(0), done = t["done"].as_number(0);
+            const double frac = total > 0 ? std::clamp(done / total, 0.0, 1.0)
+                                          : (state == "done" ? 1.0 : t["progress"].as_number(0));
+            const std::uint32_t barw = std::max(80u, inner / 4);
+            const std::string label = t["what"].is_string() ? t["what"].str() : t["name"].str();
+            put(sf, x + m, cy, fit(sf, label, inner > barw + m ? inner - barw - m : 0), kText);
+            const std::uint32_t bx = x + m + (inner > barw ? inner - barw : 0);
+            fill({bx, cy + lh / 4, barw, lh / 2}, kField);
+            fill({bx, cy + lh / 4, std::uint32_t(barw * frac), lh / 2},
+                 state == "failed" ? kRed : state == "done" ? kGreen : kAccent);
+            cy += lh;
+            std::string sub = state;
+            if (total > 0 && state != "done")
+                sub += "  " + std::to_string(int(frac * 100 + 0.5)) + "%";
+            if (!t["note"].str().empty())
+                sub += "  " + t["note"].str();
+            put(sf, x + m + m, cy, fit(sf, sub, inner > m ? inner - m : 0), state == "failed" ? kRed : kFaint);
+            cy += lh;
+        }
+        json::Value a = json::Value::object();
+        a["app"] = kind == "render" ? "star_edit" : "files";
+        btns.push_back({kind == "render" ? "Open Star Edit" : "Open Files", "window.open", a});
+    } else {
+        put(sf, x + m, cy, "A card of a kind this console doesn't know", kFaint);
+        cy += lh;
+    }
+
+    // Buttons.
+    if (!btns.empty()) {
+        cy += m / 2;
+        std::uint32_t bx = x + m;
+        for (const Btn& b : btns) {
+            const std::uint32_t bw = (uf.ok() ? uf.measure(b.label) : 8 * std::uint32_t(b.label.size())) + 2 * m;
+            if (bx + bw > x + w)
+                break;
+            const core::Rect r{bx, cy, bw, bh};
+            if (!measure && r.y + r.h <= VH) {
+                const bool hover = inside({r.x + at.x, r.y + at.y, r.w, r.h}, px_, py_);
+                gfx::fill_rect_bgra(v, r, hover ? kBtnHover : kBtn);
+                if (text) {
+                    const std::uint32_t tw = uf.measure(b.label);
+                    uf.draw(v, std::int32_t(r.x + (r.w - tw) / 2), std::int32_t(r.y + (r.h + uf.ascender()) / 2 - 1),
+                            b.label, kText);
+                }
+                const std::uint32_t idx = std::uint32_t(chat_btns_.size());
+                chat_btns_.push_back({b.action, b.args, b.label});
+                hot_.push_back({{r.x + at.x, r.y + at.y, r.w, r.h}, int(App::Assistant), Act::AssistBtn, 100 + idx,
+                                "assistant.card" + std::to_string(line_n) + "." + lower(b.label)});
+            }
+            bx += bw + m / 2;
+        }
+        cy += bh;
+    }
+    cy += m / 2;
+    const std::uint32_t h = cy - y;
+    if (!measure && y + h <= VH) {
+        // The header over the body: a coloured strip and the title.
+        static const std::pair<const char*, Colour> kTone[] = {
+            {"schedule", {40, 120, 200, 255}}, {"week", {40, 120, 200, 255}}, {"preview", {200, 40, 50, 255}},
+            {"graphic", {230, 70, 150, 255}},  {"transfers", {30, 150, 90, 255}}, {"render", {150, 90, 220, 255}}};
+        Colour tone = kAccent;
+        for (const auto& [k, col] : kTone)
+            if (kind == k)
+                tone = col;
+        gfx::fill_rect_bgra(v, {x, y, 4, h}, tone);
+        frame_rect(v, {x, y, w, h}, 1, kBorderOff);
+        gfx::fill_rect_bgra(v, {x + 4, y + 1, w > 5 ? w - 5 : 0, head_h - 1}, kTitleOff);
+        put(bf, x + m, y + m / 4, fit(bf, c["title"].str(), inner), kText);
+    }
+    return h;
 }
 
 void Desktop::draw_taskbar(Frame& s, const State& st) {

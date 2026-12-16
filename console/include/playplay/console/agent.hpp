@@ -43,8 +43,10 @@ class Assistant {
     Assistant& operator=(const Assistant&) = delete;
 
     struct Line {
-        std::string who; ///< you, assistant, action, result, error, note
+        std::string who; ///< you, assistant, action, result, error, note, widget
         std::string text;
+        std::uint64_t n = 0;  ///< counts up from 1 for the whole conversation
+        json::Value widget;   ///< for "widget" lines: what the card shows
     };
 
     /// Starts a job (or continues the conversation). `unattended`: nobody
@@ -61,6 +63,14 @@ class Assistant {
     void stop();  ///< ends the job (a model call in flight is dropped)
     void clear(); ///< forgets the conversation
     std::vector<Line> transcript() const;
+    /// Adds a line of the operator's own (a card's button pressed, say).
+    void note(const std::string& who, std::string text, json::Value widget = json::Value()) {
+        add(who, std::move(text), std::move(widget));
+    }
+    /// The lines after number `after` (what a client polling it hasn't seen).
+    std::vector<Line> transcript_since(std::uint64_t after) const;
+    /// Wall clock of the last thing that happened (for tidying idle ones up).
+    std::int64_t last_active_ms() const;
     /// Waits for the model and runs calls until the job ends or needs the
     /// operator (tests and scripts). Gives up after `timeout_ms`.
     void run_until_idle(int timeout_ms = 30000);
@@ -70,11 +80,16 @@ class Assistant {
     std::function<bool(Risk)> may_run = [](Risk r) { return r == Risk::Read || r == Risk::Change; };
     int max_steps = 12;          ///< model turns per job
     std::string extra_prompt;    ///< added to the system prompt (the time, the station's own notes)
+    /// After each call that worked: a card to show for it in the chat (a
+    /// schedule, a transfer, a preview, a render), or null for none.
+    std::function<json::Value(const std::string& action, const json::Value& args, const json::Value& value)>
+        widget_for;
 
   private:
     void start_model();
     void run_calls();
-    void add(const std::string& who, std::string text);
+    void add(const std::string& who, std::string text, json::Value widget = json::Value());
+    void run_one(const AgentReply::Call& c, const char* note);
 
     Actions& a_;
     ModelCall model_;
@@ -87,6 +102,8 @@ class Assistant {
     std::string who_ = "assistant";
     bool unattended_ = false, running_ = false, finished_after_calls_ = false;
     int steps_ = 0;
+    std::uint64_t seq_ = 0;
+    std::int64_t active_ms_ = 0;
     // The model call in flight (its worker keeps its own copy, so a slow
     // answer can be dropped without waiting for it).
     struct Flight;

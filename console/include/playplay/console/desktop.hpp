@@ -197,6 +197,17 @@ class Desktop {
     /// actions.hpp), for the HTTP API, MCP, the assistant and automations.
     Actions& actions() noexcept { return *act_; }
     Assistant& assistant() noexcept { return *ai_; }
+    /// A conversation by name: "desk" (or "") is the Assistant window's,
+    /// others are the command line's (pp chat). `make` starts one if there
+    /// is room (8 at most; idle ones go after 30 minutes). Null otherwise.
+    Assistant* chat(const std::string& session, bool make = false);
+    /// What a chat card shows now: the card as the assistant made it, with
+    /// its live parts filled in (the hour's items, transfer progress, what
+    /// is on air). The window and the command line both draw from this.
+    json::Value widget_live(const json::Value& widget);
+    /// Runs an action as the operator and puts what it did in the Assistant
+    /// window's chat, with its card if it has one (the --call option).
+    ActionResult call_to_chat(const std::string& action, const json::Value& args);
     Automations& automations() noexcept { return *auto_; }
     ConsoleSettings& settings() noexcept { return set_; }
     /// Once a frame on the console thread, before draw(): keeps the last
@@ -272,6 +283,15 @@ class Desktop {
     void cg_click(std::uint32_t what);     ///< the CG editor's buttons
     void cg_submit(int field);
     void cg_fields();                      ///< the text boxes from the graphic and its picked element
+    void register_agent_actions();         ///< desktop_agent.cpp: agent.* and ui.show
+    void setup_chat(Assistant& a);         ///< permissions, cards and notes for a conversation
+    /// The card (if any) for an action the assistant ran.
+    json::Value widget_for(const std::string& action, const json::Value& args, const json::Value& value);
+    /// Draws one chat card at (x, y), `w` wide; returns its height. With
+    /// `measure`, only works the height out.
+    std::uint32_t draw_widget(Frame& v, const json::Value& live, std::uint32_t x, std::uint32_t y, std::uint32_t w,
+                              const Switcher& sw, bool measure, core::Rect at, std::uint64_t line_n);
+    void chat_press(std::uint32_t i);      ///< a button on a chat card
 
     void draw_background(Frame& s);
     void draw_window(Frame& s, Win& w, const Switcher& sw, const State& st);
@@ -328,6 +348,16 @@ class Desktop {
 
     std::unique_ptr<Actions> act_;
     std::unique_ptr<Assistant> ai_;
+    std::map<std::string, std::unique_ptr<Assistant>> chats_; ///< the command line's conversations
+    ModelCall model_;                    ///< how a conversation reaches the model
+    struct ChatButton {
+        std::string action;
+        json::Value args;
+        std::string label;
+    };
+    std::vector<ChatButton> chat_btns_;  ///< the chat cards' buttons, last frame
+    struct ChatPic;                      ///< a graphic card's picture, kept between frames
+    std::map<std::uint64_t, std::shared_ptr<ChatPic>> chat_pics_;
     std::unique_ptr<Automations> auto_;
     ConsoleSettings set_;
     State st_;

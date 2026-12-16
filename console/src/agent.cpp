@@ -45,9 +45,10 @@ Assistant::Assistant(Actions& a, ModelCall model) : a_(a), model_(std::move(mode
 
 Assistant::~Assistant() = default;
 
-void Assistant::add(const std::string& who, std::string text) {
+void Assistant::add(const std::string& who, std::string text, json::Value widget) {
     std::lock_guard<std::mutex> l(m_);
-    lines_.push_back({who, std::move(text)});
+    active_ms_ = wall_ms();
+    lines_.push_back({who, std::move(text), ++seq_, std::move(widget)});
     if (lines_.size() > 400)
         lines_.erase(lines_.begin(), lines_.begin() + 100);
 }
@@ -178,17 +179,7 @@ void Assistant::run_calls() {
             return;
         }
         todo_.erase(todo_.begin());
-        add("action", c.action + " " + clip(json::dump(c.args), 300));
-        ActionResult res = a_.call(c.action, c.args, who_);
-        json::Value r = json::Value::object();
-        r["action"] = c.action;
-        r["ok"] = res.ok;
-        if (res.ok)
-            r["value"] = res.value;
-        else
-            r["error"] = res.error;
-        add(res.ok ? "result" : "error", res.ok ? clip(json::dump(res.value), 600) : res.error);
-        results_.push(std::move(r));
+        run_one(c, "");
     }
     // All calls done: tell the model, unless it said it was finished.
     if (finished_after_calls_) {
@@ -203,6 +194,25 @@ void Assistant::run_calls() {
         msgs_.push_back({"user", "Results: " + dumped});
     }
     start_model();
+}
+
+void Assistant::run_one(const AgentReply::Call& c, const char* note) {
+    add("action", c.action + " " + clip(json::dump(c.args), 300) + note);
+    ActionResult res = a_.call(c.action, c.args, who_);
+    json::Value r = json::Value::object();
+    r["action"] = c.action;
+    r["ok"] = res.ok;
+    if (res.ok)
+        r["value"] = res.value;
+    else
+        r["error"] = res.error;
+    add(res.ok ? "result" : "error", res.ok ? clip(json::dump(res.value), 600) : res.error);
+    results_.push(std::move(r));
+    if (res.ok && widget_for) {
+        json::Value w = widget_for(c.action, c.args, res.value);
+        if (w.is_object())
+            add("widget", w["title"].str(), std::move(w));
+    }
 }
 
 bool Assistant::busy() const { return running_; }
@@ -222,17 +232,7 @@ void Assistant::allow() {
     if (!c || todo_.empty())
         return;
     todo_.erase(todo_.begin());
-    add("action", c->action + " " + clip(json::dump(c->args), 300) + " (allowed)");
-    ActionResult res = a_.call(c->action, c->args, who_);
-    json::Value r = json::Value::object();
-    r["action"] = c->action;
-    r["ok"] = res.ok;
-    if (res.ok)
-        r["value"] = res.value;
-    else
-        r["error"] = res.error;
-    add(res.ok ? "result" : "error", res.ok ? clip(json::dump(res.value), 600) : res.error);
-    results_.push(std::move(r));
+    run_one(*c, " (allowed)");
     run_calls();
 }
 
@@ -279,6 +279,20 @@ void Assistant::clear() {
 std::vector<Assistant::Line> Assistant::transcript() const {
     std::lock_guard<std::mutex> l(m_);
     return lines_;
+}
+
+std::vector<Assistant::Line> Assistant::transcript_since(std::uint64_t after) const {
+    std::lock_guard<std::mutex> l(m_);
+    std::vector<Line> out;
+    for (const Line& x : lines_)
+        if (x.n > after)
+            out.push_back(x);
+    return out;
+}
+
+std::int64_t Assistant::last_active_ms() const {
+    std::lock_guard<std::mutex> l(m_);
+    return active_ms_;
 }
 
 void Assistant::run_until_idle(int timeout_ms) {

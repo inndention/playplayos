@@ -48,10 +48,10 @@ void usage() {
                  "                        [--cameras N (0-8, 2 by default)]\n"
                  "       playplay-console --snapshot OUT.png [--frames N] [--ops preview:3,auto,l3,crawl]\n"
                  "                        [--open APP,..] [--close APP,..] [--launcher] [--search TEXT]\n"
-                 "                        [--click NAME,..] [--pointer X,Y] [--multiviewer-only]\n"
+                 "                        [--click NAME,..] [--call \"ACTION {json}\"] [--pointer X,Y] [--multiviewer-only]\n"
                  "                        [--demo-screens] ...\n"
                  "       apps: multiviewer switcher graphics browser web health cast grid hour recipes edit spot files\n"
-                 "             assistant automations settings io\n");
+                 "             assistant automations settings io cg\n");
 }
 
 bool parse_size(const char* s, std::uint32_t& w, std::uint32_t& h) {
@@ -177,6 +177,7 @@ int main(int argc, char** argv) {
     std::vector<Command> ops;
     std::vector<App> open_apps, close_apps;
     std::vector<std::string> clicks;
+    std::vector<std::pair<std::string, std::string>> calls; // --call "ACTION {json}"
     std::string search, schedule, edit_project, ai_keys, spots, media, mesh_config;
     std::optional<playplay::sched::Date> today;
     std::int32_t pointer_x = -1, pointer_y = -1;
@@ -266,6 +267,10 @@ int main(int argc, char** argv) {
             launcher = true;
         } else if (a == "--search") {
             search = need();
+        } else if (a == "--call") {
+            const std::string what = need();
+            const auto sp = what.find(' ');
+            calls.push_back({what.substr(0, sp), sp == std::string::npos ? std::string("{}") : what.substr(sp + 1)});
         } else if (a == "--click") {
             clicks = split(need());
         } else if (a == "--pointer") {
@@ -419,6 +424,24 @@ int main(int argc, char** argv) {
             for (App a : open_apps)
                 desk.open(a);
             desk.show_pointer = pointer_x >= 0;
+            desk.tick(state());
+            for (const auto& [action, text] : calls) {
+                const auto args = json::parse(text);
+                if (!args) {
+                    std::fprintf(stderr, "playplay-console: --call %s: the arguments aren't JSON\n", action.c_str());
+                    return 2;
+                }
+                const ActionResult r = desk.call_to_chat(action, *args);
+                if (!r.ok) {
+                    std::fprintf(stderr, "playplay-console: --call %s: %s\n", action.c_str(), r.error.c_str());
+                    return 1;
+                }
+                for (const Command& c : desk.take_commands())
+                    if (!hub.apply(c))
+                        sw.apply(c);
+                for (int k = 0; k < 40; ++k)
+                    sw.tick(frames + k);
+            }
             desk.draw(canvas, sw, state());
             // Click through the named places, letting the engine catch up.
             std::int64_t at = frames;
@@ -436,6 +459,7 @@ int main(int argc, char** argv) {
                         sw.apply(c);
                 for (int k = 0; k < 40; ++k)
                     sw.tick(at++);
+                desk.tick(state());
                 desk.draw(canvas, sw, state());
             }
             if (launcher && !desk.launcher_open())

@@ -52,6 +52,12 @@ struct ActionSpec {
     std::string help;
     Risk risk = Risk::Read;
     std::vector<ActionParam> params;
+    /// Plumbing for the command line and the desktop (driving an assistant
+    /// conversation, allowing its steps). Left out of list(), the catalog,
+    /// MCP and the assistant's prompt, and refused unless the caller is the
+    /// operator or the API (so neither a model nor an automation can allow
+    /// its own steps).
+    bool internal = false;
 };
 
 struct ActionResult {
@@ -108,7 +114,7 @@ class Actions {
     /// Adds an action (at start-up, on the owner thread). A second action
     /// with the same name replaces the first.
     void add(ActionSpec spec, ActionFn fn);
-    std::vector<ActionSpec> list() const;
+    std::vector<ActionSpec> list() const; ///< the public actions (not internal ones)
     bool has(const std::string& name) const;
     std::optional<ActionSpec> spec(const std::string& name) const;
     /// The catalog as JSON: [{name, help, risk, params:[...]}].

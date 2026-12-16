@@ -143,7 +143,8 @@ std::vector<ActionSpec> Actions::list() const {
     std::lock_guard<std::mutex> l(m_);
     std::vector<ActionSpec> out;
     for (const auto& [n, e] : table_)
-        out.push_back(e.spec);
+        if (!e.spec.internal)
+            out.push_back(e.spec);
     return out;
 }
 
@@ -192,7 +193,10 @@ ActionResult Actions::call(const std::string& name, const json::Value& args, con
         spec = it->second.spec;
     }
     ActionResult r;
-    if (std::string why = check_args(spec, args); !why.empty()) {
+    const bool trusted = who == "operator" || who == "api" || who.rfind("api:", 0) == 0;
+    if (spec.internal && !trusted) {
+        r = ActionResult::fail(name + " is only for the operator and the command line");
+    } else if (std::string why = check_args(spec, args); !why.empty()) {
         r = ActionResult::fail(name + ": " + why);
     } else if (depth_ > 8) {
         r = ActionResult::fail("actions are calling each other too deeply");
@@ -207,7 +211,8 @@ ActionResult Actions::call(const std::string& name, const json::Value& args, con
         }
         --depth_;
     }
-    {
+    // The command line's polling (internal reads) would bury everything else.
+    if (!(spec.internal && spec.risk == Risk::Read && r.ok)) {
         std::lock_guard<std::mutex> l(m_);
         log_.push_back({wall_ms(), who, name, r.ok, r.error});
         while (log_.size() > kKeep)

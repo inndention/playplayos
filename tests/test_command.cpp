@@ -184,6 +184,34 @@ int main() {
         CHECK_EQ(airs, 1);
         CHECK(has(m.seen.back(), "refused"));
 
+        // Cards: what an action did comes back as a card line, numbered.
+        ai.widget_for = [](const std::string& action, const json::Value&, const json::Value& value) {
+            if (action != "test.look")
+                return json::Value();
+            json::Value w = json::Value::object();
+            w["kind"] = "preview";
+            w["title"] = "Look: " + value.str();
+            return w;
+        };
+        m.replies = {R"({"say":"Looking","calls":[{"action":"test.look","args":{}}],"done":false})",
+                     R"({"say":"Done","done":true})"};
+        const auto before = ai.transcript().empty() ? 0 : ai.transcript().back().n;
+        CHECK(ai.ask("look"));
+        ai.run_until_idle(5000);
+        bool card = false;
+        std::uint64_t prev = before;
+        for (const auto& l : ai.transcript_since(before)) {
+            CHECK(l.n > prev); // numbered in order, none twice
+            prev = l.n;
+            if (l.who == "widget" && l.widget["title"].str() == "Look: all quiet")
+                card = true;
+        }
+        CHECK(card);
+        CHECK(ai.transcript_since(prev).empty());
+        CHECK(ai.last_active_ms() > 0);
+        ai.note("note", "pressed");
+        CHECK(ai.transcript().back().who == "note");
+
         // No model: says so.
         Assistant none(a, nullptr);
         none.ask("hello");
@@ -336,6 +364,46 @@ int main() {
         CHECK(cmds.size() == 1 && cmds[0].op == Op::CgOut);
         CHECK(a.call("window.open", obj(R"({"app":"cg"})"), "test").ok);
 
+        // The conversations' own controls are for the operator and the command
+        // line only: a model, an automation or MCP can't allow its own steps.
+        CHECK(a.call("agent.sessions", obj("{}"), "operator").ok);
+        CHECK(a.call("agent.sessions", obj("{}"), "api:pp").ok);
+        CHECK(a.call("agent.sessions", obj("{}"), "api").ok);
+        for (const char* who : {"assistant", "assistant:x", "mcp", "automation:night", "io", "test"})
+            CHECK(!a.call("agent.allow", obj("{}"), who).ok);
+        CHECK(!has(json::dump(a.catalog()), "agent."));
+        CHECK(!a.call("agent.ask", obj(R"({"text":"hi","session":"no spaces please"})"), "api:pp").ok);
+        CHECK(!a.call("agent.poll", obj(R"({"session":"never-made"})"), "api:pp").ok);
+        CHECK(!a.call("io.bind", obj(R"({"trigger":"test:F9","action":"agent.allow"})"), "operator").ok);
+
+        // Cards: ui.show gives one with its live parts filled in.
+        auto shown = a.call("ui.show", obj(R"({"kind":"schedule","day":"monday","hour":18})"), "test");
+        CHECK(shown.ok && shown.value["kind"].str() == "schedule" && shown.value["rows"].is_array());
+        CHECK(!a.call("ui.show", obj(R"({"kind":"schedule","hour":18})"), "test").ok);
+        CHECK(!a.call("ui.show", obj(R"({"kind":"graphic","name":"not there"})"), "test").ok);
+        shown = a.call("ui.show", obj(R"({"kind":"week"})"), "test");
+        CHECK(shown.ok && shown.value["days"].size() == 7);
+        shown = a.call("ui.show", obj(R"({"kind":"transfers"})"), "test");
+        CHECK(shown.ok && shown.value["items"].is_array());
+        // An action run into the chat leaves its card there, which the command line reads.
+        CHECK(dk.call_to_chat("ui.show", obj(R"({"kind":"preview","source":"program"})")).ok);
+        CHECK(dk.assistant().transcript().back().who == "widget");
+        const auto polled = a.call("agent.poll", obj(R"({"session":"desk","after":0})"), "api:pp");
+        CHECK(polled.ok && polled.value["lines"].size() >= 2 && polled.value["waiting"].is_null());
+        bool live = false;
+        for (const auto& l : polled.value["lines"].items())
+            if (l["who"].str() == "widget" && l["widget"].find("program"))
+                live = true;
+        CHECK(live);
+        CHECK(a.call("agent.card", obj(R"({"session":"desk","n":)" +
+                                       std::to_string(polled.value["last"].as_int(0)) + "}"),
+                     "api:pp")
+                  .ok);
+        // A graphic card from the generator.
+        CHECK(dk.call_to_chat("cg.generate", obj(R"({"kind":"breaking","title":"Storm"})")).ok);
+        CHECK(dk.assistant().transcript().back().who == "widget" &&
+              dk.assistant().transcript().back().widget["kind"].str() == "graphic");
+
         ControlBus bus;
         WebControl web(bus);
         const std::string token = api_token(dir + "/api-token");
@@ -352,7 +420,15 @@ int main() {
         CHECK(has(resp, " 200 ") && has(resp, "\"ok\":true"));
         CHECK(dk.alerts().empty());
         const std::string mcp = R"({"jsonrpc":"2.0","id":7,"method":"tools/list"})";
-        CHECK(has(web.handle("POST /mcp HTTP/1.1\r\n" + auth + "\r\n" + mcp), "graphics.crawl"));
+        const std::string tools = web.handle("POST /mcp HTTP/1.1\r\n" + auth + "\r\n" + mcp);
+        CHECK(has(tools, "graphics.crawl") && !has(tools, "agent.allow"));
+        const std::string mcp_call =
+            R"({"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"agent.sessions","arguments":{}}})";
+        CHECK(!has(web.handle("POST /mcp HTTP/1.1\r\n" + auth + "\r\n" + mcp_call), "\"session\":\"desk\""));
+        const std::string sess = R"({"action":"agent.sessions"})";
+        CHECK(has(web.handle("POST /api/v1/call HTTP/1.1\r\n" + auth + "X-PlayPlay-Who: pp\r\nContent-Length: " +
+                             std::to_string(sess.size()) + "\r\n\r\n" + sess),
+                  "\"session\":\"desk\""));
         const std::string events = web.handle("GET /api/v1/events?after=0 HTTP/1.1\r\n" + auth + "\r\n");
         CHECK(has(events, "action.done"));
         CHECK(has(web.handle("GET /api/v1/log HTTP/1.1\r\n" + auth + "\r\n"), "\"who\""));

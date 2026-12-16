@@ -6,7 +6,7 @@
 # through libdrm) and the keyboard (evdev).
 include(GNUInstallDirs)
 add_library(playplay_console src/switcher.cpp src/multiview.cpp src/control.cpp src/page.cpp src/desktop.cpp src/cast_hub.cpp src/star_edit.cpp src/spot_lab.cpp src/files.cpp src/actions.cpp src/settings.cpp src/agent.cpp src/desktop_actions.cpp src/desktop_settings.cpp src/tray.cpp src/io_scan.cpp src/io_capture.cpp src/io_hub.cpp
-    src/desktop_io.cpp src/desktop_cg.cpp src/net_find.cpp src/net_hub.cpp src/ndi.cpp)
+    src/desktop_io.cpp src/desktop_cg.cpp src/desktop_agent.cpp src/net_find.cpp src/net_hub.cpp src/ndi.cpp)
 add_library(playplay::console ALIAS playplay_console)
 target_include_directories(playplay_console PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
@@ -31,6 +31,9 @@ endif()
 # Runs the console's actions from a shell, through its API.
 add_executable(playplayctl src/playplayctl.cpp)
 target_link_libraries(playplayctl PRIVATE playplay::console playplay_warnings)
+# pp: the PlayPlay command line, with the assistant first.
+add_executable(pp src/pp.cpp)
+target_link_libraries(pp PRIVATE playplay::console playplay_warnings)
 
 set(PLAYPLAY_HAVE_CONSOLE 0 PARENT_SCOPE)
 find_package(PkgConfig)

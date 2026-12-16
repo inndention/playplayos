@@ -37,6 +37,7 @@ The tools:
 | Star Edit | Cut video: media list, preview, timeline, titles, and a model to ask (see [Star Edit](star-edit.md)) |
 | Spot Lab | Make an ad, promo or PSA from a short brief (see [the spot generator](spot-generator.md)) |
 | Files | Files on this box and on the mesh: sort, filter, copy, send to a node, ingest into the schedule (see [Files](files.md)) |
+| Assistant | Ask in plain words; what it does comes back as live cards with buttons (schedule, week, preview, graphic, transfers, render). The same chat runs in a terminal with `pp` (see [pp](cli.md)) |
 
 The console starts with the multiviewer, switcher and graphics open.
 
