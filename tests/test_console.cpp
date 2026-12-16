@@ -1020,6 +1020,87 @@ int main() {
             ja["job"] = 12345;
             CHECK(dk.actions().call("links.result", ja, "operator").value["state"].str() == "unknown");
         }
+        // Multiviewer layouts: save from a ready-made one, change a tile, show it, route it, remove it.
+        {
+            auto call = [&](const std::string& name, const json::Value& args) {
+                return dk.actions().call(name, args, "operator");
+            };
+            const ActionResult l0 = call("mv.list", json::Value::object());
+            CHECK(l0.ok);
+            CHECK_EQ(l0.value["layouts"].size(), 0u);
+            CHECK(l0.value["shown"].str() == "Standard");
+            CHECK(l0.value["presets"].size() >= 4u);
+            json::Value sa = json::Value::object();
+            sa["preset"] = "Quad";
+            sa["name"] = "Wall";
+            const ActionResult s1 = call("mv.save", sa);
+            CHECK(s1.ok);
+            CHECK(s1.value["route"].str() == "multiview:1");
+            sa["preset"] = "No such layout";
+            CHECK(!call("mv.save", sa).ok);
+            CHECK(!call("mv.save", json::Value::object()).ok);
+            json::Value ta = json::Value::object();
+            ta["layout"] = "wall";
+            ta["tile"] = 1;
+            ta["source"] = "input:2";
+            ta["label"] = "Camera two";
+            const ActionResult t1 = call("mv.tile", ta);
+            CHECK(t1.ok);
+            CHECK(t1.value["tiles"].items()[0]["source"].str() == "input:2");
+            ta["tile"] = 9;
+            CHECK(!call("mv.tile", ta).ok);
+            ta["tile"] = 1;
+            ta["source"] = "input:0";
+            CHECK(!call("mv.tile", ta).ok); // inputs count from 1
+            const ActionResult l1 = call("mv.list", json::Value::object());
+            CHECK_EQ(l1.value["layouts"].size(), 1u);
+            CHECK(l1.value["layouts"].items()[0]["route"].str() == "multiview:1");
+            // console.still: a small picture of program once the switcher is known.
+            draw();
+            json::Value cs = json::Value::object();
+            const ActionResult c1 = call("console.still", cs);
+            CHECK(c1.ok);
+            CHECK(c1.value["width"].as_int(0) > 0 && !c1.value["bgr"].str().empty());
+            cs["source"] = "link:Nowhere";
+            CHECK(!call("console.still", cs).ok);
+            // Route it: the output frame is UYVY at the program's size, and held between frames.
+            const core::FrameRef* mf = dk.multiview_frame(1, sw, 0);
+            CHECK(mf && *mf);
+            if (mf && *mf) {
+                CHECK((*mf)->desc.format == core::PixelFormat::UYVY);
+                CHECK_EQ((*mf)->desc.width, sw.program()->desc.width);
+            }
+            CHECK(dk.multiview_frame(1, sw, 1) == mf);
+            CHECK(!dk.multiview_frame(2, sw, 0));
+            // The window: show it, edit a tile, add another, remove the shown one.
+            json::Value sh = json::Value::object();
+            sh["layout"] = "Wall";
+            CHECK(call("mv.show", sh).ok);
+            draw();
+            CHECK(dk.find("multiviewer.mv_layout").has_value());
+            CHECK(click(dk, "multiviewer.mv_edit"));
+            draw();
+            CHECK(click(dk, "multiviewer.mv_tile.1"));
+            CHECK(call("mv.list", json::Value::object()).value["layouts"].items()[0]["tiles"].items()[0]["source"].str() != "input:2");
+            CHECK(click(dk, "multiviewer.mv_new"));
+            CHECK_EQ(call("mv.list", json::Value::object()).value["layouts"].size(), 2u);
+            draw();
+            CHECK(click(dk, "multiviewer.mv_layout"));
+            draw();
+            sh["layout"] = "Standard";
+            CHECK(call("mv.show", sh).ok);
+            CHECK(call("mv.list", json::Value::object()).value["shown"].str() == "Standard");
+            sh["layout"] = "Nowhere";
+            CHECK(!call("mv.show", sh).ok);
+            json::Value ra = json::Value::object();
+            ra["layout"] = "WALL";
+            CHECK(call("mv.remove", ra).ok);
+            CHECK(!call("mv.remove", ra).ok);
+            CHECK(!dk.multiview_frame(1, sw, 2));
+            CHECK_EQ(call("mv.list", json::Value::object()).value["layouts"].size(), 1u);
+            struct stat mst{};
+            CHECK(stat((sdir + "/multiviews.json").c_str(), &mst) == 0 && (mst.st_mode & 0777) == 0600);
+        }
         std::ifstream kin2(sdir + "/ai-keys");
         std::string ktext2((std::istreambuf_iterator<char>(kin2)), std::istreambuf_iterator<char>());
         CHECK(ktext2.find("ANTHROPIC_API_KEY") == std::string::npos);

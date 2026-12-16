@@ -149,6 +149,8 @@ class Switcher {
     bool program_live() const noexcept;
     /// The source on program: its index and name.
     std::uint32_t program_index() const noexcept;
+    /// The input on the preview bus.
+    std::uint32_t preview_index() const noexcept { return preview_bus(); }
     const std::string& source_name(std::size_t i) const noexcept;
     const SwitcherConfig& config() const noexcept { return cfg_; }
     /// The program picture format (UYVY).

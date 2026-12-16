@@ -78,6 +78,8 @@ void Desktop::links_tick(std::int64_t now_ms) {
                 alert("info", "This box can now use " + d.box + ".", "links");
             continue;
         }
+        if (mv_still_done(d.id, d.result))
+            continue; // a multiviewer tile's still, not anyone's call
         json::Value e = json::Value::object();
         e["job"] = std::int64_t(d.id);
         e["box"] = d.box;

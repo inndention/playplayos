@@ -80,3 +80,5 @@ same on-air allowance as any other on-air action.
 
 Keep the clocks of linked boxes in step (the image uses network time), since
 calls more than a minute off are refused.
+
+A linked box's program can also be a tile on a [multiviewer layout](multiview.md).

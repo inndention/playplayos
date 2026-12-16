@@ -820,11 +820,15 @@ int main(int argc, char** argv) {
                          hold ? "the standby engine has the outputs; holding ours" : "outputs back from the standby engine");
         }
         if (!hold) {
-            // Outputs can carry program, preview or any switcher input.
+            // Outputs can carry program, preview, any switcher input or a
+            // multiviewer layout.
             struct Routed final : ProgramSources {
                 const Switcher& sw_;
                 const FrameRef& pgm_;
-                Routed(const Switcher& s2, const FrameRef& p) : sw_(s2), pgm_(p) {}
+                Desktop& desk_;
+                std::int64_t index_;
+                Routed(const Switcher& s2, const FrameRef& p, Desktop& d, std::int64_t i)
+                    : sw_(s2), pgm_(p), desk_(d), index_(i) {}
                 const FrameRef* frame(int code) const noexcept override {
                     if (code == kSourceProgram)
                         return &pgm_;
@@ -832,10 +836,17 @@ int main(int argc, char** argv) {
                         return &sw_.preview();
                     if (code >= 0 && std::size_t(code) < sw_.source_count())
                         return &sw_.source(std::size_t(code));
+                    if (code <= kSourceMultiview(1) && code >= kSourceMultiview(16)) {
+                        try {
+                            return desk_.multiview_frame(std::uint32_t(kSourceMultiview(1) - code + 1), sw_, index_);
+                        } catch (...) {
+                            return nullptr;
+                        }
+                    }
                     return nullptr;
                 }
             };
-            io.offer(Routed(sw, out));
+            io.offer(Routed(sw, out, desk, index));
         }
         if (index % 30 == 0) {
             net_outputs = 0;

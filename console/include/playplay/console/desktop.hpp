@@ -14,6 +14,7 @@
 #include "playplay/console/agent.hpp"
 #include "playplay/console/console.hpp"
 #include "playplay/console/heal.hpp"
+#include "playplay/console/mv_build.hpp"
 #include "playplay/core/airlink.hpp"
 #include "playplay/console/settings.hpp"
 #include "playplay/console/tray.hpp"
@@ -156,6 +157,9 @@ class Desktop {
 
     /// Draw everything: windows, taskbar, launcher and the pointer.
     void draw(Frame& screen, const Switcher& sw, const State& st);
+    /// A multiviewer layout's picture for outputs routed to multiview:<slot>
+    /// (engine thread, once a frame); null when there is no such layout.
+    const core::FrameRef* multiview_frame(std::uint32_t slot, const Switcher& sw, std::int64_t frame_index);
 
     // Input. Positions are screen pixels.
     void pointer_move(std::int32_t x, std::int32_t y);
@@ -549,6 +553,28 @@ class Desktop {
     void link_click(std::uint32_t what); ///< Settings' linked-box buttons
     void link_pair_from_fields();
     std::string box_name() const;        ///< the mesh name, or the host name
+    // Multiviewer layouts (desktop_mv.cpp). After the links: stills come over them.
+    std::unique_ptr<MvBook> mv_book_;
+    std::unique_ptr<MvRenderer> mv_win_;
+    std::map<std::uint32_t, std::unique_ptr<MvRenderer>> mv_out_; // by slot, for routed outputs
+    std::map<std::string, MvStill> mv_stills_;                   // linked boxes' program stills
+    std::map<std::uint64_t, std::string> mv_still_jobs_;         // still calls in flight: job -> box
+    std::map<std::string, std::int64_t> mv_still_due_;           // when to ask each box again
+    std::string mv_shown_;                                       // the window's layout; empty = Standard
+    bool mv_edit_ = false;
+    std::size_t mv_preset_pick_ = 0;
+    std::int64_t mv_next_ms_ = 0;
+    const Switcher* sw_seen_ = nullptr; // the switcher last drawn with
+    void mv_setup();
+    void register_mv_actions();
+    void mv_tick(std::int64_t now_ms);
+    bool mv_still_done(std::uint64_t job, const ActionResult& r);
+    bool mv_draw_window(Frame& v, const Switcher& sw);
+    void mv_click(std::uint32_t what, std::size_t inputs);
+    std::string mv_new_from_preset(std::size_t inputs, std::string* why);
+    std::vector<std::string> mv_sources(std::size_t inputs) const;
+    std::vector<std::string> mv_linked_boxes_in_use() const;
+    std::vector<std::uint32_t> mv_routed_slots() const;
     std::int64_t next_load_ms_ = 0, next_disk_ms_ = 0;
     int cpu_high_s_ = 0;
     bool cpu_alerted_ = false;

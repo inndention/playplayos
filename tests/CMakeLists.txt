@@ -104,6 +104,10 @@ add_executable(test_links test_links.cpp)
 target_link_libraries(test_links PRIVATE playplay::console playplay_warnings)
 add_test(NAME test_links COMMAND test_links)
 
+add_executable(test_mv test_mv.cpp)
+target_link_libraries(test_mv PRIVATE playplay::console playplay_warnings)
+add_test(NAME test_mv COMMAND test_mv)
+
 add_executable(test_net test_net.cpp)
 target_link_libraries(test_net PRIVATE playplay::console playplay_warnings)
 add_test(NAME test_net COMMAND test_net)

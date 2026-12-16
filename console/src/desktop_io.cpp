@@ -282,6 +282,9 @@ std::vector<std::pair<std::string, std::string>> Desktop::route_sources() const 
     std::vector<std::pair<std::string, std::string>> out = {{"program", "Program"}, {"preview", "Preview"}};
     for (std::size_t i = 0; i < st_.sources.size() && i < 64; ++i)
         out.emplace_back("input:" + std::to_string(i + 1), st_.sources[i]);
+    if (mv_book_)
+        for (const MvLayout& l : mv_book_->layouts())
+            out.emplace_back("multiview:" + std::to_string(l.slot), "Multiviewer " + l.name);
     return out;
 }
 
@@ -782,7 +785,8 @@ void Desktop::register_io_actions() {
            {P("name", "string", "", true), P("kind", "string", "", true, output_kinds()),
             P("target", "string", "host:port, or a file name", true), P("kbps", "integer", "500-40000, 6000 if left out"),
             P("on", "boolean", "start it now"),
-            P("source", "string", "what it carries: program (if left out), preview, or input:N for a switcher input")}},
+            P("source", "string", "what it carries: program (if left out), preview, input:N for a switcher input, or "
+                                   "multiview:N for a saved multiviewer layout (mv.list)")}},
           [this](const json::Value& a) {
               if (!io_)
                   return R::fail(kNoHub);
@@ -906,8 +910,8 @@ void Desktop::register_io_actions() {
               return R::done();
           });
     A.add({"io.route",
-           "Send a source out of an output: program, preview, or input:N (a switcher input, from 1). A running "
-           "output restarts on the new source.",
+           "Send a source out of an output: program, preview, input:N (a switcher input, from 1) or "
+           "multiview:N (a saved multiviewer layout, from mv.list). A running output restarts on the new source.",
            Risk::OnAir, {P("output", "string", "the output's name", true), P("source", "string", "", true)}},
           [this](const json::Value& a) {
               if (!io_)

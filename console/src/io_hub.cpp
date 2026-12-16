@@ -1845,6 +1845,16 @@ int output_source_code(std::string_view s) noexcept {
         if (n >= 1 && n <= 64)
             return n - 1;
     }
+    if (s.size() > 10 && s.substr(0, 10) == "multiview:") {
+        int n = 0;
+        for (char ch : s.substr(10)) {
+            if (ch < '0' || ch > '9' || n > 1000)
+                return kSourceNone;
+            n = n * 10 + (ch - '0');
+        }
+        if (n >= 1 && n <= 16)
+            return kSourceMultiview(static_cast<std::uint32_t>(n));
+    }
     return kSourceNone;
 }
 

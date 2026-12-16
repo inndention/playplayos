@@ -140,8 +140,8 @@ SRT and RTMP outputs are listed but refused until they are built.
 ### What each output carries
 
 Every output carries **program** unless it's routed to something else:
-**preview**, or any switcher input (`input:1` is the first, as the switcher
-numbers them). Use the output's **From** button on the Outputs tab to step
+**preview**, any switcher input (`input:1` is the first, as the switcher
+numbers them), or a saved [multiviewer layout](multiview.md) (`multiview:1`). Use the output's **From** button on the Outputs tab to step
 through the sources, or the **Routing** tab: a row for each output, a column
 for each source, and the lit cell is what that output carries. A running
 output restarts on its new source; nothing else on air changes.
@@ -306,7 +306,7 @@ in `audio.conf` beside it. Network cameras are kept in
 | `io.screens` | Read | none (spare screens for display outputs) |
 | `io.virtual_cameras` | Read | none (free virtual cameras for virtual outputs) |
 | `io.sources` | Read | none (program, preview and each switcher input, with names) |
-| `io.route` | OnAir | `output`, `source` (`program`, `preview` or `input:N`) |
+| `io.route` | OnAir | `output`, `source` (`program`, `preview`, `input:N` or `multiview:N`) |
 | `io.audio` | Read | none (program and monitor cards, inputs with levels, the box's sound cards) |
 | `io.audio_out` | OnAir | `role` (`program`, `monitor` or `virtual`), `device` (a card like `hw:1,0`, `default` or `off`) |
 | `io.audio_in` | OnAir | `device`, `follow` (`always`, `off` or `input:N`), `gain_db` (adds the input, or changes it) |

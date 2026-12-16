@@ -223,7 +223,7 @@ struct OutputConfig {
     std::string target;
     int kbps = 6000;
     bool on = false;
-    std::string source = "program"; ///< what it carries: program, preview or input:N (a switcher input, from 1)
+    std::string source = "program"; ///< what it carries: program, preview, input:N (a switcher input, from 1) or multiview:N
     // Shaping, for the outputs that copy pictures (ndi, display, virtual):
     std::string size{};             ///< "1920x1080" to stretch to; empty = the source's size
     std::string stretch = "bicubic"; ///< nearest, bilinear, bicubic or lanczos (see out_shape.hpp)
@@ -239,11 +239,13 @@ struct OutputInfo {
 const std::vector<std::string>& output_kinds();
 bool output_kind_built(const std::string& kind);
 
-/// What an output can carry, as a code: program, preview, or a switcher
-/// input (0 for input:1). kSourceNone when the name isn't one.
+/// What an output can carry, as a code: program, preview, a switcher input
+/// (0 for input:1) or a multiviewer layout. kSourceNone when the name isn't one.
 inline constexpr int kSourceProgram = -1;
 inline constexpr int kSourcePreview = -2;
 inline constexpr int kSourceNone = -3;
+/// A multiviewer layout's picture ("multiview:N", N from 1 to 16).
+inline constexpr int kSourceMultiview(std::uint32_t slot) noexcept { return -99 - static_cast<int>(slot); }
 int output_source_code(std::string_view s) noexcept;
 
 /// The pictures outputs can be routed to, read on the engine thread.

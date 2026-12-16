@@ -7,6 +7,7 @@
 // clickable in the last frame drawn.
 #include "playplay/console/out_shape.hpp"
 #include "playplay/console/links.hpp"
+#include "playplay/console/mv_build.hpp"
 #include "playplay/console/desktop.hpp"
 
 #include "cg_edit.hpp"
@@ -346,6 +347,7 @@ enum class Act : std::uint8_t {
     OnAirRow,   // value = rundown row: pick it
     OnAirLib,   // value = library row * 2 + (1: play next, 0: add at the end)
     OnAirCat,   // value = 0 all, else category index + 1
+    MvBtn,      // the Multiviewer window: 0 layout, 1 edit, 2 new, 3 remove, 100+ a tile (see mv_click)
 };
 
 } // namespace
@@ -580,6 +582,7 @@ Desktop::Desktop(DesktopConfig cfg)
     register_plasma_actions();
     register_playout_actions();
     links_setup();
+    mv_setup();
     cache_setup();
 }
 
@@ -617,6 +620,7 @@ void Desktop::tick(const State& st) {
     io_tick();
     render_tick();
     links_tick(now_ms);
+    mv_tick(now_ms);
     // The assistant may want the time; keep its notes current (a minute at a time).
     if (now_ms / 60000 != clock_min_) {
         clock_min_ = now_ms / 60000;
@@ -1473,6 +1477,7 @@ void Desktop::click_hot(const Hot& h) {
     case Act::IoBtn: io_click(h.value); break;
     case Act::CgBtn: cg_click(h.value); break;
     case Act::OnAirBtn: onair_click(h.value); break;
+    case Act::MvBtn: mv_click(h.value, st_.sources.size()); break;
     case Act::MenuItem: break; // the menu runs its own entries
     case Act::OnAirRow: po_pick_ = po_pick_ == int(h.value) ? -1 : int(h.value); break;
     case Act::OnAirLib: {
@@ -2032,6 +2037,7 @@ void Desktop::draw_background(Frame& s) {
 }
 
 void Desktop::draw(Frame& screen, const Switcher& sw, const State& st) {
+    sw_seen_ = &sw;
     ++frame_;
     W_ = screen.desc.width;
     H_ = screen.desc.height;
@@ -2296,9 +2302,47 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
     const std::uint32_t n = std::uint32_t(sw.source_count());
 
     switch (w.app) {
-    case App::Multiviewer:
-        mv_->draw(v, sw, st);
+    case App::Multiviewer: {
+        const bool custom = mv_draw_window(v, sw);
+        if (!custom)
+            mv_->draw(v, sw, st);
+        // Layout chooser and editor along the bottom right.
+        auto wide = [&](const std::string& t2) { return (text ? uf.measure(t2) : std::uint32_t(8 * t2.size())) + 2 * m; };
+        const std::string lay_l = "Layout: " + (custom ? mv_shown_ : std::string("Standard"));
+        std::vector<std::tuple<std::string, std::uint32_t, std::string>> btns = {{lay_l, 0, "mv_layout"}};
+        if (custom) {
+            btns.emplace_back(mv_edit_ ? "Done" : "Edit", 1, "mv_edit");
+            if (mv_edit_)
+                btns.emplace_back("Remove layout", 3, "mv_remove");
+        }
+        btns.emplace_back("New layout", 2, "mv_new");
+        std::uint32_t x = VW;
+        const std::uint32_t by = VH > bh + m ? VH - bh - m : 0;
+        for (auto it = btns.rbegin(); it != btns.rend(); ++it) {
+            const std::uint32_t bw2 = wide(std::get<0>(*it));
+            if (x < bw2 + m)
+                break;
+            x -= bw2 + m;
+            button({x, by, bw2, bh}, std::get<0>(*it), Act::MvBtn, std::get<1>(*it), std::get<2>(*it),
+                   std::get<1>(*it) == 1 && mv_edit_ ? std::optional<Colour>(kAccent) : std::nullopt);
+        }
+        if (custom && mv_edit_) {
+            // Each tile is a button: a click shows the next source in it.
+            if (const auto l = mv_book_->find(mv_shown_)) {
+                for (std::size_t i = 0; i < l->tiles.size(); ++i) {
+                    const MvTile& t = l->tiles[i];
+                    const std::uint32_t x0 = t.x * VW / l->cols, y0 = t.y * VH / l->rows;
+                    const std::uint32_t x1 = (t.x + t.w) * VW / l->cols, y1 = (t.y + t.h) * VH / l->rows;
+                    frame_rect(v, {x0, y0, x1 - x0, y1 - y0}, 1, kAccent);
+                    hot({x0, y0, x1 - x0, y1 > y0 + bh + m && y1 > by ? std::min(y1, by) - y0 : y1 - y0}, Act::MvBtn,
+                        100 + std::uint32_t(i), "mv_tile." + std::to_string(i + 1));
+                }
+                if (text)
+                    put(sf, m, by + (bh - sf.line_height()) / 2, "Click a tile to change what it shows.", kText);
+            }
+        }
         break;
+    }
 
     case App::Switcher: {
         // Pictures on top, then the preview and program rows, transitions
