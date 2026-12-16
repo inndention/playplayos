@@ -55,7 +55,7 @@ struct ConsoleSettings {
     std::string api_listen = "127.0.0.1:8080";
     /// Remote desktop in a browser (needs its password set).
     bool remote = false;
-    std::string remote_listen = "0.0.0.0:8090";
+    std::string remote_listen = "0.0.0.0:8091";
     int remote_fps = 15;
     /// Alerts: warn when the CPU stays above this, or a disk has less free.
     int cpu_alert_pct = 90;

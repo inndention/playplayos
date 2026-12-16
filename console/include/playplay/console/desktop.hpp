@@ -231,6 +231,17 @@ class Desktop {
     /// Called with the new token when the operator makes a new API token in
     /// Settings (main hands it to the web server).
     std::function<void(const std::string&)> on_new_api_token;
+    /// The remote desktop as the console program runs it (shown in Settings).
+    struct RemoteView {
+        bool running = false;
+        int viewers = 0;
+        std::vector<std::string> addresses;
+        std::string error;
+    };
+    RemoteView remote_view;
+    /// Where the remote desktop's password hash is kept ("" without a state
+    /// folder: then there is no remote desktop).
+    std::string remote_password_file() const;
     /// The model key file the assistant, Star Edit and Spot Lab share.
     std::string key_file() const;
     /// The I/O hub (cameras, control surfaces, outputs). Without one the
@@ -268,6 +279,7 @@ class Desktop {
     void settings_click(std::uint32_t what); ///< the Settings window's buttons
     void save_model_keys();
     void save_mesh();
+    void save_remote_password();
     void save_settings();
     std::string mesh_conf() const;
     std::string mesh_state() const;   ///< the mesh service's state file
@@ -354,7 +366,7 @@ class Desktop {
 
     // Text boxes: which one has the keyboard (-1 = none) and their text.
     int focus_field_ = -1;
-    static constexpr std::size_t kFields = 43;
+    static constexpr std::size_t kFields = 48;
     std::array<std::string, kFields> fields_;
     std::array<bool, kFields> edited_{}; // typed into since last sent
     std::int64_t frame_ = 0;

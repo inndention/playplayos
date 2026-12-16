@@ -11,6 +11,7 @@
 #include "playplay/console/desktop.hpp"
 #include "playplay/console/io.hpp"
 #include "playplay/console/net.hpp"
+#include "playplay/console/remote.hpp"
 #include "playplay/console/settings.hpp"
 
 #include <csignal>
@@ -19,6 +20,7 @@
 #include <cstring>
 #include <ctime>
 #include <fstream>
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -535,6 +537,51 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "playplay-console: %s\n", err.c_str());
     }
 
+    // Remote desktop: on when Settings says so and a password is set.
+    std::unique_ptr<RemoteDesktop> remote;
+    bool remote_failed = false;
+    auto remote_check = [&](bool look_up_addresses) {
+        const ConsoleSettings& s = desk.settings();
+        const std::string pwf = desk.remote_password_file();
+        const bool want = s.remote && !pwf.empty() && !read_private(pwf).empty();
+        if (remote && (!want || remote->config().listen != s.remote_listen)) {
+            remote->stop();
+            remote.reset();
+            desk.remote_view = {};
+            std::fprintf(stderr, "playplay-console: remote desktop off\n");
+        }
+        if (!want) {
+            remote_failed = false;
+            desk.remote_view.error.clear();
+            return;
+        }
+        if (!remote && !remote_failed) {
+            RemoteConfig rc;
+            rc.listen = s.remote_listen;
+            rc.password_file = pwf;
+            rc.fps = s.remote_fps;
+            auto r = std::make_unique<RemoteDesktop>(rc);
+            std::string why;
+            if (r->start(&why)) {
+                remote = std::move(r);
+                desk.remote_view.error.clear();
+                look_up_addresses = true;
+                std::fprintf(stderr, "playplay-console: remote desktop on %s\n", rc.listen.c_str());
+            } else {
+                remote_failed = true;
+                desk.remote_view.error = why;
+                desk.alert("warning", "Remote desktop couldn't start: " + why, "remote");
+            }
+        }
+        if (remote) {
+            remote->set_fps(s.remote_fps);
+            desk.remote_view.running = true;
+            desk.remote_view.viewers = remote->viewers();
+            if (look_up_addresses)
+                desk.remote_view.addresses = remote->addresses();
+        }
+    };
+
     // The web page's picture of the screen, a quarter of 1080p.
     std::vector<std::byte> small_px(std::size_t(960) * 540 * 4), head_px;
     core::Frame small;
@@ -561,6 +608,20 @@ int main(int argc, char** argv) {
                 if (e.button)
                     desk.pointer_button(e.down);
             }
+        if (index % 15 == 0)
+            remote_check(index % 300 == 0);
+        if (remote) {
+            for (const RemoteInput& in : remote->take_input()) {
+                if (in.kind == RemoteInput::Kind::Move)
+                    desk.pointer_move(in.x, in.y);
+                else if (in.kind == RemoteInput::Kind::Button)
+                    desk.pointer_button(in.down);
+                else
+                    desk.key(in.key);
+            }
+            for (const RemoteDesktop::Note& n : remote->take_notes())
+                desk.alert(n.level, n.text, "remote");
+        }
         for (const Command& c : desk.take_commands())
             if (!hub.apply(c))
                 sw.apply(c);
@@ -594,11 +655,14 @@ int main(int argc, char** argv) {
         const std::int64_t due = start + (index + 1) * period;
         core::Frame& canvas = screen.ok() ? screen.canvas() : headless;
         const bool share = index % 20 == 0;
+        const bool remote_due = remote && remote->frame_due(now_ns());
         // Draw the screen only when there is time left in this frame.
-        if ((screen.ok() && now_ns() < due - period / 3) || (!screen.ok() && share)) {
+        if ((screen.ok() && now_ns() < due - period / 3) || (!screen.ok() && (share || remote_due))) {
             desk.draw(canvas, sw, st);
             screen.present();
         }
+        if (remote_due)
+            remote->offer(canvas, now_ns());
         if (share) {
             blit_scaled(canvas, small, {0, 0, 960, 540});
             bus.publish(st, &small);

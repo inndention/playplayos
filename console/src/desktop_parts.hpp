@@ -32,10 +32,13 @@ enum Field : int {
     IoAction, IoArgs, IoOutName, IoOutTarget, IoOutRate,
     NetName, NetUrl, NetOnvif, NetUser, NetPass, NetPtzHost, // a network camera
     CgName, CgText, CgFieldName, CgFieldValue, CgTitle, CgSubtitle,
+    SetRemotePass,                                    // the remote desktop password
+    kFieldCount
 };
 /// Text boxes that hold a secret: drawn as dots, emptied once saved.
 inline bool secret_field(int f) {
-    return f == SetOpenRouter || f == SetAnthropic || f == SetGemini || f == SetMeshToken || f == SetMeshJoin || f == NetPass;
+    return f == SetOpenRouter || f == SetAnthropic || f == SetGemini || f == SetMeshToken || f == SetMeshJoin || f == NetPass ||
+           f == SetRemotePass;
 }
 } // namespace desk
 
@@ -60,6 +63,7 @@ struct Desktop::SetView {
     std::vector<std::string> routes;
     std::string mesh_name, mesh_bridge, mesh_hub, mesh_token; // token masked
     std::string api_token; // masked
+    bool remote_password = false; // a remote desktop password is set
     // From the mesh service's state file: boxes saying hello nearby, and
     // how each sync rule went last time.
     struct NearbyBox {

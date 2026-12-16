@@ -142,5 +142,8 @@ the assistant can neither read nor change it.
   and token at once; **Show join code** shows this box's code for 30 seconds.
   Nearby PlayPlay boxes are listed with an **Add** button each, and each sync
   rule's last pass is shown with **Sync now** (see [the mesh](mesh.md)).
+- **Remote desktop**: turn the browser remote desktop on or off, set or
+  clear its password, and pick how many pictures a second it sends (see
+  [remote desktop](remote-desktop.md)).
 - **API**: **New token** makes a new API token at once; the old one stops
   working, and `playplayctl` picks up the new one from the same file.

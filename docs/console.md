@@ -41,6 +41,9 @@ The tools:
 
 The console starts with the multiviewer, switcher and graphics open.
 
+The same desktop can be used from a browser on the station's network, with a
+password: see [remote desktop](remote-desktop.md).
+
 ## Keys
 
 When no text box has the keyboard: 1-6 preview a source, Space or Enter cuts,

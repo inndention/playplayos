@@ -152,8 +152,37 @@ void Desktop::refresh_settings_view() {
             }
         }
     }
+    v.remote_password = !remote_password_file().empty() && !trim(read_private(remote_password_file())).empty();
     v.api_token = cfg_.state_dir.empty() ? std::string("off (no state folder)")
                                          : masked(api_token(cfg_.state_dir + "/api-token"));
+}
+
+std::string Desktop::remote_password_file() const {
+    return cfg_.state_dir.empty() ? std::string() : cfg_.state_dir + "/remote-password";
+}
+
+void Desktop::save_remote_password() {
+    std::string& f = fields_[std::size_t(SetRemotePass)];
+    const std::string pw = f;
+    f.clear();
+    const std::string path = remote_password_file();
+    if (path.empty()) {
+        sv_->status = "There is no state folder to keep a password in, so remote desktop is off here.";
+        return;
+    }
+    if (pw.size() < 10 || pw.size() > 128) {
+        sv_->status = "The remote desktop password needs 10 to 128 characters.";
+        return;
+    }
+    const std::string h = hash_password(pw);
+    std::string err;
+    if (h.empty() || !write_private(path, h + "\n", &err)) {
+        sv_->status = "Couldn't save the password: " + (err.empty() ? std::string("no random numbers") : err);
+        return;
+    }
+    sv_->status = set_.remote ? "Remote desktop password saved. Anyone signed in with the old one is signed out."
+                              : "Remote desktop password saved. Turn remote desktop on to use it.";
+    sv_->read_frame = -1000;
 }
 
 void Desktop::save_settings() {
@@ -420,6 +449,25 @@ void Desktop::settings_click(std::uint32_t what) {
     case 23:
         add_nearby(what - 20);
         return;
+    case 24:
+        set_.remote = !set_.remote;
+        break;
+    case 25:
+        save_remote_password();
+        return;
+    case 26: set_.remote_fps = std::max(1, set_.remote_fps - (set_.remote_fps > 10 ? 5 : 1)); break;
+    case 27: set_.remote_fps = std::min(30, set_.remote_fps + (set_.remote_fps >= 10 ? 5 : 1)); break;
+    case 28: {
+        const std::string path = remote_password_file();
+        std::string err;
+        if (path.empty() || !write_private(path, "", &err)) {
+            sv_->status = "Couldn't clear the password: " + err;
+            return;
+        }
+        sv_->status = "Remote desktop password cleared. Nobody can sign in, and anyone watching is signed out.";
+        sv_->read_frame = -1000;
+        return;
+    }
     default:
         return;
     }

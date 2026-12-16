@@ -126,3 +126,7 @@ endif()
 add_executable(test_render test_render.cpp)
 target_link_libraries(test_render PRIVATE playplay::edit playplay_warnings)
 add_test(NAME test_render COMMAND test_render)
+
+add_executable(test_remote test_remote.cpp)
+target_link_libraries(test_remote PRIVATE playplay::console playplay_warnings)
+add_test(NAME test_remote COMMAND test_remote)

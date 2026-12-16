@@ -315,8 +315,10 @@ void player() {
     b.in = {cg::Move::Fade, 0, 60, cg::Ease::Linear, 0};
     b.out = {cg::Move::Fade, 0, 60, cg::Ease::Linear, 0};
     g.elements.push_back(b);
-    g.hold_ms = 80;
-    g.repeat = {1, 50}; // once more after a short wait
+    // Holds and gaps are long enough that a busy test machine still sees
+    // every phase when it looks every few milliseconds.
+    g.hold_ms = 300;
+    g.repeat = {1, 300}; // once more after a short wait
     p.load(g);
     CHECK(p.state().graphic == "Test");
     p.set_field("x", "y");

@@ -406,6 +406,7 @@ Desktop::Desktop(DesktopConfig cfg)
           const char* h = std::getenv("HOME");
           return std::string(h && *h ? h : "/tmp") + "/PlayPlay/Graphics";
       }())) {
+    static_assert(std::size_t(kFieldCount) <= kFields, "make Desktop::kFields bigger");
     spot_fields();
     cg_fields();
     sc_->path = cfg_.schedule_path;
@@ -845,7 +846,7 @@ void Desktop::place_default(Win& w) {
     case App::Files: f = {0.06, 0.04, 0.84, 0.90}; break;
     case App::Assistant: f = {0.50, 0.04, 0.46, 0.90}; break;
     case App::Automations: f = {0.10, 0.08, 0.62, 0.80}; break;
-    case App::Settings: f = {0.20, 0.06, 0.60, 0.62}; break;
+    case App::Settings: f = {0.20, 0.05, 0.60, 0.86}; break;
     case App::IO: f = {0.12, 0.05, 0.72, 0.80}; break;
     case App::CG: f = {0.05, 0.04, 0.90, 0.90}; break;
     }
@@ -1643,6 +1644,9 @@ void Desktop::submit_field(int field) {
     case SetMeshToken:
     case SetMeshJoin:
         save_mesh();
+        break;
+    case SetRemotePass:
+        save_remote_password();
         break;
     case AutoName:
     case AutoWhen:
@@ -3422,6 +3426,59 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
             }
         }
         y += m / 2;
+
+        // Remote desktop: this screen in a browser on the station's network.
+        heading("REMOTE DESKTOP");
+        {
+            const std::string fps_l = std::to_string(set_.remote_fps) + " frames a second";
+            const std::uint32_t rw = wide("Remote desktop: Off") + m;
+            const std::uint32_t setw = wide("Set password") + m, clrw = wide("Clear password") + m;
+            const std::uint32_t fpsw = std::max(wide("30 frames a second"), wide(fps_l));
+            const std::uint32_t fixed = rw + setw + clrw + fpsw + 2 * sb + 7 * m;
+            const std::uint32_t pw = VW > fixed + 120 ? VW - fixed : 120;
+            toggle(m, rw, "Remote desktop", set_.remote, 24, "remote");
+            std::uint32_t x = 2 * m + rw;
+            field({x, y, pw, bh}, SetRemotePass,
+                  sv.remote_password ? "Password set" : "New password");
+            x += pw + m;
+            button({x, y, setw, bh}, "Set password", Act::SetBtn, 25, "set_remote_password", lit);
+            x += setw + m;
+            button({x, y, clrw, bh}, "Clear password", Act::SetBtn, 28, "clear_remote_password");
+            x += clrw + m;
+            put(uf, x, y + (bh - lh) / 2, clip_text(uf, fps_l, fpsw), kText);
+            x += fpsw;
+            button({x, y, sb, bh}, "-", Act::SetBtn, 26, "remote_fps_down");
+            button({x + sb + m / 2, y, sb, bh}, "+", Act::SetBtn, 27, "remote_fps_up");
+            y += bh + gap;
+            std::string line;
+            Colour tone = kFaint;
+            if (cfg_.state_dir.empty()) {
+                line = "Off here: there is no state folder to keep a password in.";
+            } else if (!set_.remote) {
+                line = "Off. Turn it on and set a password to use this screen from a browser on the station's network.";
+            } else if (!sv.remote_password) {
+                line = "Set a password to start it.";
+                tone = kAccent;
+            } else if (!remote_view.error.empty()) {
+                line = "Not running: " + remote_view.error;
+                tone = kAccent;
+            } else if (remote_view.running) {
+                line = "Open ";
+                for (std::size_t i = 0; i < remote_view.addresses.size() && i < 3; ++i)
+                    line += (i ? " or " : "") + remote_view.addresses[i];
+                if (remote_view.addresses.empty())
+                    line += "this box's address, port " + set_.remote_listen.substr(set_.remote_listen.rfind(':') + 1);
+                line += " on a computer on this network. ";
+                line += remote_view.viewers == 0   ? std::string("Nobody is watching.")
+                        : remote_view.viewers == 1 ? std::string("1 browser is watching.")
+                                                   : std::to_string(remote_view.viewers) + " browsers are watching.";
+                tone = kText;
+            } else {
+                line = "Starting...";
+            }
+            put(sf, m, y, clip_text(sf, line, VW - 2 * m), tone);
+            y += lh + m;
+        }
 
         heading("API AND PLAYPLAYCTL");
         const std::string api_l = "API token: " + sv.api_token;
