@@ -62,6 +62,28 @@ if [ -d /etc/plymouth ]; then
         fail=1
     fi
 fi
+# Media tools, on an installed image only: FFmpeg 9 first on the PATH with
+# the whisper and zscale filters, and the Kokoro speech engine.
+if [ -d /usr/lib/playplay/ffmpeg ]; then
+    filters=$(timeout 30 ffmpeg -hide_banner -filters 2>/dev/null)
+    if ffmpeg -hide_banner -version 2>/dev/null | head -n 1 | grep -q 'ffmpeg version n9\.' &&
+        echo "$filters" | grep -q ' whisper ' && echo "$filters" | grep -q ' zscale ' &&
+        echo "$filters" | grep -q ' scale '; then
+        echo "  pass  FFmpeg 9 with whisper and scaling filters"
+    else
+        echo "  FAIL  FFmpeg 9: not first on the PATH, or a filter is missing"
+        ffmpeg -hide_banner -version 2>&1 | head -n 1
+        fail=1
+    fi
+fi
+if [ -d /usr/lib/playplay/sherpa ]; then
+    if timeout 30 sherpa-onnx-offline-tts --help 2>&1 | grep -qi kokoro; then
+        echo "  pass  Kokoro speech engine"
+    else
+        echo "  FAIL  Kokoro speech engine does not start"
+        fail=1
+    fi
+fi
 timeout "$limit" "$dir/bench_gfx" 100 >"$out/selftest-gfx.json" && cat "$out/selftest-gfx.json"
 timeout "$limit" "$dir/bench_graph" 200000 >"$out/selftest.json"
 cat "$out/selftest.json"

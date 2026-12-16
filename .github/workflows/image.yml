@@ -59,15 +59,55 @@ jobs:
           sudo chown -R "$(id -u):$(id -g)" tsduck
       - name: Lay out TSDuck for the image
         run: tools/stage-tsduck.sh "$PWD/tsduck" "$PWD/image/tsduck.tree"
+      # FFmpeg 9 with the whisper filter, built from pinned sources in a
+      # trixie container against the codec libraries Debian's own FFmpeg
+      # uses (so the image already has them), and added as an extra tree.
+      - name: Cache FFmpeg 9 (pinned in tools/build-ffmpeg.sh)
+        id: ffmpeg-cache
+        uses: actions/cache@v4
+        with:
+          path: ffmpeg9
+          key: ffmpeg9-${{ hashFiles('tools/build-ffmpeg.sh') }}-trixie
+      - name: Build FFmpeg 9 for trixie
+        if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w debian:trixie sh -c \
+            'apt-get update && apt-get install -y --no-install-recommends build-essential cmake git ca-certificates \
+               nasm pkg-config libx264-dev libx265-dev libvpx-dev libdav1d-dev libsvtav1enc-dev libopus-dev \
+               libmp3lame-dev libvorbis-dev libzimg-dev libass-dev libfreetype-dev libfontconfig-dev \
+               libharfbuzz-dev libfribidi-dev libsrt-gnutls-dev libsoxr-dev librubberband-dev libvidstab-dev \
+               libpulse-dev libasound2-dev libv4l-dev libgnutls28-dev libva-dev libdrm-dev \
+             && tools/build-ffmpeg.sh /w/ffmpeg9'
+          sudo chown -R "$(id -u):$(id -g)" ffmpeg9
+      - name: Lay out FFmpeg 9 for the image
+        run: tools/stage-ffmpeg.sh "$PWD/ffmpeg9" "$PWD/image/ffmpeg.tree"
+      # sherpa-onnx, the offline speech engine for the Kokoro voices, built
+      # from its pinned release in a trixie container. Its build fetches its
+      # own pinned dependencies, ONNX Runtime among them.
+      - name: Cache sherpa-onnx (pinned in tools/build-sherpa.sh)
+        id: sherpa-cache
+        uses: actions/cache@v4
+        with:
+          path: sherpa
+          key: sherpa-${{ hashFiles('tools/build-sherpa.sh') }}-trixie
+      - name: Build sherpa-onnx for trixie
+        if: steps.sherpa-cache.outputs.cache-hit != 'true'
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w debian:trixie sh -c \
+            'apt-get update && apt-get install -y --no-install-recommends build-essential cmake git ca-certificates \
+             && tools/build-sherpa.sh /w/sherpa'
+          sudo chown -R "$(id -u):$(id -g)" sherpa
+      - name: Lay out sherpa-onnx for the image
+        run: tools/stage-sherpa.sh "$PWD/sherpa" "$PWD/image/sherpa.tree"
       - name: Build image
         working-directory: image
         env:
           PROFILE: ${{ inputs.profile }}
         run: |
           if [ -n "$PROFILE" ]; then
-            sudo mkosi --profile "$PROFILE" --extra-tree=tsduck.tree -f build
+            sudo mkosi --profile "$PROFILE" --extra-tree=tsduck.tree --extra-tree=ffmpeg.tree --extra-tree=sherpa.tree -f build
           else
-            sudo mkosi --extra-tree=tsduck.tree -f build
+            sudo mkosi --extra-tree=tsduck.tree --extra-tree=ffmpeg.tree --extra-tree=sherpa.tree -f build
           fi
       - name: Make a VirtualBox disk too
         working-directory: image

@@ -12,3 +12,7 @@ compile_commands.json
 /.scrub-deny.local
 /tsduck/
 /image/tsduck.tree/
+/ffmpeg9/
+/image/ffmpeg.tree/
+/sherpa/
+/image/sherpa.tree/
