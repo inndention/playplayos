@@ -342,9 +342,10 @@ std::string WebControl::handle(const std::string& full) {
             return response(503, "application/json", "{\"ok\":false,\"error\":\"the console's actions are off\"}");
         const auto v = json::parse(body);
         const std::string action = v ? (*v)["action"].str() : std::string();
-        if (action.rfind("bus.", 0) != 0 && action.rfind("show.", 0) != 0 && action.rfind("ledger.", 0) != 0)
+        if (action.rfind("bus.", 0) != 0 && action.rfind("show.", 0) != 0 && action.rfind("ledger.", 0) != 0 &&
+            action.rfind("caller.", 0) != 0)
             return response(400, "application/json",
-                            "{\"ok\":false,\"error\":\"only bus.*, show.* and ledger.* here\"}");
+                            "{\"ok\":false,\"error\":\"only bus.*, show.*, ledger.* and caller.* here\"}");
         const json::Value& a = (*v)["args"];
         const ActionResult r = actions_->call_wait(action, a.is_object() ? a : json::Value::object(), "operator");
         json::Value out = json::Value::object();

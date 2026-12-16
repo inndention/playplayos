@@ -223,11 +223,74 @@ as `SLOT_COLLISION` and `CAM_3_ABANDONED` with their frame ranges.
 tag's frames, the poller with made-up sensors, other programs' lines, a
 reopened ledger and the midnight rollover.
 
-## Phase 4: call-in bridge
+## Phase 4: call-in bridge (done)
 
-Callers in and out through the show's buses (callers hear
-`BUS_CALLER_MIXMINUS`). It connects to the phone system only when the
-station owner says so.
+The bridge speaks **AudioSocket**, the small TCP framing that Asterisk's
+`AudioSocket()` application and FreeSWITCH modules use: a type byte, a 16-bit
+big-endian length, then the payload (`0x01` the call's 16-byte id, `0x10`
+20 ms of 8 kHz 16-bit audio, `0x03` a keypad digit, `0x00` hang up). A SIP or
+WebRTC gateway in front of it turns calls into AudioSocket lines.
+
+**Off until a file turns it on.** The console opens the bridge only when
+`<state_dir>/callin.conf` exists:
+
+```ini
+listen=127.0.0.1:9092     # 127.0.0.1 keeps it on the box itself
+allow=192.0.2.10          # other addresses that may connect (comma list)
+barge_in=on
+hosts=gary,vixen          # the host channels a caller can cut off
+```
+
+Lines from anywhere but the box itself or the `allow` list are closed and
+logged as `CALLER_REFUSED`. One caller is on air at a time; a second gets a
+hang-up and `CALLER_BUSY`. Nothing here connects to a real phone system: that
+is a separate step the station owner takes.
+
+**Audio.** The caller's 8 kHz voice is brought up to 48 kHz (windowed-sinc,
+whole-number ratios only) and fed to the `caller` channel, so it lands on the
+buses and the ISO stems like any voice. The caller hears
+`BUS_CALLER_MIXMINUS` (everything but themself), brought down to 8 kHz.
+
+**Barge-in.** Each 20 ms chunk goes through a voice detector (an energy
+detector with a noise floor that follows the line; Silero can replace it
+behind the same `Vad` interface). On the second voiced chunk, with barge-in
+on, the bridge:
+
+1. fades out every host clip that is playing over 5 ms and stops it,
+2. freezes that host's mouth at rest,
+3. puts the host's rig in `listening_surprised` when the caller is at -12 dB
+   or louder, otherwise `listening_annoyed`,
+4. logs `BARGE_IN` with the line, the host, the state and the delay.
+
+What the caller says, from when they start talking to when they stop, is
+saved as a 16 kHz WAV under `<archive>/<date>/callers/` and transcribed with
+Whisper through FFmpeg; the text is logged as `CALLER_UTTERANCE` for the
+director. Other events are `CALLER_CONNECTED`, `CALLER_DTMF`, `CALLER_HANGUP`
+(the caller hung up, which the ledger tags as an incident) and `CALL_ENDED`
+(the operator or the bridge ended the call, which it doesn't).
+
+**Rig states** are part of scenes too: a rig takes
+`"states":[{"frame":120,"state":"listening_annoyed"}]` with `talking`,
+`listening`, `listening_annoyed` or `listening_surprised`. A rig that isn't
+talking keeps its mouth at rest even when its stem has sound.
+
+**Commands:** `caller.status` and `caller.said` read; `caller.hangup` (on air),
+`caller.bargein` and `show.rig` change. While the operator override is on,
+`caller.*` belongs to the operator like `bus.*` and `show.*`. `POST /api/show`
+takes `caller.*` too.
+
+A stand-in phone line for trying it without a phone system:
+
+```sh
+playplay-nhtv phone 127.0.0.1:9092 --wav caller.wav --out heard.wav
+```
+
+**Acceptance** (`test_callin`): a test line connects over a real socket and
+talks over a host who is mid-line. The host's audio is cut and the rig is in
+`listening_annoyed` within 200 ms (about 25 ms measured on the build box);
+the caller hears the host before and silence after. The test also checks the
+resampler, the framing, the voice detector, the fades, the mix-minus, the
+transcript and both kinds of hang-up.
 
 ## Then: the agents
 

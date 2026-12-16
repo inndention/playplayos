@@ -37,6 +37,8 @@ ShowAudio::ShowAudio() {
     mx_.add_channel("radio", Bus::RadioDownTheDial);
     players_.resize(mx_.channels());
     in_.resize(mx_.channels());
+    live_in_.resize(mx_.channels());
+    live_head_.assign(mx_.channels(), 0);
 }
 
 ShowAudio::~ShowAudio() {
@@ -76,6 +78,7 @@ bool ShowAudio::play(const std::string& channel, std::shared_ptr<const WavClip> 
     p.loop = loop;
     p.at = 0;
     p.playing = true;
+    p.fade_left = p.fade_len = 0;
     return true;
 }
 
@@ -94,6 +97,54 @@ bool ShowAudio::stop(const std::string& channel, std::string* error) {
         return false;
     players_[std::size_t(i)].playing = false;
     return true;
+}
+
+bool ShowAudio::flush(const std::string& channel, std::uint32_t fade_samples, std::string* error) {
+    std::lock_guard<std::mutex> g(m_);
+    const int i = find(channel, error);
+    if (i < 0)
+        return false;
+    Player& p = players_[std::size_t(i)];
+    live_in_[std::size_t(i)].clear();
+    live_head_[std::size_t(i)] = 0;
+    if (!p.playing) {
+        if (error)
+            *error = channel + " isn't playing anything";
+        return false;
+    }
+    if (fade_samples == 0) {
+        p.playing = false;
+        p.fade_left = p.fade_len = 0;
+    } else if (p.fade_len == 0 || fade_samples < p.fade_left) {
+        p.fade_left = p.fade_len = fade_samples;
+    }
+    return true;
+}
+
+bool ShowAudio::feed(const std::string& channel, const float* mono, std::size_t frames, std::string* error) {
+    constexpr std::size_t kMaxWaiting = std::size_t(kRate) * 2;
+    std::lock_guard<std::mutex> g(m_);
+    const int i = find(channel, error);
+    if (i < 0)
+        return false;
+    std::vector<float>& q = live_in_[std::size_t(i)];
+    std::size_t& head = live_head_[std::size_t(i)];
+    if (head > 0 && head * 2 >= q.size()) {
+        q.erase(q.begin(), q.begin() + std::ptrdiff_t(head));
+        head = 0;
+    }
+    q.insert(q.end(), mono, mono + frames);
+    const std::size_t waiting = q.size() - head;
+    if (waiting > kMaxWaiting) {
+        live_dropped_ += waiting - kMaxWaiting;
+        head += waiting - kMaxWaiting;
+    }
+    return true;
+}
+
+std::uint64_t ShowAudio::feed_dropped() const {
+    std::lock_guard<std::mutex> g(m_);
+    return live_dropped_;
 }
 
 bool ShowAudio::set_gain_db(const std::string& channel, double db, std::uint32_t ramp_ms, std::string* error) {
@@ -238,6 +289,20 @@ void ShowAudio::step_locked(std::size_t frames) {
             std::vector<float>& buf = in_[c];
             buf.assign(n * kBusChannels, 0.0f);
             ptrs[c] = buf.data();
+            std::vector<float>& live = live_in_[c];
+            std::size_t& head = live_head_[c];
+            if (head < live.size()) {
+                const std::size_t take = std::min(n, live.size() - head);
+                for (std::size_t f = 0; f < take; ++f) {
+                    buf[f * 2] = live[head + f];
+                    buf[f * 2 + 1] = live[head + f];
+                }
+                head += take;
+                if (head == live.size()) {
+                    live.clear();
+                    head = 0;
+                }
+            }
             if (!p.playing || !p.clip)
                 continue;
             const WavClip& clip = *p.clip;
@@ -252,9 +317,23 @@ void ShowAudio::step_locked(std::size_t frames) {
                     p.at = 0;
                 }
                 const float* s = clip.samples.data() + p.at * ch;
-                buf[f * 2] = s[0];
-                buf[f * 2 + 1] = ch > 1 ? s[1] : s[0];
+                float k = 1.0f;
+                if (p.fade_len > 0) {
+                    if (p.fade_left == 0) {
+                        p.playing = false;
+                        p.fade_len = 0;
+                        break;
+                    }
+                    k = float(p.fade_left) / float(p.fade_len);
+                    --p.fade_left;
+                }
+                buf[f * 2] += s[0] * k;
+                buf[f * 2 + 1] += (ch > 1 ? s[1] : s[0]) * k;
                 ++p.at;
+            }
+            if (p.playing && p.fade_len > 0 && p.fade_left == 0) {
+                p.playing = false;
+                p.fade_len = 0;
             }
             if (p.playing && !p.loop && p.at >= len)
                 p.playing = false;
@@ -273,6 +352,8 @@ void ShowAudio::step_locked(std::size_t frames) {
         }
         if (tap_)
             tap_(mx_);
+        for (const auto& t : taps_)
+            t.second(mx_);
         pos_ += n;
         frames -= n;
     }
@@ -299,6 +380,18 @@ void ShowAudio::step_to_frame(std::uint64_t frame_index, int fps_num, int fps_de
 void ShowAudio::set_tap(Tap t) {
     std::lock_guard<std::mutex> g(m_);
     tap_ = std::move(t);
+}
+
+int ShowAudio::add_tap(Tap t) {
+    std::lock_guard<std::mutex> g(m_);
+    taps_.emplace_back(next_tap_, std::move(t));
+    return next_tap_++;
+}
+
+void ShowAudio::remove_tap(int id) {
+    std::lock_guard<std::mutex> g(m_);
+    taps_.erase(std::remove_if(taps_.begin(), taps_.end(), [id](const auto& t) { return t.first == id; }),
+                taps_.end());
 }
 
 std::vector<BusMeter> ShowAudio::take_meters() {

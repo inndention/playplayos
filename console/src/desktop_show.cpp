@@ -236,8 +236,10 @@ void Desktop::register_show_actions() {
     act_->set_gate([this](const std::string& name, const ActionSpec& spec, const std::string& who) -> std::string {
         if (!show_override_ || spec.risk == Risk::Read || Actions::trusted(who))
             return {};
-        // The ad slots are the operator's too while they have the show.
-        if (name.rfind("bus.", 0) != 0 && name.rfind("show.", 0) != 0 && name.rfind("ledger.ad.", 0) != 0)
+        // The ad slots and the phone lines are the operator's too while they
+        // have the show.
+        if (name.rfind("bus.", 0) != 0 && name.rfind("show.", 0) != 0 && name.rfind("ledger.ad.", 0) != 0 &&
+            name.rfind("caller.", 0) != 0)
             return {};
         return "the operator has taken over the show, so " + name + " is theirs until they hand it back";
     });

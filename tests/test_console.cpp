@@ -1483,6 +1483,29 @@ int main() {
             }
             CHECK_EQ(dup, 1);
             CHECK(lastline.find("WEATHER_TELEMETRY") != std::string::npos && lastline.find("\"cpu_c\":88") != std::string::npos);
+
+            // Phase 4 on the console: with no callin.conf the show takes no
+            // calls, and says so; the rig looks are the show's.
+            const ActionResult cs = call("caller.status", json::Value::object());
+            CHECK(cs.ok && cs.value["bridge"].str().find("off") == 0 && cs.value["rigs"].is_object());
+            CHECK(!call("caller.hangup", json::Value::object()).ok);
+            json::Value rg = json::Value::object();
+            rg["rig"] = "gary";
+            rg["state"] = "listening_annoyed";
+            CHECK(call("show.rig", rg).ok);
+            CHECK(call("caller.status", json::Value::object()).value["rigs"]["gary"].str() == "listening_annoyed");
+            rg["state"] = "asleep";
+            CHECK(!call("show.rig", rg).ok);
+            CHECK(call("show.override", ov_on).ok);
+            rg["state"] = "talking";
+            const ActionResult blocked = dk.actions().call("show.rig", rg, "agent:director");
+            CHECK(!blocked.ok && blocked.error.find("operator has taken over") != std::string::npos);
+            json::Value bi = json::Value::object();
+            bi["on"] = false;
+            CHECK(dk.actions().call("caller.bargein", bi, "mcp").error.find("operator has taken over") !=
+                  std::string::npos);
+            CHECK(call("show.override", ov_off).ok);
+            CHECK(post(R"({"action":"caller.status","args":{}})").find("\"ok\":true") != std::string::npos);
         }
         std::filesystem::remove_all(sdir);
     }

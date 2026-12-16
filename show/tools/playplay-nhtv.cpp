@@ -11,20 +11,34 @@
 //   playplay-nhtv incidents ARCHIVE [--date YYYY-MM-DD] [--tag TAG] [--fps N]
 //   playplay-nhtv retag ARCHIVE --date YYYY-MM-DD [--fps N]
 //   playplay-nhtv telemetry               (the box's temperatures and load)
+//   playplay-nhtv phone HOST:PORT [--wav FILE] [--seconds S] [--out FILE]
+//                 (a stand-in phone line for the call-in bridge: speaks the
+//                 WAV down the line in real time and records what comes back)
 //
 // SCENE.json can be "sample" for the built-in sample scene.
 #include "playplay/core/frame.hpp"
+#include "playplay/show/callin.hpp"
+#include "playplay/show/wav.hpp"
 #include "playplay/gfx/image.hpp"
 #include "playplay/show/ledger.hpp"
 #include "playplay/show/render.hpp"
 #include "playplay/show/scene.hpp"
 
 #include <algorithm>
+#include <arpa/inet.h>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <netinet/in.h>
+#include <netinet/tcp.h>
+#include <poll.h>
+#include <random>
 #include <string>
+#include <sys/socket.h>
+#include <thread>
+#include <unistd.h>
 
 using namespace playplay;
 using namespace playplay::show;
@@ -40,7 +54,8 @@ int usage() {
                "  playplay-nhtv sample-scene\n"
                "  playplay-nhtv incidents ARCHIVE [--date YYYY-MM-DD] [--tag TAG] [--fps N]\n"
                "  playplay-nhtv retag ARCHIVE --date YYYY-MM-DD [--fps N]\n"
-               "  playplay-nhtv telemetry\n",
+               "  playplay-nhtv telemetry\n"
+               "  playplay-nhtv phone HOST:PORT [--wav FILE] [--seconds S] [--out FILE]\n",
                stderr);
     return 2;
 }
@@ -83,6 +98,152 @@ Stems stems_arg(const Scene& s, const char* dir) {
     for (const auto& m : missing)
         std::fprintf(stderr, "playplay-nhtv: no 48 kHz stem for %s in %s; that mouth stays shut\n", m.c_str(), dir);
     return st;
+}
+
+bool send_all(int fd, const std::vector<std::uint8_t>& b) {
+    std::size_t off = 0;
+    while (off < b.size()) {
+        const ssize_t n = ::send(fd, b.data() + off, b.size() - off, MSG_NOSIGNAL);
+        if (n <= 0)
+            return false;
+        off += std::size_t(n);
+    }
+    return true;
+}
+
+/// A stand-in for the phone system's end of an AudioSocket line, for trying
+/// the call-in bridge without a real phone call.
+int phone(int argc, char** argv) {
+    const std::string target = argv[2];
+    const auto colon = target.rfind(':');
+    if (colon == std::string::npos)
+        return usage();
+    const std::string host = target.substr(0, colon);
+    const long port = std::strtol(target.c_str() + colon + 1, nullptr, 10);
+    sockaddr_in sa{};
+    sa.sin_family = AF_INET;
+    if (port <= 0 || port > 65535 || ::inet_pton(AF_INET, host.c_str(), &sa.sin_addr) != 1) {
+        std::fprintf(stderr, "playplay-nhtv: phone wants an IPv4 HOST:PORT\n");
+        return 2;
+    }
+    sa.sin_port = htons(static_cast<std::uint16_t>(port));
+
+    // What the caller says, as 8 kHz mono.
+    std::vector<float> say;
+    if (const char* w = arg(argc, argv, "--wav")) {
+        std::string err;
+        auto clip = read_wav(w, &err);
+        if (!clip || clip->channels < 1) {
+            std::fprintf(stderr, "playplay-nhtv: %s\n", err.c_str());
+            return 1;
+        }
+        std::vector<float> mono(clip->frames());
+        for (std::size_t i = 0; i < mono.size(); ++i) {
+            float v = 0;
+            for (int c = 0; c < clip->channels; ++c)
+                v += clip->samples[i * std::size_t(clip->channels) + std::size_t(c)];
+            mono[i] = v / float(clip->channels);
+        }
+        if (clip->rate == 8000) {
+            say = std::move(mono);
+        } else {
+            Resampler r(clip->rate, 8000);
+            if (!r.ok()) {
+                std::fprintf(stderr, "playplay-nhtv: %s is %d Hz; it must be a whole multiple of 8 kHz\n", w,
+                             clip->rate);
+                return 1;
+            }
+            r.process(mono.data(), mono.size(), say);
+        }
+    }
+    const char* secs = arg(argc, argv, "--seconds");
+    const double total = secs ? std::atof(secs) : double(say.size()) / 8000.0 + 3.0;
+    const std::size_t frames = std::max<std::size_t>(1, std::size_t(total * 50.0));
+
+    const int fd = ::socket(AF_INET, SOCK_STREAM, 0);
+    if (fd < 0 || ::connect(fd, reinterpret_cast<sockaddr*>(&sa), sizeof sa) != 0) {
+        std::fprintf(stderr, "playplay-nhtv: can't reach %s\n", target.c_str());
+        if (fd >= 0)
+            ::close(fd);
+        return 1;
+    }
+    int one = 1;
+    ::setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
+    std::uint8_t id[16];
+    std::random_device rd;
+    for (auto& b : id)
+        b = static_cast<std::uint8_t>(rd());
+    id[6] = static_cast<std::uint8_t>((id[6] & 0x0f) | 0x40);
+    id[8] = static_cast<std::uint8_t>((id[8] & 0x3f) | 0x80);
+    std::printf("line %s\n", audiosocket::uuid_text(std::vector<std::uint8_t>(id, id + 16)).c_str());
+    send_all(fd, audiosocket::encode(audiosocket::Uuid, id, sizeof id));
+
+    WavWriter rec;
+    if (const char* out = arg(argc, argv, "--out")) {
+        std::string err;
+        if (std::filesystem::exists(out) || !rec.open(out, 8000, 1, 0, "playplay-nhtv phone", &err)) {
+            std::fprintf(stderr, "playplay-nhtv: can't write %s %s\n", out, err.c_str());
+            ::close(fd);
+            return 1;
+        }
+    }
+    audiosocket::Decoder dec;
+    bool ended = false;
+    std::string why = "time's up";
+    const auto t0 = std::chrono::steady_clock::now();
+    std::vector<float> chunk(160);
+    std::uint8_t buf[4096];
+    for (std::size_t f = 0; f < frames && !ended; ++f) {
+        for (std::size_t i = 0; i < 160; ++i) {
+            const std::size_t at = f * 160 + i;
+            chunk[i] = at < say.size() ? say[at] : 0.0f;
+        }
+        if (!send_all(fd, audiosocket::encode_slin(chunk.data(), 160))) {
+            why = "the bridge closed the line";
+            break;
+        }
+        const auto next = t0 + std::chrono::milliseconds(20 * (f + 1));
+        for (;;) {
+            const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                  next - std::chrono::steady_clock::now()).count();
+            pollfd p{fd, POLLIN, 0};
+            if (::poll(&p, 1, int(std::max<long long>(0, left))) <= 0)
+                break;
+            const ssize_t n = ::recv(fd, buf, sizeof buf, 0);
+            if (n <= 0) {
+                ended = true;
+                why = "the bridge closed the line";
+                break;
+            }
+            dec.push(buf, std::size_t(n));
+            while (auto fr = dec.next()) {
+                if (fr->kind == audiosocket::Hangup || fr->kind == audiosocket::Error) {
+                    ended = true;
+                    why = fr->kind == audiosocket::Hangup ? "the bridge hung up" : "the bridge sent an error";
+                } else if (fr->kind == audiosocket::Slin && rec.is_open()) {
+                    std::vector<float> got(fr->payload.size() / 2);
+                    for (std::size_t i = 0; i < got.size(); ++i) {
+                        const auto v = static_cast<std::int16_t>(fr->payload[2 * i] | (fr->payload[2 * i + 1] << 8));
+                        got[i] = float(v) / 32768.0f;
+                    }
+                    rec.write(got.data(), got.size());
+                }
+            }
+            if (dec.bad()) {
+                ended = true;
+                why = "the bridge sent a bad frame";
+            }
+        }
+    }
+    if (!ended)
+        send_all(fd, audiosocket::encode(audiosocket::Hangup, nullptr, 0));
+    ::close(fd);
+    if (rec.is_open()) {
+        std::printf("recorded %.1f s of the mix-minus to %s\n", double(rec.frames()) / 8000.0, rec.path().c_str());
+        rec.close();
+    }
+    std::printf("line ended: %s\n", why.c_str());
+    return 0;
 }
 
 } // namespace
@@ -181,5 +342,7 @@ int main(int argc, char** argv) {
         std::printf("%s\n", json::dump(a, 2).c_str());
         return 0;
     }
+    if (cmd == "phone" && argc >= 3)
+        return phone(argc, argv);
     return usage();
 }

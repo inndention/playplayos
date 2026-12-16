@@ -126,6 +126,17 @@ std::optional<Scene> scene_from_json(const json::Value& v, const std::string& ba
         g.eyes = colour_or(r["eyes"], g.eyes);
         g.head = r["head"].str("round");
         g.look_left = r["look_left"].as_bool();
+        for (const auto& c : r["states"].items()) {
+            const auto st = rig_state_from_name(c["state"].str());
+            if (!st) {
+                fail(error, "rig " + g.name + ": unknown state \"" + c["state"].str() +
+                                "\" (talking, listening, listening_annoyed, listening_surprised)");
+                return std::nullopt;
+            }
+            g.states.push_back({std::uint64_t(std::max<std::int64_t>(0, c["frame"].as_int(0))), *st});
+        }
+        std::stable_sort(g.states.begin(), g.states.end(),
+                         [](const RigCue& a, const RigCue& b) { return a.frame < b.frame; });
         s.rigs.push_back(std::move(g));
     }
     const json::Value& sh = v["shader"];
@@ -247,6 +258,16 @@ json::Value scene_to_json(const Scene& s) {
         g["eyes"] = colour_json(r.eyes);
         g["head"] = r.head;
         g["look_left"] = r.look_left;
+        if (!r.states.empty()) {
+            json::Value st = json::Value::array();
+            for (const RigCue& c : r.states) {
+                json::Value e = json::Value::object();
+                e["frame"] = std::int64_t(c.frame);
+                e["state"] = rig_state_name(c.state);
+                st.push(std::move(e));
+            }
+            g["states"] = std::move(st);
+        }
         rigs.push(std::move(g));
     }
     v["rigs"] = std::move(rigs);
@@ -312,9 +333,38 @@ Scene sample_scene() {
     return s;
 }
 
+const char* rig_state_name(RigState s) noexcept {
+    switch (s) {
+    case RigState::Talking: return "talking";
+    case RigState::Listening: return "listening";
+    case RigState::ListeningAnnoyed: return "listening_annoyed";
+    case RigState::ListeningSurprised: return "listening_surprised";
+    }
+    return "talking";
+}
+
+std::optional<RigState> rig_state_from_name(std::string_view s) {
+    for (RigState r : {RigState::Talking, RigState::Listening, RigState::ListeningAnnoyed,
+                       RigState::ListeningSurprised})
+        if (s == rig_state_name(r))
+            return r;
+    return std::nullopt;
+}
+
+RigState Rig::state_at(std::uint64_t frame) const noexcept {
+    RigState st = RigState::Talking;
+    for (const RigCue& c : states) {
+        if (c.frame > frame)
+            break;
+        st = c.state;
+    }
+    return st;
+}
+
 struct Compositor::Pose {
     double cx = 0, by = 0, u = 1, bob = 0, blink = 0, look = 0;
     LipFrame lip;
+    RigState state = RigState::Talking;
 };
 
 Compositor::Compositor(Scene scene, const std::map<std::string, std::shared_ptr<const WavClip>>& stems)
@@ -413,6 +463,9 @@ Compositor::Pose Compositor::pose(std::size_t rig, std::uint64_t frame) const {
     p.cx = r.x * scene_.width;
     p.by = r.y * scene_.height;
     p.lip = lips_[rig].at(frame);
+    p.state = r.state_at(frame);
+    if (p.state != RigState::Talking)
+        p.lip = LipFrame{}; // listening: the mouth rests, whatever the stem says
     const double fps = double(scene_.fps_num) / scene_.fps_den;
     const std::uint32_t seed = name_seed(r.name);
     const double t = double(frame) / fps;
@@ -476,11 +529,22 @@ void Compositor::draw_rig(Image& img, std::size_t rig, std::uint64_t frame) cons
     draw::fill_ellipse(img, cx, hy - 66 * u, 92 * u, 50 * u, r.hair);
     // Eyes, with lids that close on a blink, looking toward the other host.
     const double open_eye = 1.0 - p.blink;
+    const bool surprised = p.state == RigState::ListeningSurprised;
+    const bool annoyed = p.state == RigState::ListeningAnnoyed;
+    const double eye_h = surprised ? 19 : annoyed ? 10 : 14;
     for (int side : {-1, 1}) {
         const double ex = cx + side * 32 * u;
-        draw::fill_ellipse(img, ex, hy - 14 * u, 18 * u, 14 * u * open_eye + 0.5, {250, 250, 245, 255});
+        draw::fill_ellipse(img, ex, hy - 14 * u, 18 * u, eye_h * u * open_eye + 0.5, {250, 250, 245, 255});
         draw::fill_ellipse(img, ex + p.look, hy - 13 * u, 8 * u, 8 * u * open_eye + 0.25, r.eyes);
-        draw::fill_round_rect(img, ex - 20 * u, hy - (40 + p.lip.open * 6) * u, 40 * u, 7 * u, 3 * u, darker(r.hair, 10));
+        const Colour brow = darker(r.hair, 10);
+        if (annoyed) {
+            // Brows pulled down toward the nose: two steps, the inner one lower.
+            draw::fill_round_rect(img, ex - side * 2 * u - 10 * u, hy - 30 * u, 20 * u, 7 * u, 3 * u, brow);
+            draw::fill_round_rect(img, ex + side * 12 * u - 10 * u, hy - 36 * u, 20 * u, 7 * u, 3 * u, brow);
+        } else {
+            const double lift = surprised ? 56 : 40 + p.lip.open * 6;
+            draw::fill_round_rect(img, ex - 20 * u, hy - lift * u, 40 * u, 7 * u, 3 * u, brow);
+        }
     }
     // The mouth, from the voice.
     const Mouth m = mouth_size(p.lip, u);

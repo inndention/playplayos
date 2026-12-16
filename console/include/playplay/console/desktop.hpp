@@ -25,9 +25,11 @@
 
 #include <array>
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <set>
 #include <string>
@@ -37,6 +39,7 @@ namespace playplay::show {
 class ShowAudio;
 class Ledger;
 class TelemetryPoller;
+class CallBridge;
 }
 
 namespace playplay::spot {
@@ -138,6 +141,9 @@ struct DesktopConfig {
     /// Where the station ledger reads temperatures and load: empty = /sys and
     /// /proc; "off" = it doesn't; otherwise a folder holding sys/ and proc/.
     std::string show_sensors;
+    /// The call-in bridge's settings file: empty = <state_dir>/callin.conf;
+    /// "off" = no calls. With no file the bridge doesn't listen.
+    std::string callin_conf;
     /// The pw-cat that sends the show's buses to PipeWire; empty = the one on
     /// PATH; "off" = none.
     std::string pw_cat;
@@ -636,6 +642,23 @@ class Desktop {
     void register_ledger_actions();
     void ledger_tick(std::int64_t now_ms);
     json::Value ledger_json();
+
+    // The call-in bridge (desktop_callin.cpp); after the ledger and the show
+    // so it stops first.
+    std::unique_ptr<show::CallBridge> callin_;
+    std::string callin_note_;
+    std::mutex callin_m_; ///< guards everything below (the bridge's threads use it)
+    std::map<std::string, std::string> rig_states_;
+    std::deque<json::Value> callin_said_;
+    std::uint64_t callin_seq_ = 0, callin_clips_ = 0;
+    std::int64_t callin_tick_ms_ = 0;
+    std::string callin_whisper_, callin_archive_;
+    std::string callin_conf_path() const;
+    void callin_setup();
+    void callin_tick();
+    void register_callin_actions();
+    json::Value callin_json();
+    std::string callin_transcribe(const std::vector<float>& pcm16k);
     std::int64_t next_load_ms_ = 0, next_disk_ms_ = 0;
     int cpu_high_s_ = 0;
     bool cpu_alerted_ = false;

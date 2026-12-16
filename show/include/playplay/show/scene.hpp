@@ -21,6 +21,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace playplay::show {
@@ -43,6 +44,19 @@ struct MonitorLayer {
     gfx::Colour bezel{18, 18, 22, 255};
 };
 
+/// How a rig looks besides talking (phase 4). The listening states hold the
+/// mouth at rest whatever the stem does: a host cut off by a caller stops
+/// mid-word and listens.
+enum class RigState : std::uint8_t { Talking, Listening, ListeningAnnoyed, ListeningSurprised };
+/// "talking", "listening", "listening_annoyed", "listening_surprised".
+const char* rig_state_name(RigState s) noexcept;
+std::optional<RigState> rig_state_from_name(std::string_view s);
+
+struct RigCue {
+    std::uint64_t frame = 0;
+    RigState state = RigState::Talking;
+};
+
 struct Rig {
     std::string name;
     std::string stem; ///< the ISO stem that drives the mouth ("gary" reads gary_iso.wav)
@@ -51,6 +65,8 @@ struct Rig {
         accent{240, 200, 60, 255}, eyes{40, 30, 20, 255};
     std::string head = "round"; ///< round or square
     bool look_left = false;     ///< faces left (the rig on the right)
+    std::vector<RigCue> states; ///< from each cue's frame on, in frame order
+    RigState state_at(std::uint64_t frame) const noexcept;
 };
 
 struct ShaderLayer {
@@ -101,7 +117,8 @@ class Compositor {
     const Scene& scene() const noexcept { return scene_; }
     /// The frame's picture: `out` is resized to the scene and fully opaque.
     void render(std::uint64_t frame, gfx::Image& out);
-    /// The mouth a rig has at a frame.
+    /// The mouth a rig's voice gives it at a frame (before its state: a
+    /// listening rig is drawn with its mouth at rest).
     LipFrame lips(std::size_t rig, std::uint64_t frame) const;
     /// Where a rig's mouth is drawn at a frame (for checks): x, y, w, h.
     std::array<double, 4> mouth_box(std::size_t rig, std::uint64_t frame) const;

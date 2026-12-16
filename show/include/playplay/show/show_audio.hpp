@@ -26,6 +26,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace playplay::show {
@@ -66,6 +67,15 @@ class ShowAudio {
               std::string* error = nullptr);
     bool play_file(const std::string& channel, const std::string& path, bool loop, std::string* error = nullptr);
     bool stop(const std::string& channel, std::string* error = nullptr);
+    /// Stops a channel's clip with a fade over `fade_samples` (0 = at once)
+    /// and drops whatever live sound is waiting on it: what a barge-in does
+    /// to a host's speech. Returns false if nothing was playing.
+    bool flush(const std::string& channel, std::uint32_t fade_samples, std::string* error = nullptr);
+    /// Live sound for a channel (mono, 48 kHz), played from the next step on
+    /// top of any clip: a caller's voice. At most two seconds wait; older
+    /// samples are dropped and counted.
+    bool feed(const std::string& channel, const float* mono, std::size_t frames, std::string* error = nullptr);
+    std::uint64_t feed_dropped() const;
     bool set_gain_db(const std::string& channel, double db, std::uint32_t ramp_ms, std::string* error = nullptr);
     void set_bleed_db(double db, std::uint32_t ramp_ms);
     double bleed_db() const;
@@ -96,6 +106,9 @@ class ShowAudio {
     /// live output (PipeWire) gets its audio.
     using Tap = std::function<void(const BusMatrix&)>;
     void set_tap(Tap t);
+    /// More taps beside the main one (the call-in bridge's mix-minus).
+    int add_tap(Tap t);
+    void remove_tap(int id);
 
     bool start_live(std::string* error = nullptr);
     void stop_live();
@@ -113,6 +126,7 @@ class ShowAudio {
         std::string label;
         bool playing = false, loop = false;
         std::uint64_t at = 0;
+        std::uint32_t fade_left = 0, fade_len = 0; ///< a fade out, then it stops
     };
     int find(const std::string& channel, std::string* error) const;
     void step_locked(std::size_t frames);
@@ -128,6 +142,11 @@ class ShowAudio {
     std::string record_error_;
     std::uint64_t pos_ = 0;
     Tap tap_;
+    std::vector<std::pair<int, Tap>> taps_;
+    int next_tap_ = 1;
+    std::vector<std::vector<float>> live_in_; ///< per channel, mono, waiting to play
+    std::vector<std::size_t> live_head_;
+    std::uint64_t live_dropped_ = 0;
     std::atomic<bool> live_{false}, quit_{false};
     std::atomic<std::uint64_t> xruns_{0};
     std::thread thread_;
