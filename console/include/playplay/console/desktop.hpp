@@ -254,6 +254,21 @@ class Desktop {
     RemoteView remote_view;
     /// How the CPUs are shared out (shown in System health), set by main.
     std::string cpu_plan_line;
+    /// The Plasma desktop beside the console, as main sees it.
+    struct PlasmaView {
+        bool available = false; ///< installed on this machine
+        bool starting = false;  ///< asked for, not showing yet
+        bool showing = false;   ///< it has the screen now
+    };
+    PlasmaView plasma;
+    /// Ask for the Plasma desktop (the launcher's button, the screen.desktop
+    /// action). The console keeps running; main hands the screen over.
+    void request_plasma() noexcept { plasma_wanted_ = plasma.available; }
+    bool take_plasma_request() noexcept {
+        const bool w = plasma_wanted_;
+        plasma_wanted_ = false;
+        return w;
+    }
     /// Where the remote desktop's password hash is kept ("" without a state
     /// folder: then there is no remote desktop).
     std::string remote_password_file() const;
@@ -295,6 +310,9 @@ class Desktop {
     void save_model_keys();
     void save_mesh();
     void save_remote_password();
+    void save_share_password();
+    void set_share(bool on);
+    std::string share_dir() const; ///< "" when this box has no Windows file sharing
     void save_settings();
     std::string mesh_conf() const;
     std::string mesh_state() const;   ///< the mesh service's state file
@@ -322,6 +340,8 @@ class Desktop {
     std::string heal_summary() const;      ///< desktop_heal.cpp: for System health
     std::string standby_summary() const;   ///< desktop_heal.cpp
     void register_aircheck_actions();      ///< desktop_aircheck.cpp: aircheck.*
+    void register_plasma_actions();        ///< desktop_plasma.cpp: screen.desktop
+    bool plasma_wanted_ = false;
     void aircheck_tick(std::int64_t now_ms); ///< desktop_aircheck.cpp: its System health line
     void register_cache_actions();         ///< desktop_cache.cpp: cache.*
     void cache_setup();                    ///< desktop_cache.cpp

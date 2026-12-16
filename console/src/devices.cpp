@@ -153,6 +153,7 @@ bool DrmDisplay::open(std::uint32_t want_w, std::uint32_t want_h, std::string* e
         std::memset(map_, 0, size_);
         saved_crtc_ = drmModeGetCrtc(fd_, crtc_);
         drmModeModeInfo md = mode;
+        mode_.assign(reinterpret_cast<const unsigned char*>(&md), reinterpret_cast<const unsigned char*>(&md) + sizeof md);
         if (drmModeSetCrtc(fd_, crtc_, fb_, 0, 0, &conn_, 1, &md) != 0)
             return fail(path + ": cannot show the picture (" + std::string(std::strerror(errno)) +
                         "); is another program using the screen?");
@@ -166,7 +167,7 @@ bool DrmDisplay::open(std::uint32_t want_w, std::uint32_t want_h, std::string* e
 }
 
 void DrmDisplay::present() noexcept {
-    if (fd_ < 0)
+    if (fd_ < 0 || released_)
         return;
     const std::size_t row = std::size_t(canvas_.desc.width) * 4;
     for (std::uint32_t y = 0; y < canvas_.desc.height; ++y)
@@ -176,6 +177,38 @@ void DrmDisplay::present() noexcept {
 }
 
 std::string DrmDisplay::describe() const { return card_ + " " + mode_name_; }
+
+void DrmDisplay::release() noexcept {
+    if (fd_ < 0 || released_)
+        return;
+    drmDropMaster(fd_);
+    released_ = true;
+}
+
+bool DrmDisplay::retake(std::string* error) {
+    if (fd_ < 0)
+        return false;
+    // The kernel lets the program that first opened the card become master
+    // again without any special rights, once nobody else is.
+    if (drmSetMaster(fd_) != 0) {
+        if (error)
+            *error = std::string("the screen is still in use (") + std::strerror(errno) + ")";
+        return false;
+    }
+    released_ = false;
+    if (mode_.size() != sizeof(drmModeModeInfo))
+        return false;
+    drmModeModeInfo md;
+    std::memcpy(&md, mode_.data(), sizeof md);
+    // The desktop may have left another mode or its own picture up.
+    if (drmModeSetCrtc(fd_, crtc_, fb_, 0, 0, &conn_, 1, &md) != 0) {
+        if (error)
+            *error = std::string("cannot show the picture again (") + std::strerror(errno) + ")";
+        return false;
+    }
+    present();
+    return true;
+}
 
 Keyboard::~Keyboard() {
     for (int fd : fds_)
@@ -204,6 +237,13 @@ int Keyboard::open() {
             close(fd);
     }
     return static_cast<int>(fds_.size());
+}
+
+void Keyboard::close_all() {
+    for (int fd : fds_)
+        close(fd);
+    fds_.clear();
+    lshift_ = rshift_ = lctrl_ = rctrl_ = lalt_ = ralt_ = false;
 }
 
 std::vector<KeyPress> Keyboard::read() {
@@ -271,6 +311,12 @@ bool bit(const unsigned long (&bits)[N], int b) {
 Pointer::~Pointer() {
     for (const Dev& d : devs_)
         close(d.fd);
+}
+
+void Pointer::close_all() {
+    for (const Dev& d : devs_)
+        close(d.fd);
+    devs_.clear();
 }
 
 int Pointer::open() {

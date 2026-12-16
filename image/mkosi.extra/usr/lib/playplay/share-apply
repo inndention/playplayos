@@ -1,0 +1,57 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 The PlayPlay OS authors
+# Run as root by playplay-share.service. The share folder belongs to the
+# console's user, so its files are read with care: regular files only, only
+# their first line, and the request is only ever "on" or "off". Status goes
+# to /run/playplay-share, which only root can write.
+set -u
+dir=/var/lib/playplay/share
+out=/run/playplay-share
+mkdir -p "$out"
+chmod 0755 "$out"
+
+say() {
+    printf '%s\n' "$1" >"$out/state.new" && mv -f "$out/state.new" "$out/state"
+}
+
+first_line() { # a regular file's first line, at most 200 bytes
+    [ -f "$1" ] && [ ! -L "$1" ] || return 1
+    head -c 200 "$1" | head -n 1
+}
+
+# A new password: set it in Samba, then delete the file whatever happens.
+if [ -e "$dir/password" ] || [ -L "$dir/password" ]; then
+    pw=$(first_line "$dir/password" || true)
+    rm -f "$dir/password"
+    if [ "${#pw}" -ge 10 ]; then
+        if printf '%s\n%s\n' "$pw" "$pw" | smbpasswd -s -a studio >/dev/null 2>&1; then
+            smbpasswd -e studio >/dev/null 2>&1 || true
+        else
+            say "error: the password couldn't be set"
+            exit 0
+        fi
+    fi
+    unset pw
+fi
+
+want=off
+[ "$(first_line "$dir/want" || true)" = on ] && want=on
+
+stop_all() {
+    systemctl stop smbd.service wsdd.service avahi-daemon.service >/dev/null 2>&1 || true
+}
+
+if [ "$want" != on ]; then
+    stop_all
+    say off
+elif ! pdbedit -L -u studio >/dev/null 2>&1; then
+    stop_all
+    say on-no-password
+elif systemctl start smbd.service; then
+    systemctl start wsdd.service avahi-daemon.service >/dev/null 2>&1 || true
+    say on
+else
+    say "error: Samba didn't start (journalctl -u smbd)"
+fi
+exit 0

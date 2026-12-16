@@ -29,6 +29,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: true
+      # The desktop, GIMP and VLC make the image bigger than a runner's free
+      # space allows, so drop toolchains this job never uses.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL \
+            /usr/local/share/boost /usr/local/.ghcup
+          df -h /
       - name: Install mkosi and image tools
         run: |
           sudo apt-get update

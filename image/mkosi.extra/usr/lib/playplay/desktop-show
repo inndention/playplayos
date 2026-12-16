@@ -1,0 +1,11 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 The PlayPlay OS authors
+# Run as root by playplay-desktop-show.service when the console asks for the
+# desktop. Reads nothing from the request file.
+set -u
+if ! systemctl is-active -q playplay-desktop.service; then
+    systemctl start --no-block playplay-desktop.service
+fi
+# Plasma's session becomes the active one on tty2 and takes the screen.
+exec chvt 2

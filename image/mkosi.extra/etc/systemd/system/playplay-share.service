@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Applies the console's Windows file sharing choice: sets the studio user's
+# Samba password, then starts Samba and Windows network discovery (wsdd) or
+# stops them. Also runs at boot, so sharing comes back on after a restart.
+[Unit]
+Description=PlayPlay Windows file sharing
+After=local-fs.target systemd-tmpfiles-setup.service network.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/playplay/share-apply
+
+[Install]
+WantedBy=multi-user.target

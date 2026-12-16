@@ -332,6 +332,7 @@ enum class Act : std::uint8_t {
     SetBtn,     // the Settings window (see settings_click)
     IoBtn,      // the I/O window (see io_click)
     CgBtn,      // the CG editor (see cg_click)
+    Plasma,     // the launcher's Plasma desktop button
 };
 
 } // namespace
@@ -542,6 +543,7 @@ Desktop::Desktop(DesktopConfig cfg)
     register_cache_actions();
     register_heal_actions();
     register_aircheck_actions();
+    register_plasma_actions();
     cache_setup();
 }
 
@@ -1049,6 +1051,11 @@ void Desktop::click_hot(const Hot& h) {
             open(w->app);
         break;
     }
+    case Act::Plasma:
+        launcher_ = false;
+        search_.clear();
+        request_plasma();
+        break;
     case Act::Launch:
         launcher_ = false;
         search_.clear();
@@ -1695,6 +1702,9 @@ void Desktop::submit_field(int field) {
         break;
     case SetRemotePass:
         save_remote_password();
+        break;
+    case SetSharePass:
+        save_share_password();
         break;
     case AutoName:
     case AutoWhen:
@@ -3529,6 +3539,36 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
             y += lh + m;
         }
 
+        // Windows file sharing: the media folder as \\playplay\Media.
+        if (sv.share_here) {
+            heading("WINDOWS FILE SHARING");
+            const std::uint32_t rw = wide("Share the media folder: Off") + m;
+            const std::uint32_t setw = wide("Set password") + m;
+            const std::uint32_t fixed = rw + setw + 4 * m;
+            const std::uint32_t pw = VW > fixed + 120 ? VW - fixed : 120;
+            toggle(m, rw, "Share the media folder", set_.share, 29, "share");
+            std::uint32_t x = 2 * m + rw;
+            field({x, y, pw, bh}, SetSharePass, "New sharing password");
+            x += pw + m;
+            button({x, y, setw, bh}, "Set password", Act::SetBtn, 30, "set_share_password", lit);
+            y += bh + gap;
+            std::string line;
+            Colour tone = kFaint;
+            const std::string& shs = sv.share_state;
+            if (!set_.share)
+                line = "Off. Turn it on and set a password to open this box's media from Windows computers.";
+            else if (shs == "on")
+                line = "On: \\\\playplay\\Media and \\\\playplay\\Aircheck, user studio. Only on this network.", tone = kText;
+            else if (shs == "on-no-password")
+                line = "Set a password to start sharing.", tone = kAccent;
+            else if (shs.rfind("error", 0) == 0)
+                line = "Not running: " + shs, tone = kAccent;
+            else
+                line = "Starting...";
+            put(sf, m, y, clip_text(sf, line, VW - 2 * m), tone);
+            y += lh + m;
+        }
+
         heading("API AND PLAYPLAYCTL");
         const std::string api_l = "API token: " + sv.api_token;
         put(uf, m, y + (bh - lh) / 2, api_l, kText);
@@ -5057,9 +5097,21 @@ void Desktop::draw_launcher(Frame& s) {
         if (items.empty() && text)
             uf.draw(s, std::int32_t(box.x + m), std::int32_t(y + (ih + uf.ascender()) / 2), "Nothing matches", kDim);
     }
-    if (text)
-        sf.draw(s, std::int32_t(box.x + m), std::int32_t(box.y + box.h - m - sf.line_height() + sf.ascender()),
-                "Enter opens   Esc closes   F1 toggles", kFaint);
+    if (text) {
+        const std::int32_t foot_y = std::int32_t(box.y + box.h - m - sf.line_height());
+        sf.draw(s, std::int32_t(box.x + m), foot_y + std::int32_t(sf.ascender()), "Enter opens   Esc closes   F1 toggles",
+                kFaint);
+        // The Plasma desktop, where it is installed: GIMP, VLC, Windows shares.
+        if (plasma.available) {
+            const char* label = plasma.starting ? "Desktop starting" : "Plasma desktop";
+            const std::uint32_t bw = sf.measure(label) + m;
+            const core::Rect r{box.x + box.w - m - bw, std::uint32_t(foot_y) - 2, bw, sf.line_height() + 4};
+            const bool hov = inside(r, px_, py_);
+            gfx::fill_rect_bgra(s, r, hov ? kBtnHover : Colour{38, 42, 55, 255});
+            sf.draw(s, std::int32_t(r.x + m / 2), foot_y + std::int32_t(sf.ascender()), label, hov ? kText : kDim);
+            hot_.push_back({r, -2, Act::Plasma, 0, "launcher.plasma"});
+        }
+    }
 }
 
 void Desktop::draw_pointer(Frame& s) {

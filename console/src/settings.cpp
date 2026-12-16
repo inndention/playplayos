@@ -435,6 +435,7 @@ ConsoleSettings ConsoleSettings::load(const std::string& path) {
         else if (k == "aircheck_max_gb" && d >= 0.1 && d <= 100000) s.aircheck_max_gb = d;
         else if (k == "aircheck_min_free_gb" && d >= 0 && d <= 1000) s.aircheck_min_free_gb = d;
         else if (k == "aircheck_kbps" && n >= 500 && n <= 50000) s.aircheck_kbps = n;
+        else if (k == "share") s.share = yes;
     }
     return s;
 }
@@ -471,6 +472,7 @@ bool ConsoleSettings::save(const std::string& path, std::string* error) const {
     t += "aircheck_max_gb = " + num(aircheck_max_gb) + "\n";
     t += "aircheck_min_free_gb = " + num(aircheck_min_free_gb) + "\n";
     t += "aircheck_kbps = " + std::to_string(aircheck_kbps) + "\n";
+    t += std::string("share = ") + yn(share) + "\n";
     return write_private(path, t, error);
 }
 

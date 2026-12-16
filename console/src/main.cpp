@@ -11,11 +11,15 @@
 #include "playplay/console/cast_hub.hpp"
 #include "playplay/console/console.hpp"
 #include "playplay/console/desktop.hpp"
+#include "playplay/console/handover.hpp"
 #include "playplay/console/heal.hpp"
 #include "playplay/console/io.hpp"
 #include "playplay/console/net.hpp"
 #include "playplay/console/remote.hpp"
 #include "playplay/console/settings.hpp"
+
+#include <fcntl.h>
+#include <unistd.h>
 
 #include <csignal>
 #include <cstdio>
@@ -521,6 +525,54 @@ int main(int argc, char** argv) {
         desk.show_pointer = false;
     }
 
+    // The Plasma desktop beside the console (where it is installed): the
+    // console lets go of the screen, then asks the system to start Plasma
+    // by touching this file (a root path unit watches it).
+    ScreenHandover handover;
+    std::string plasma_request = "/run/playplay-air/desktop-open";
+    if (const char* e = std::getenv("PLAYPLAY_DESKTOP_REQUEST"))
+        plasma_request = e;
+    auto plasma_here = [&] {
+        const std::string dir = plasma_request.substr(0, plasma_request.rfind('/') + 1);
+        return screen.ok() && !plasma_request.empty() && !dir.empty() &&
+               ::access("/usr/bin/startplasma-wayland", X_OK) == 0 && ::access(dir.c_str(), W_OK) == 0;
+    };
+    desk.plasma.available = plasma_here();
+    auto ask_for_plasma = [&] {
+        const int fd = ::open(plasma_request.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0660);
+        if (fd < 0) {
+            desk.alert("warning", std::string("Couldn't ask for the desktop: ") + std::strerror(errno), "desktop");
+            return;
+        }
+        const std::string stamp = std::to_string(std::time(nullptr)) + "\n";
+        (void)!::write(fd, stamp.data(), stamp.size());
+        ::close(fd);
+    };
+    auto release_screen = [&] {
+        screen.release();
+        keys.close_all();
+        mouse.close_all();
+        std::fprintf(stderr, "playplay-console: screen handed to the desktop\n");
+    };
+    // Plasma may not have let go yet when tty1 comes back: keep trying.
+    bool retake_due = false;
+    std::int64_t retake_tries = 0;
+    auto retake_screen = [&] {
+        std::string why;
+        if (!screen.retake(&why)) {
+            if (retake_tries++ == 20) {
+                desk.alert("warning", "Couldn't take the screen back: " + why, "desktop");
+                std::fprintf(stderr, "playplay-console: couldn't take the screen back: %s\n", why.c_str());
+            }
+            retake_due = true;
+            return;
+        }
+        retake_due = false;
+        retake_tries = 0;
+        std::fprintf(stderr, "playplay-console: screen back from the desktop\n");
+        open_inputs();
+    };
+
     io.start();
     desk.start_aircheck();
     CastHub hub(cast_opt);
@@ -636,6 +688,32 @@ int main(int argc, char** argv) {
     const std::int64_t start = now_ns();
     std::int64_t index = 0;
     while (!g_stop) {
+        if (screen.ok()) {
+            const std::int64_t ms = now_ns() / 1'000'000;
+            ScreenHandover::Step step = ScreenHandover::Step::None;
+            if (desk.take_plasma_request()) {
+                step = handover.request(ms);
+                if (step == ScreenHandover::Step::Release)
+                    release_screen();
+                step = ScreenHandover::Step::None;
+                ask_for_plasma();
+            }
+            if (index % 15 == 0) {
+                step = handover.tick(active_vt(), ms);
+                if (step == ScreenHandover::Step::Release)
+                    retake_due = false;
+                else if (step == ScreenHandover::Step::None && retake_due && handover.owned())
+                    step = ScreenHandover::Step::Retake;
+            }
+            if (step == ScreenHandover::Step::Release)
+                release_screen();
+            else if (step == ScreenHandover::Step::Retake)
+                retake_screen();
+            if (handover.take_gave_up())
+                desk.alert("warning", "The desktop didn't start, so the console has the screen back.", "desktop");
+            desk.plasma.starting = handover.waiting();
+            desk.plasma.showing = !handover.owned() && !handover.waiting();
+        }
         for (const KeyPress& k : keys.read())
             desk.key(k);
         if (screen.ok())
@@ -670,9 +748,10 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "playplay-console: screen %s\n", screen.describe().c_str());
             desk.config().screen = screen.describe();
             open_inputs();
+            desk.plasma.available = plasma_here();
         }
         // Notice keyboards and mice plugged in later (checked twice a second).
-        if (screen.ok() && index % 15 == 0 && input_devices_signature() != inputs_seen)
+        if (screen.shown() && index % 15 == 0 && input_devices_signature() != inputs_seen)
             open_inputs();
 
         const std::int64_t t0 = now_ns();
@@ -714,7 +793,9 @@ int main(int argc, char** argv) {
         const bool share = index % 20 == 0;
         const bool remote_due = remote && remote->frame_due(now_ns());
         // Draw the screen only when there is time left in this frame.
-        if ((screen.ok() && now_ns() < due - period / 3) || (!screen.ok() && (share || remote_due))) {
+        // (While the desktop has the screen, draw only for the web page and
+        // the remote desktop, as without a screen.)
+        if ((screen.shown() && now_ns() < due - period / 3) || (!screen.shown() && (share || remote_due))) {
             desk.draw(canvas, sw, st);
             screen.present();
         }

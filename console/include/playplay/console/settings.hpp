@@ -78,6 +78,9 @@ struct ConsoleSettings {
     double aircheck_max_gb = 50;
     double aircheck_min_free_gb = 2;
     int aircheck_kbps = 4000;
+    /// Windows file sharing (Samba): the media folder as \\box\Media.
+    /// Off until turned on in Settings with a password set.
+    bool share = false;
 
     static ConsoleSettings load(const std::string& path);
     bool save(const std::string& path, std::string* error = nullptr) const;

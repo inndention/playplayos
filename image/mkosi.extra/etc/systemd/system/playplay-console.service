@@ -28,12 +28,14 @@ RuntimeDirectoryMode=0770
 RuntimeDirectoryPreserve=yes
 Environment=HOME=/var/lib/playplay
 Environment=PLAYPLAY_LISTEN=127.0.0.1:8080
+# The media library, shared with the desktop and (when turned on) Windows.
+Environment=PLAYPLAY_MEDIA=/var/lib/playplay/Media
 EnvironmentFile=-/etc/playplay/console.env
 # The air CPUs from playplay-tune.service.
 EnvironmentFile=-/run/playplay/cpus.env
 # The boot screen hands over without going black in between; + runs it as root.
 ExecStartPre=-+/usr/bin/plymouth quit --retain-splash
-ExecStart=/usr/bin/playplay-console --listen ${PLAYPLAY_LISTEN}
+ExecStart=/usr/bin/playplay-console --listen ${PLAYPLAY_LISTEN} --media ${PLAYPLAY_MEDIA}
 StandardOutput=journal+console
 StandardError=journal+console
 Restart=always

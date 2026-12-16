@@ -30,9 +30,17 @@ class DrmDisplay {
     core::Frame& canvas() noexcept { return canvas_; }
     void present() noexcept;
     std::string describe() const;
+    /// Let another program (the Plasma desktop) have the screen: stop being
+    /// its DRM master. present() does nothing until retake().
+    void release() noexcept;
+    /// Be the master again and show our picture in our mode.
+    bool retake(std::string* error);
+    bool shown() const noexcept { return fd_ >= 0 && !released_; }
 
   private:
     int fd_ = -1;
+    bool released_ = false;
+    std::vector<unsigned char> mode_; // the drmModeModeInfo we set
     std::uint32_t conn_ = 0, crtc_ = 0, fb_ = 0, handle_ = 0, pitch_ = 0;
     std::uint64_t size_ = 0;
     std::uint8_t* map_ = nullptr;
@@ -52,6 +60,8 @@ class Keyboard {
     int open();
     /// Keys pressed (and held, repeating) since the last call.
     std::vector<KeyPress> read();
+    /// Stop reading every keyboard (another program has the screen).
+    void close_all();
 
   private:
     std::vector<int> fds_;
@@ -72,6 +82,7 @@ class Pointer {
     };
     std::vector<Event> read(std::uint32_t screen_w, std::uint32_t screen_h);
     std::int32_t x = 0, y = 0;
+    void close_all();
 
   private:
     struct Dev {

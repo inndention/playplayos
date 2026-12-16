@@ -33,12 +33,13 @@ enum Field : int {
     NetName, NetUrl, NetOnvif, NetUser, NetPass, NetPtzHost, // a network camera
     CgName, CgText, CgFieldName, CgFieldValue, CgTitle, CgSubtitle,
     SetRemotePass,                                    // the remote desktop password
+    SetSharePass,                                     // the Windows file sharing password
     kFieldCount
 };
 /// Text boxes that hold a secret: drawn as dots, emptied once saved.
 inline bool secret_field(int f) {
     return f == SetOpenRouter || f == SetAnthropic || f == SetGemini || f == SetMeshToken || f == SetMeshJoin || f == NetPass ||
-           f == SetRemotePass;
+           f == SetRemotePass || f == SetSharePass;
 }
 } // namespace desk
 
@@ -64,6 +65,8 @@ struct Desktop::SetView {
     std::string mesh_name, mesh_bridge, mesh_hub, mesh_token; // token masked
     std::string api_token; // masked
     bool remote_password = false; // a remote desktop password is set
+    bool share_here = false;      // this box has Windows file sharing (Samba)
+    std::string share_state;      // what the system made of it: on, off, on-no-password, ...
     // From the mesh service's state file: boxes saying hello nearby, and
     // how each sync rule went last time.
     struct NearbyBox {

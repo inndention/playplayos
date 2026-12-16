@@ -8,6 +8,8 @@
 // each is set and its last four characters. None of this is an action: the
 // assistant, automations and the API can't read or change these.
 #include "desktop_parts.hpp"
+
+#include <sys/stat.h>
 #include "star_edit.hpp"
 
 #include "playplay/edit/ai.hpp"
@@ -153,12 +155,81 @@ void Desktop::refresh_settings_view() {
         }
     }
     v.remote_password = !remote_password_file().empty() && !trim(read_private(remote_password_file())).empty();
+    v.share_here = !share_dir().empty();
+    v.share_state.clear();
+    if (v.share_here) {
+        // Written by the system's share service (root), read-only to us.
+        if (std::FILE* f = std::fopen("/run/playplay-share/state", "re")) {
+            char buf[64] = {};
+            if (std::fgets(buf, sizeof buf, f))
+                v.share_state = trim(buf);
+            std::fclose(f);
+        }
+    }
     v.api_token = cfg_.state_dir.empty() ? std::string("off (no state folder)")
                                          : masked(api_token(cfg_.state_dir + "/api-token"));
 }
 
 std::string Desktop::remote_password_file() const {
     return cfg_.state_dir.empty() ? std::string() : cfg_.state_dir + "/remote-password";
+}
+
+std::string Desktop::share_dir() const {
+    // Only where the image set up the share service: it made this folder.
+    if (cfg_.state_dir.empty())
+        return {};
+    const std::string d = cfg_.state_dir + "/share";
+    struct stat st {};
+    if (::lstat(d.c_str(), &st) != 0 || !S_ISDIR(st.st_mode))
+        return {};
+    return d;
+}
+
+void Desktop::set_share(bool on) {
+    const std::string d = share_dir();
+    if (d.empty()) {
+        sv_->status = "Windows file sharing isn't installed on this machine.";
+        return;
+    }
+    std::string err;
+    // The share service (root) watches this file and starts or stops Samba.
+    if (!write_private(d + "/want", on ? "on\n" : "off\n", &err)) {
+        sv_->status = "Couldn't change Windows file sharing: " + err;
+        return;
+    }
+    set_.share = on;
+    save_settings();
+    sv_->status = on ? "Windows file sharing is starting. Windows computers sign in as studio with the share password."
+                     : "Windows file sharing is off.";
+    sv_->read_frame = -1000;
+}
+
+void Desktop::save_share_password() {
+    std::string& f = fields_[std::size_t(SetSharePass)];
+    const std::string pw = f;
+    f.clear();
+    const std::string d = share_dir();
+    if (d.empty()) {
+        sv_->status = "Windows file sharing isn't installed on this machine.";
+        return;
+    }
+    if (pw.size() < 10 || pw.size() > 64) {
+        sv_->status = "The sharing password needs 10 to 64 characters.";
+        return;
+    }
+    for (const char c : pw)
+        if (static_cast<unsigned char>(c) < 0x20 || c == 0x7f) {
+            sv_->status = "The sharing password can't hold control characters.";
+            return;
+        }
+    std::string err;
+    // Handed to the share service, which sets it in Samba and deletes this file.
+    if (!write_private(d + "/password", pw + "\n", &err)) {
+        sv_->status = "Couldn't save the sharing password: " + err;
+        return;
+    }
+    sv_->status = "Sharing password saved for the user studio.";
+    sv_->read_frame = -1000;
 }
 
 void Desktop::save_remote_password() {
@@ -457,6 +528,12 @@ void Desktop::settings_click(std::uint32_t what) {
         return;
     case 26: set_.remote_fps = std::max(1, set_.remote_fps - (set_.remote_fps > 10 ? 5 : 1)); break;
     case 27: set_.remote_fps = std::min(30, set_.remote_fps + (set_.remote_fps >= 10 ? 5 : 1)); break;
+    case 29:
+        set_share(!set_.share);
+        return;
+    case 30:
+        save_share_password();
+        return;
     case 28: {
         const std::string path = remote_password_file();
         std::string err;
