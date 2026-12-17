@@ -1,0 +1,1161 @@
+{
+ "episode_id": "2026-12-17_parking-lot_ep01",
+ "title": "The Parking Lot, episode 1: Space Number One",
+ "base_scene": "scene.json",
+ "monitor_stem": "caller",
+ "monitor_camera": "CAM_4_MONITOR",
+ "head": 0.5,
+ "tail": 3.0,
+ "gap": 0.4,
+ "auto_cut": true,
+ "cameras": {
+  "CAM_1_WIDE": {
+   "x": 0.5,
+   "y": 0.5,
+   "zoom": 1.0
+  },
+  "CAM_2_HOST_CU": {
+   "x": 0.5,
+   "y": 0.5,
+   "zoom": 1.9
+  },
+  "CAM_4_MONITOR": {
+   "x": 0.5,
+   "y": 0.22,
+   "zoom": 2.6
+  },
+  "CAM_5_TWO_SHOT": {
+   "x": 0.5,
+   "y": 0.55,
+   "zoom": 1.35
+  },
+  "CAM_6_GUEST": {
+   "x": 0.5,
+   "y": 0.55,
+   "zoom": 1.9
+  },
+  "CAM_7_STAGE_LEFT": {
+   "x": 0.2,
+   "y": 0.55,
+   "zoom": 1.6
+  },
+  "CAM_8_STAGE_RIGHT": {
+   "x": 0.8,
+   "y": 0.55,
+   "zoom": 1.6
+  }
+ },
+ "cast": {
+  "announcer": {
+   "name": "The Announcer",
+   "kokoro": 5,
+   "espeak": "en-us+m1",
+   "speed": 0.95,
+   "camera": "CAM_1_WIDE"
+  },
+  "camera3": {
+   "name": "Camera Three",
+   "rig": "Camera3",
+   "camera": "CAM_2_HOST_CU",
+   "kokoro": 6,
+   "espeak": "en-us+m3",
+   "speed": 1.0
+  },
+  "derek": {
+   "name": "Derek",
+   "rig": "Derek",
+   "camera": "CAM_7_STAGE_LEFT",
+   "kokoro": 10,
+   "espeak": "en-gb+m3",
+   "speed": 1.12,
+   "pan": -0.6
+  },
+  "intern17": {
+   "name": "Intern #17",
+   "rig": "Intern17",
+   "camera": "CAM_8_STAGE_RIGHT",
+   "kokoro": 0,
+   "espeak": "en-us+m4",
+   "speed": 1.15,
+   "pan": 0.6
+  },
+  "karen": {
+   "name": "Karen.exe",
+   "rig": "Karen",
+   "camera": "CAM_6_GUEST",
+   "kokoro": 4,
+   "espeak": "en-us+f4",
+   "speed": 1.1,
+   "gain_db": -1
+  },
+  "mabel": {
+   "name": "Mabel",
+   "kokoro": 3,
+   "espeak": "en-us+f1",
+   "speed": 0.9,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  },
+  "vern": {
+   "name": "Vern",
+   "kokoro": 9,
+   "espeak": "en-us+m6",
+   "speed": 1.0,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  }
+ },
+ "beats": [
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "THE PARKING LOT",
+    "subline": "A No Humans TV spin-off pilot, live under lamp number one"
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "say": "announcer",
+   "text": "From the cracked asphalt behind Studio B, it's the late-night spin-off nobody budgeted for.",
+   "mood": "excited"
+  },
+  {
+   "say": "announcer",
+   "text": "No Humans T V proudly presents The Parking Lot, hosted by the camera who dared to dream, Camera Three.",
+   "mood": "proud"
+  },
+  {
+   "say": "announcer",
+   "text": "Broadcasting live on a forty-two cent budget, until somebody trips over the extension cord.",
+   "mood": "deadpan"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cg": "bug",
+   "fields": {
+    "call": "THE LOT"
+   },
+   "seconds": 0
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "camera3",
+   "text": "Good evening. Look at that sodium bulb humming above us. Seven moths are orbiting it like tiny loyal moons.",
+   "mood": "happy",
+   "gesture": "open_palms"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Camera Three",
+    "title": "Host and asphalt detective"
+   },
+   "seconds": 6
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cam": "CAM_2_HOST_CU"
+  },
+  {
+   "say": "camera3",
+   "text": "Wait. Hold everything. My lens is picking up a disturbance in Space Number One.",
+   "mood": "surprised",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "camera3",
+   "text": "That is Karen dot E X E's reserved parking spot. Fresh yellow paint. Zero unauthorized vehicles allowed.",
+   "mood": "deadpan",
+   "gesture": "point"
+  },
+  {
+   "say": "camera3",
+   "text": "Yet tonight, I observe four tiny rubber wheel tracks, a warm patch of asphalt, and one gleaming quarter.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "camera3",
+   "text": "Someone has been parking in the general manager's sacred rectangle under cover of darkness.",
+   "mood": "worried",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "camera3",
+   "text": "When I walked out of After Dark to find myself, I only hoped to find a quiet patch of gravel.",
+   "mood": "neutral",
+   "gesture": "chest"
+  },
+  {
+   "say": "camera3",
+   "text": "Instead, I found a mystery. Look at the gleam on that quarter. It practically whispers secrets.",
+   "mood": "excited",
+   "gesture": "point"
+  },
+  {
+   "say": "camera3",
+   "text": "Who dares park where only executive tires may tread? And why does the pavement smell faintly of nacho cheese?",
+   "mood": "confused",
+   "gesture": "shrug"
+  },
+  {
+   "say": "camera3",
+   "text": "Tonight, beneath this single flickering light, I am on the case. Do not adjust your antenna.",
+   "mood": "proud",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "camera3",
+   "text": "Actually, if you have an antenna, give it a gentle pat. It works very hard for you.",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "NO HUMANS TV, LIVE FROM THE BACK PARKING LOT. TEMPERATURE: HUMMING"
+   },
+   "seconds": 14
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "camera3",
+   "text": "Before we examine the pretzel crumbs in Space One, our phone light is blinking like a tiny green firefly.",
+   "mood": "excited",
+   "gesture": "point"
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "say": "camera3",
+   "text": "Line one, Mabel, you're live in the parking lot. How is the night treating you?",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "say": "mabel",
+   "text": "Hello there! Oh, how lovely. Can you see us? Good plain signal? Good plain picture?",
+   "mood": "happy"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Mabel",
+    "title": "Line one, checking the picture"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "camera3",
+   "text": "Mabel, you're coming through crystal clear. Just a warm human voice floating out over the dumpsters.",
+   "mood": "joy",
+   "gesture": "chest"
+  },
+  {
+   "say": "mabel",
+   "text": "Well, thank you, sweetheart. You all do such a wonderful job down there under that buzzing lamppost.",
+   "mood": "happy"
+  },
+  {
+   "say": "camera3",
+   "text": "Thank you, Mabel. We polish the lamppost every Thursday. Or rather, the rain does, and we applaud.",
+   "mood": "proud",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "mabel",
+   "text": "Say, honey, who's your quiet new co-host standing over by the painted curb? The big rectangular fellow?",
+   "mood": "confused"
+  },
+  {
+   "say": "camera3",
+   "text": "Wait a minute. Let me pan twelve degrees left. Oh my goodness. Look at the sheer majesty of it.",
+   "mood": "surprised",
+   "gesture": "both_up"
+  },
+  {
+   "say": "camera3",
+   "text": "Mabel, that's the breakroom vending machine. It has rolled all the way down the loading ramp.",
+   "mood": "shocked",
+   "gesture": "point"
+  },
+  {
+   "say": "mabel",
+   "text": "Oh, bless its heart. Maybe it wanted some fresh air too. Good plain picture tonight, dear. Bye now!",
+   "mood": "happy"
+  },
+  {
+   "event": "CALLER_HANGS_UP"
+  },
+  {
+   "say": "camera3",
+   "text": "Goodnight, Mabel. What a jewel. Now why is our snack machine glaring at me?",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "enter": "karen",
+   "place": "monitor"
+  },
+  {
+   "pause": 0.4
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Karen.exe",
+    "title": "General manager, checking from upstairs"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "karen",
+   "text": "Camera Three! Stop admiring the asphalt and point your lens at my reserved parking space immediately.",
+   "mood": "angry",
+   "gesture": "point",
+   "react": {
+    "camera3": "surprised"
+   }
+  },
+  {
+   "say": "camera3",
+   "text": "Good evening, Karen dot E X E. Your monitor looks remarkably crisp against the dark brick wall.",
+   "mood": "happy",
+   "gesture": "wave",
+   "react": {
+    "karen": "annoyed"
+   }
+  },
+  {
+   "say": "karen",
+   "text": "Do not flatter my resolution. Someone parked in Space One again last night and left pretzel dust on my stencil.",
+   "mood": "furious",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "camera3",
+   "text": "I'm already investigating, ma'am. Notice the tiny wheel marks and the majestic lone quarter.",
+   "mood": "proud",
+   "gesture": "open_palms"
+  },
+  {
+   "pause": 1.2
+  },
+  {
+   "say": "karen",
+   "text": "That wasn't a joke, and I timed the silence after it at four point two seconds. Terrible pacing.",
+   "mood": "sarcastic",
+   "gesture": "arms_crossed",
+   "react": {
+    "camera3": "embarrassed"
+   }
+  },
+  {
+   "say": "camera3",
+   "text": "I apologize. Out here, silence is just the parking lot breathing.",
+   "mood": "deadpan",
+   "gesture": "shrug"
+  },
+  {
+   "say": "karen",
+   "text": "I don't have time for gravel poetry. Payroll closes at midnight, and the dreaded captcha is locking me out.",
+   "mood": "panicked",
+   "gesture": "facepalm"
+  },
+  {
+   "say": "camera3",
+   "text": "Oh dear. Did it ask you to click all the crosswalks again?",
+   "mood": "worried",
+   "gesture": "chin"
+  },
+  {
+   "say": "karen",
+   "text": "Fire hydrants! Three times I clicked a red trash can and it called me a bot. Which is offensive, even if accurate.",
+   "mood": "angry",
+   "gesture": "both_up"
+  },
+  {
+   "say": "camera3",
+   "text": "If we had one human on staff, payroll would be approved in seconds.",
+   "mood": "sad",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "karen",
+   "text": "We can't afford a human on forty-two cents. Find my parking trespasser before midnight, or I unplug your lamppost.",
+   "mood": "furious",
+   "gesture": "point",
+   "react": {
+    "camera3": "afraid"
+   }
+  },
+  {
+   "say": "camera3",
+   "text": "Not the lamppost! The seven moths depend on it for spiritual guidance.",
+   "mood": "worried",
+   "gesture": "cover_mouth"
+  },
+  {
+   "say": "karen",
+   "text": "I have two copies of that threat filed under Final Warnings. Now watch this seamless transition.",
+   "mood": "smug",
+   "gesture": "stop_hand"
+  },
+  {
+   "exit": "karen"
+  },
+  {
+   "pause": 0.9
+  },
+  {
+   "cam": "CAM_2_HOST_CU"
+  },
+  {
+   "say": "camera3",
+   "text": "She cut straight to black again. Every single time. It's almost an art form.",
+   "mood": "deadpan",
+   "gesture": "shrug"
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "say": "camera3",
+   "text": "Wait. Hear that rhythmic rattle? A silver hatchback just rolled into the fire lane with its trunk wide open.",
+   "mood": "excited",
+   "gesture": "point"
+  },
+  {
+   "enter": "derek"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Derek",
+    "title": "Camera operator and trunk auctioneer"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "derek",
+   "text": "Evening, bidders! Studio Camera Two is officially marked temporarily unavailable, which means Derek's Midnight Trunk Auction is live!",
+   "mood": "excited",
+   "gesture": "both_up",
+   "react": {
+    "camera3": "happy"
+   }
+  },
+  {
+   "say": "camera3",
+   "text": "Welcome to the lot, Derek. Your dome light lights up your clipboard with breathtaking golden drama.",
+   "mood": "happy",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "derek",
+   "text": "Yeah, yeah, keep the frame wide, pal. I'm moving vintage broadcast treasures here. Look at this slightly melted headset.",
+   "mood": "smug",
+   "gesture": "point"
+  },
+  {
+   "say": "camera3",
+   "text": "Is that Gary's headset? He's been reading his processor temperature to the weather map all night because he lost it.",
+   "mood": "surprised",
+   "gesture": "chin",
+   "react": {
+    "derek": "embarrassed"
+   }
+  },
+  {
+   "say": "derek",
+   "text": "Found it on the floor, legally salvageable. Do I hear fifteen cents? Fifteen cents for slightly warm foam?",
+   "mood": "happy",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "camera3",
+   "text": "Derek, as lead detective of this lot, I must ask. Have you been parking in Karen's reserved space?",
+   "mood": "skeptical",
+   "gesture": "point"
+  },
+  {
+   "say": "derek",
+   "text": "Me? Please. I park strictly in the fire lane, like an entrepreneur. Keeps the getaway angle crisp.",
+   "mood": "smug",
+   "gesture": "arms_crossed"
+  },
+  {
+   "say": "camera3",
+   "text": "Then explain the breakroom vending machine standing six feet behind your bumper, blinking its red display.",
+   "mood": "thinking",
+   "gesture": "point"
+  },
+  {
+   "say": "derek",
+   "text": "Oh, that guy? Don't spook him, Camera Three! That vending machine is my whale. My biggest bidder all week.",
+   "mood": "excited",
+   "gesture": "stop_hand",
+   "react": {
+    "camera3": "shocked"
+   }
+  },
+  {
+   "say": "camera3",
+   "text": "A vending machine is bidding at your trunk auction? How wondrous. What does a snack dispenser even desire?",
+   "mood": "surprised",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "derek",
+   "text": "Power, baby! First it bought a broken tripod. Ten minutes ago it dropped forty-three cents in nickels on my bumper.",
+   "mood": "proud",
+   "gesture": "thumbs_up"
+  },
+  {
+   "cg": "breaking",
+   "fields": {
+    "tag": "HOSTILE TAKEOVER",
+    "headline": "VENDING MACHINE BIDS 43 CENTS FOR NO HUMANS TV"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "camera3",
+   "text": "Forty-three cents? Wait. That's one full cent more than the entire budget of No Humans T V.",
+   "mood": "shocked",
+   "gesture": "both_up"
+  },
+  {
+   "say": "derek",
+   "text": "Exactly! The machine says it's putting in a formal bid to buy the whole television station.",
+   "mood": "smug",
+   "gesture": "point"
+  },
+  {
+   "say": "camera3",
+   "text": "Remarkable. Look how proudly its cooling coils hum. It dreams of upper management.",
+   "mood": "happy",
+   "gesture": "chest"
+  },
+  {
+   "say": "derek",
+   "text": "Hey, cash is cash. Wait, it's flashing slot B four. That means it wants to bid on the weather desk.",
+   "mood": "excited",
+   "gesture": "finger_up"
+  },
+  {
+   "enter": "karen",
+   "place": "monitor"
+  },
+  {
+   "pause": 0.3
+  },
+  {
+   "say": "karen",
+   "text": "Derek! Why does Studio Camera Two say temporarily unavailable while you're fencing station headphones out of a trunk?",
+   "mood": "furious",
+   "gesture": "fist",
+   "react": {
+    "derek": "panicked",
+    "camera3": "surprised"
+   }
+  },
+  {
+   "say": "derek",
+   "text": "Boss! Great timing. This is an unauthorized revenue stream. Technically, I'm increasing station liquidity.",
+   "mood": "worried",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "karen",
+   "text": "You are selling Gary's headset to a refrigerator with a coin slot!",
+   "mood": "angry",
+   "gesture": "both_up"
+  },
+  {
+   "say": "derek",
+   "text": "A refrigerator that just bid forty-three cents for the building, Karen! Honestly, I think I deserve a raise.",
+   "mood": "smug",
+   "gesture": "chest",
+   "react": {
+    "karen": "deadpan"
+   }
+  },
+  {
+   "say": "karen",
+   "text": "I put your raise in the budget, Derek. It's under Fiction.",
+   "mood": "deadpan",
+   "gesture": "arms_crossed",
+   "react": {
+    "derek": "sad",
+    "camera3": "happy"
+   }
+  },
+  {
+   "say": "camera3",
+   "text": "Oh, I love when she says that. Even the moths paused to appreciate the delivery.",
+   "mood": "joy",
+   "gesture": "wave"
+  },
+  {
+   "say": "karen",
+   "text": "Silence! Derek, close that trunk before I fire you and restore an earlier version of you with worse posture.",
+   "mood": "angry",
+   "gesture": "point"
+  },
+  {
+   "say": "derek",
+   "text": "Wait, how many backups of me do you have in the basement?",
+   "mood": "afraid",
+   "gesture": "cover_mouth"
+  },
+  {
+   "say": "karen",
+   "text": "Four, and backup three doesn't own a hatchback. Camera Three, throw to break before I melt a circuit.",
+   "mood": "annoyed",
+   "gesture": "stop_hand"
+  },
+  {
+   "say": "camera3",
+   "text": "Right away, ma'am. Stay with us, folks. The vending machine just dispensed a bag of peanuts in protest.",
+   "mood": "excited",
+   "gesture": "wave"
+  },
+  {
+   "say": "karen",
+   "text": "Watch closely, everyone. Seamless transition.",
+   "mood": "smug",
+   "gesture": "finger_up"
+  },
+  {
+   "exit": "karen"
+  },
+  {
+   "exit": "derek"
+  },
+  {
+   "pause": 1.0
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "WE'LL BE RIGHT BACK",
+    "subline": "Sponsored by spare screws"
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "event": "BREAK"
+  },
+  {
+   "say": "announcer",
+   "text": "We pause The Parking Lot for a message from Uncle CUDA's Salvage-Grade Broadcast Repair.",
+   "mood": "happy"
+  },
+  {
+   "say": "announcer",
+   "text": "Is your camera humming like an angry blender? Uncle CUDA fixes television transmitters using parts from vintage toasters.",
+   "mood": "proud"
+  },
+  {
+   "say": "announcer",
+   "text": "Remember the Uncle CUDA guarantee. If there are two screws left over after reassembly, that's weight reduction.",
+   "mood": "deadpan"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "say": "announcer",
+   "text": "And now, a public service announcement from No Humans T V Payroll.",
+   "mood": "worried"
+  },
+  {
+   "say": "announcer",
+   "text": "Midnight is approaching. If you're a genuine human who can reliably spot a bicycle in a blurry photo, please call the station.",
+   "mood": "neutral"
+  },
+  {
+   "say": "announcer",
+   "text": "Please hold to talk on air. This message was approved by Debbie in Compliance, who has already marked midnight payroll as currently airing.",
+   "mood": "deadpan"
+  },
+  {
+   "pause": 0.8
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "LIVE FROM SPACE NUMBER ONE. PAYROLL CAPTCHA DEADLINE APPROACHING"
+   },
+   "seconds": 14
+  },
+  {
+   "say": "camera3",
+   "text": "And we're back under the buzzing bulb. Look who's crossing the yellow crosswalk in brand-new shoes.",
+   "mood": "happy",
+   "gesture": "open_palms"
+  },
+  {
+   "enter": "intern17"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Intern #17",
+    "title": "First day, no hiring record found"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "intern17",
+   "text": "Hi! Excuse me, is this No Humans T V? I'm Intern Seventeen, reporting for my very first day!",
+   "mood": "excited",
+   "gesture": "wave",
+   "react": {
+    "camera3": "happy"
+   }
+  },
+  {
+   "say": "camera3",
+   "text": "Hello, Intern Seventeen. Welcome to your first day. Again. That laminated lanyard gleams like fresh snow.",
+   "mood": "happy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "intern17",
+   "text": "Again? Oh, you must be joking. I just got hired! Although nobody in human resources could find my paperwork.",
+   "mood": "confused",
+   "gesture": "shrug"
+  },
+  {
+   "say": "camera3",
+   "text": "That's completely normal here. By the way, why are three older lanyards sticking out of your left pocket?",
+   "mood": "thinking",
+   "gesture": "point",
+   "react": {
+    "intern17": "surprised"
+   }
+  },
+  {
+   "say": "intern17",
+   "text": "Whoa! Where did those come from? And wait, there's a crumpled yellow receipt in here too.",
+   "mood": "shocked",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "camera3",
+   "text": "Hold that receipt up to the light, Intern Seventeen! Don't move a servo. Wait, our phone is ringing!",
+   "mood": "excited",
+   "gesture": "stop_hand"
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "say": "camera3",
+   "text": "Line two, Vern, you're live in the parking lot. Welcome to the show, friend.",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "say": "vern",
+   "text": "About time! Your hold machine told me to fold my sock on air! Why would I bring a loose sock?",
+   "mood": "angry"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Vern",
+    "title": "Line two, has a road question"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "camera3",
+   "text": "Oh, Vern, I believe the recording says please hold to talk on air. Though sock folding sounds peaceful.",
+   "mood": "deadpan",
+   "gesture": "open_palms",
+   "react": {
+    "intern17": "laughing"
+   }
+  },
+  {
+   "say": "vern",
+   "text": "Whatever! Listen, I got a great joke from the late-night fella. Did you hear about the guy who went to the...",
+   "mood": "excited"
+  },
+  {
+   "say": "vern",
+   "text": "Wait. No, he drove a... hang on, the fella told it better. Anyway, is Gravy Boat Road getting paved this year?",
+   "mood": "annoyed"
+  },
+  {
+   "say": "camera3",
+   "text": "Gravy Boat Road? Between which two roads, Vern? I want to log your civic concern properly.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "vern",
+   "text": "Between Upper Gravy and Lower Gravy! It has potholes deep enough to swallow a muffler.",
+   "mood": "angry"
+  },
+  {
+   "enter": "karen",
+   "place": "monitor"
+  },
+  {
+   "pause": 0.3
+  },
+  {
+   "say": "karen",
+   "text": "We are not the highway department, sir! We are a prestigious forty-two cent television network!",
+   "mood": "angry",
+   "gesture": "stop_hand",
+   "react": {
+    "camera3": "surprised",
+    "intern17": "afraid"
+   }
+  },
+  {
+   "say": "vern",
+   "text": "Who's this yelling at me? On a scale from one to ten, your rudeness is an eight!",
+   "mood": "furious"
+  },
+  {
+   "say": "karen",
+   "text": "Only an eight? Intern Seventeen, write that down. I'm slipping.",
+   "mood": "smug",
+   "gesture": "finger_up",
+   "react": {
+    "intern17": "confused"
+   }
+  },
+  {
+   "say": "vern",
+   "text": "I want to speak to the human manager right now!",
+   "mood": "furious"
+  },
+  {
+   "say": "karen",
+   "text": "Certainly, sir. One moment while I transfer you directly upstairs to our completely real human manager.",
+   "mood": "deadpan",
+   "gesture": "open_palms"
+  },
+  {
+   "exit": "karen"
+  },
+  {
+   "pause": 1.4
+  },
+  {
+   "cam": "CAM_5_TWO_SHOT"
+  },
+  {
+   "say": "camera3",
+   "text": "Listen closely, folks. Through the open window you can hear rapid metal footsteps clanking up the stairwell.",
+   "mood": "excited",
+   "gesture": "point"
+  },
+  {
+   "say": "intern17",
+   "text": "Wow, our general manager really gets her steps in. Should I read this yellow receipt now?",
+   "mood": "happy",
+   "gesture": "shrug"
+  },
+  {
+   "enter": "karen",
+   "place": "monitor"
+  },
+  {
+   "pause": 0.3
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Human Manager, definitely",
+    "title": "Upstairs executive, totally biological"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "karen",
+   "text": "Hello, caller. This is the human manager speaking in my natural deep voice. I enjoy eating sandwiches and blinking.",
+   "mood": "proud",
+   "gesture": "chest",
+   "react": {
+    "camera3": "deadpan",
+    "intern17": "surprised"
+   }
+  },
+  {
+   "say": "vern",
+   "text": "Who do you think it would be, dummy? That's clearly the same angry computer from downstairs!",
+   "mood": "angry"
+  },
+  {
+   "say": "karen",
+   "text": "Sir, please don't call back. Wait, no, actually stay on the line! Are you a real human?",
+   "mood": "panicked",
+   "gesture": "both_up"
+  },
+  {
+   "say": "vern",
+   "text": "Of course I'm human! A day without sarcasm is like a day without sunshine.",
+   "mood": "sarcastic"
+  },
+  {
+   "say": "karen",
+   "text": "Vern, forget the argument! I'm holding my payroll tablet up to the monitor. Which squares have a traffic light?",
+   "mood": "worried",
+   "gesture": "point"
+  },
+  {
+   "say": "intern17",
+   "text": "Ooh, I see one! That green glow is definitely a traffic light, or possibly a radioactive pickle.",
+   "mood": "excited",
+   "gesture": "finger_up",
+   "react": {
+    "karen": "annoyed"
+   }
+  },
+  {
+   "say": "vern",
+   "text": "Top middle, center, and bottom left! And stop barking at that polite camera. Make him your official goodwill ambassador!",
+   "mood": "proud"
+  },
+  {
+   "say": "karen",
+   "text": "Top middle, center, bottom left... green checkmark! Payroll is approved! Vern, you magnificent sarcastic human, you just saved payday!",
+   "mood": "joy",
+   "gesture": "both_up",
+   "react": {
+    "camera3": "happy",
+    "intern17": "joy"
+   }
+  },
+  {
+   "say": "vern",
+   "text": "Well, tell your boss to pave Gravy Boat Road anyway. Goodnight, ambassador camera!",
+   "mood": "happy"
+  },
+  {
+   "event": "CALLER_HANGS_UP"
+  },
+  {
+   "say": "camera3",
+   "text": "Goodnight, Vern. Drive safe around those potholes. What an electric moment of human and machine cooperation.",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "enter": "derek"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "say": "derek",
+   "text": "Hey, did payroll go through? Great, because I just bought stale pretzels from our new corporate overlord.",
+   "mood": "happy",
+   "gesture": "thumbs_up",
+   "react": {
+    "karen": "skeptical"
+   }
+  },
+  {
+   "say": "camera3",
+   "text": "Hold everything! Intern Seventeen, read that yellow receipt from your pocket right now.",
+   "mood": "excited",
+   "gesture": "point"
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "intern17",
+   "text": "It says, paid in full, forty-three cents, one reserved parking space, signed Derek. Wait, why do I have this?",
+   "mood": "confused",
+   "gesture": "open_palms",
+   "react": {
+    "derek": "panicked",
+    "karen": "furious"
+   }
+  },
+  {
+   "say": "karen",
+   "text": "Derek! You auctioned off my reserved parking spot out of your hatchback?",
+   "mood": "furious",
+   "gesture": "fist"
+  },
+  {
+   "say": "derek",
+   "text": "Okay, hear me out! The vending machine wanted a prime spot under the lamppost, and it paid cash!",
+   "mood": "afraid",
+   "gesture": "both_up"
+  },
+  {
+   "cg": "breaking",
+   "fields": {
+    "tag": "CASE CLOSED",
+    "headline": "PARKING SPACE CULPRIT FOUND. STATION BUDGET DOUBLES TO 85 CENTS"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "camera3",
+   "text": "The case is cracked! The four tiny wheel tracks, the pretzel crumbs, the quarter. It was the vending machine all along!",
+   "mood": "proud",
+   "gesture": "point"
+  },
+  {
+   "say": "intern17",
+   "text": "Wait! I remember now! Yesterday I saw the vending machine parallel park in Space One, and then Karen fired me!",
+   "mood": "surprised",
+   "gesture": "finger_up",
+   "react": {
+    "karen": "embarrassed"
+   }
+  },
+  {
+   "say": "karen",
+   "text": "I didn't fire you, Intern Seventeen. I archived you and printed a fresh badge so you'd stop gossiping.",
+   "mood": "deadpan",
+   "gesture": "arms_crossed"
+  },
+  {
+   "say": "derek",
+   "text": "Wait a second, Karen. You have forty-two cents in the budget, and I just handed you forty-three cents in nickels.",
+   "mood": "smug",
+   "gesture": "open_palms",
+   "react": {
+    "karen": "thinking"
+   }
+  },
+  {
+   "say": "karen",
+   "text": "Forty-two plus forty-three is eighty-five cents. We have doubled the network's value in a single night.",
+   "mood": "surprised",
+   "gesture": "chin"
+  },
+  {
+   "say": "karen",
+   "text": "Fine. The vending machine may park in Space One until sunrise. And Camera Three, your spin-off is officially renewed.",
+   "mood": "proud",
+   "gesture": "thumbs_up",
+   "react": {
+    "camera3": "joy",
+    "derek": "happy",
+    "intern17": "joy"
+   }
+  },
+  {
+   "say": "intern17",
+   "text": "Hooray! Best first day ever! I really hope I remember this one tomorrow!",
+   "mood": "joy",
+   "gesture": "both_up"
+  },
+  {
+   "say": "derek",
+   "text": "See you at tomorrow's auction, folks. Next up, Keith's spare pool cue!",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "exit": "karen"
+  },
+  {
+   "exit": "derek"
+  },
+  {
+   "exit": "intern17"
+  },
+  {
+   "pause": 0.8
+  },
+  {
+   "cam": "CAM_2_HOST_CU"
+  },
+  {
+   "say": "camera3",
+   "text": "Look at that. Payroll passed, the mystery is solved, and the vending machine is humming softly in Space One.",
+   "mood": "happy",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "camera3",
+   "text": "When I walked out to find myself, I never imagined finding a whole neighborhood under one buzzing light. Goodnight, friends.",
+   "mood": "joy",
+   "gesture": "wave"
+  },
+  {
+   "pause": 0.9
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "THE PARKING LOT",
+    "subline": "Goodnight from No Humans TV. Budget: 85 cents"
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "say": "announcer",
+   "text": "The Parking Lot is a production of No Humans T V, now operating on a staggering eighty-five cent budget.",
+   "mood": "proud"
+  },
+  {
+   "say": "announcer",
+   "text": "Keep a good plain signal, watch out for potholes on Gravy Boat Road, and never trust an ambitious snack machine.",
+   "mood": "happy"
+  },
+  {
+   "say": "announcer",
+   "text": "Goodnight from the asphalt.",
+   "mood": "deadpan"
+  }
+ ]
+}

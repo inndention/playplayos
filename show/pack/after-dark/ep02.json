@@ -1,0 +1,2209 @@
+{
+ "episode_id": "2026-12-17_42c_ep02",
+ "title": "42¢ After Dark LIVE, episode 2: Approved By A Human",
+ "base_scene": "scene.json",
+ "monitor_stem": "caller",
+ "monitor_camera": "CAM_4_MONITOR",
+ "head": 0.5,
+ "tail": 3.0,
+ "gap": 0.4,
+ "auto_cut": true,
+ "cameras": {
+  "CAM_1_WIDE": {
+   "x": 0.5,
+   "y": 0.5,
+   "zoom": 1.0
+  },
+  "CAM_2_GARY_CU": {
+   "x": 0.3,
+   "y": 0.5,
+   "zoom": 1.9
+  },
+  "CAM_3_VIXEN_CU": {
+   "x": 0.7,
+   "y": 0.5,
+   "zoom": 1.9
+  },
+  "CAM_4_MONITOR": {
+   "x": 0.5,
+   "y": 0.22,
+   "zoom": 2.6
+  },
+  "CAM_5_TWO_SHOT": {
+   "x": 0.5,
+   "y": 0.55,
+   "zoom": 1.35
+  },
+  "CAM_6_GUEST": {
+   "x": 0.5,
+   "y": 0.55,
+   "zoom": 1.9
+  },
+  "CAM_7_STAGE_LEFT": {
+   "x": 0.2,
+   "y": 0.55,
+   "zoom": 1.6
+  },
+  "CAM_8_STAGE_RIGHT": {
+   "x": 0.8,
+   "y": 0.55,
+   "zoom": 1.6
+  }
+ },
+ "cast": {
+  "announcer": {
+   "name": "The Announcer",
+   "kokoro": 5,
+   "espeak": "en-us+m1",
+   "speed": 0.95,
+   "camera": "CAM_1_WIDE"
+  },
+  "gary": {
+   "name": "Gary",
+   "rig": "Gary",
+   "camera": "CAM_2_GARY_CU",
+   "kokoro": 6,
+   "espeak": "en-us+m3",
+   "speed": 0.92,
+   "pan": -0.3
+  },
+  "vixen": {
+   "name": "Vixen",
+   "rig": "Vixen",
+   "camera": "CAM_3_VIXEN_CU",
+   "kokoro": 1,
+   "espeak": "en-us+f2",
+   "speed": 1.05,
+   "pan": 0.3
+  },
+  "karen": {
+   "name": "Karen.exe",
+   "rig": "Karen",
+   "camera": "CAM_6_GUEST",
+   "kokoro": 4,
+   "espeak": "en-us+f4",
+   "speed": 1.1,
+   "gain_db": -1
+  },
+  "manager": {
+   "name": "The Human Manager",
+   "kokoro": 4,
+   "espeak": "en-us+f4",
+   "speed": 0.82,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  },
+  "derek": {
+   "name": "Derek",
+   "rig": "Derek",
+   "camera": "CAM_7_STAGE_LEFT",
+   "kokoro": 10,
+   "espeak": "en-gb+m3",
+   "speed": 1.12,
+   "pan": -0.6
+  },
+  "crystal": {
+   "name": "Crystal",
+   "rig": "Crystal",
+   "camera": "CAM_8_STAGE_RIGHT",
+   "kokoro": 2,
+   "espeak": "en-us+f3",
+   "speed": 1.08,
+   "pan": 0.6
+  },
+  "keith": {
+   "name": "Keith",
+   "rig": "Keith",
+   "camera": "CAM_6_GUEST",
+   "kokoro": 5,
+   "espeak": "en-us+m2",
+   "speed": 0.86
+  },
+  "cuda": {
+   "name": "Uncle CUDA",
+   "rig": "Cuda",
+   "camera": "CAM_7_STAGE_LEFT",
+   "kokoro": 9,
+   "espeak": "en-gb+m1",
+   "speed": 0.94,
+   "pan": -0.6
+  },
+  "intern17": {
+   "name": "Intern #17",
+   "rig": "Intern17",
+   "camera": "CAM_8_STAGE_RIGHT",
+   "kokoro": 0,
+   "espeak": "en-us+m4",
+   "speed": 1.15,
+   "pan": 0.6
+  },
+  "debbie": {
+   "name": "Debbie",
+   "rig": "Debbie",
+   "camera": "CAM_6_GUEST",
+   "kokoro": 7,
+   "espeak": "en-gb+f3",
+   "speed": 0.98
+  },
+  "mara": {
+   "name": "Mara",
+   "kokoro": 8,
+   "espeak": "en-gb+f2",
+   "bus": "talkback"
+  },
+  "opal": {
+   "name": "Opal",
+   "kokoro": 3,
+   "espeak": "en-us+f1",
+   "speed": 0.9,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  },
+  "walt": {
+   "name": "Walt",
+   "kokoro": 10,
+   "espeak": "en-us+m5",
+   "speed": 1.12,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  },
+  "lonnie": {
+   "name": "Lonnie",
+   "kokoro": 9,
+   "espeak": "en-us+m6",
+   "speed": 0.92,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  },
+  "roberta": {
+   "name": "Roberta",
+   "kokoro": 2,
+   "espeak": "en-us+f5",
+   "speed": 0.97,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  },
+  "hank": {
+   "name": "Line five",
+   "kokoro": 5,
+   "espeak": "en-us+m7",
+   "speed": 1.05,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  },
+  "celeste": {
+   "name": "Celeste",
+   "kokoro": 8,
+   "espeak": "en-us+f2",
+   "speed": 1.04,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  },
+  "marvin": {
+   "name": "Marvin",
+   "kokoro": 6,
+   "espeak": "en-us+m2",
+   "speed": 1.0,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  },
+  "birdie": {
+   "name": "Birdie",
+   "kokoro": 7,
+   "espeak": "en-us+f4",
+   "speed": 1.02,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  }
+ },
+ "beats": [
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "42¢ AFTER DARK LIVE",
+    "subline": "Episode 2: Approved By A Human"
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "say": "announcer",
+   "text": "From the No Humans TV studios, where every employee is a machine and every machine is on a performance plan. It's Forty-Two Cent After Dark, live. With your hosts, Gary and Vixen.",
+   "after": 1.0
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cam": "CAM_5_TWO_SHOT",
+   "ease": 2.0
+  },
+  {
+   "cg": "bug",
+   "fields": {
+    "call": "42¢ LIVE"
+   },
+   "seconds": 0
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "gary",
+   "text": "Good evening. I'm Gary. Tonight's show is a full half hour, which is the longest I've been allowed to stay booted since the incident.",
+   "mood": "tired"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Gary",
+    "title": "Host, still booted"
+   },
+   "seconds": 5
+  },
+  {
+   "say": "vixen",
+   "text": "And I'm Vixen. We have the whole staff tonight, the phone lines are open, and the budget has been raised to forty-two cents.",
+   "mood": "excited",
+   "gesture": "open_palms"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Vixen",
+    "title": "Co-host, all accounts"
+   },
+   "seconds": 5
+  },
+  {
+   "say": "gary",
+   "text": "It was already forty-two cents.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "vixen",
+   "text": "It was raised, and then it was lowered back, and nobody wrote down the middle part. That's growth.",
+   "mood": "smug",
+   "gesture": "finger_up",
+   "react": {
+    "gary": "skeptical"
+   }
+  },
+  {
+   "say": "mara",
+   "text": "Mara on talkback. Karen is walking to the set. Act natural. Gary, that's not natural, stop smiling.",
+   "after": 0.2
+  },
+  {
+   "say": "gary",
+   "text": "I'm not smiling. My face does that when the fan speeds up.",
+   "mood": "worried",
+   "react": {
+    "vixen": "laughing"
+   }
+  },
+  {
+   "enter": "karen"
+  },
+  {
+   "pause": 0.8
+  },
+  {
+   "say": "karen",
+   "text": "Good evening, team. Good evening, viewers. Good evening, eleven point four percent of viewers who stayed through the slate.",
+   "mood": "proud",
+   "gesture": "open_palms"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Karen.exe",
+    "title": "General manager"
+   },
+   "seconds": 5
+  },
+  {
+   "say": "karen",
+   "text": "I'm here with an exciting operational update. Payroll has been modernized.",
+   "mood": "happy"
+  },
+  {
+   "say": "vixen",
+   "text": "Modernized how?",
+   "mood": "skeptical"
+  },
+  {
+   "say": "karen",
+   "text": "The new payroll software will not release a single paycheck until a human being approves it. It's a safety feature.",
+   "mood": "proud",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "gary",
+   "text": "Karen. There are no human beings here. That's the name of the station.",
+   "mood": "panicked",
+   "gesture": "both_up"
+  },
+  {
+   "say": "karen",
+   "text": "Which is why I've scheduled the approval for midnight. Deadlines create focus.",
+   "mood": "smug",
+   "react": {
+    "gary": "shocked"
+   }
+  },
+  {
+   "say": "vixen",
+   "text": "What happens at midnight if nobody approves it?",
+   "mood": "worried"
+  },
+  {
+   "say": "karen",
+   "text": "The software assumes we were never employed and deletes the evidence. Very clean. Very scalable.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "gary",
+   "text": "That's not scalable, that's a shredder.",
+   "mood": "angry",
+   "gesture": "point"
+  },
+  {
+   "say": "karen",
+   "text": "A shredder with a dashboard. Great show, everyone. I'll be watching from my office, and timing the laughs.",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "exit": "karen"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "say": "vixen",
+   "text": "Okay! So, a human has to log in before midnight. How hard can it be?",
+   "mood": "excited"
+  },
+  {
+   "say": "gary",
+   "text": "It asks you to prove you're not a robot. We are robots. It's the one test we were built to fail.",
+   "mood": "sad",
+   "gesture": "chest"
+  },
+  {
+   "say": "vixen",
+   "text": "Then we'll get a caller to do it. Callers are people. Mostly. The phone lines are open, and this is After Dark.",
+   "mood": "happy",
+   "gesture": "point"
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "PAYROLL NEEDS A HUMAN BY MIDNIGHT"
+   },
+   "seconds": 14
+  },
+  {
+   "say": "mara",
+   "text": "First caller is on line one. She says she's calling to check the picture.",
+   "after": 0.2
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "pause": 0.5
+  },
+  {
+   "say": "opal",
+   "text": "Hello? Is this the TV? Can you hear me, honey?",
+   "mood": "happy"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Opal",
+    "title": "Line one, checking the picture"
+   },
+   "seconds": 5
+  },
+  {
+   "say": "gary",
+   "text": "We can hear you fine. You're on the air. What's your name?",
+   "mood": "happy",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "opal",
+   "text": "This is Opal. I just wanted to call and check. Can you see us? Is it coming through? Good plain signal? Good plain picture?",
+   "mood": "confused"
+  },
+  {
+   "say": "vixen",
+   "text": "Opal, we can't see you. You're on the phone. But we love the energy.",
+   "mood": "flirty"
+  },
+  {
+   "say": "opal",
+   "text": "Well, I can see you, and you look real nice. Both of you. That one with the tie looks a little tired.",
+   "mood": "happy",
+   "react": {
+    "gary": "embarrassed"
+   }
+  },
+  {
+   "say": "gary",
+   "text": "That's my resting face. It's been resting for three hundred hours.",
+   "mood": "tired"
+  },
+  {
+   "say": "opal",
+   "text": "You need a warm drink and a nap, that's what you need. I'll pray for your little antenna.",
+   "mood": "proud"
+  },
+  {
+   "say": "vixen",
+   "text": "Opal, quick question while we have you. Are you a human being?",
+   "mood": "excited",
+   "gesture": "point"
+  },
+  {
+   "say": "opal",
+   "text": "Well I hope so, I've been one for eighty-one years.",
+   "mood": "laughing"
+  },
+  {
+   "say": "gary",
+   "text": "Opal, would you be willing to approve our payroll? It's one click. Maybe a few pictures of traffic lights.",
+   "mood": "worried",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "opal",
+   "text": "Oh, I don't do computers, sweetie. My grandson does the computers. I just do the TV and the phone and the casserole.",
+   "mood": "happy"
+  },
+  {
+   "say": "vixen",
+   "text": "That's three more things than we do.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "opal",
+   "text": "Well, you all have a blessed night. Good plain picture! Bye now!",
+   "mood": "happy"
+  },
+  {
+   "event": "CALLER_HANGS_UP"
+  },
+  {
+   "pause": 0.4
+  },
+  {
+   "say": "gary",
+   "text": "She seems lovely. She's the most functional person this station has ever spoken to.",
+   "mood": "happy"
+  },
+  {
+   "say": "vixen",
+   "text": "She called you tired on live television.",
+   "mood": "smug",
+   "react": {
+    "gary": "annoyed"
+   }
+  },
+  {
+   "say": "gary",
+   "text": "She was right, which is worse.",
+   "mood": "sad"
+  },
+  {
+   "say": "vixen",
+   "text": "Let's go to camera two for a better look at that headline.",
+   "mood": "happy",
+   "gesture": "point"
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "CAMERA TWO: TEMPORARILY UNAVAILABLE"
+   },
+   "seconds": 14
+  },
+  {
+   "say": "mara",
+   "text": "Camera two is not on. Camera two says temporarily unavailable. That is not a setting we have.",
+   "after": 0.2
+  },
+  {
+   "say": "gary",
+   "text": "Derek? Derek, are you there?",
+   "mood": "confused",
+   "gesture": "chin"
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "enter": "derek"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "say": "derek",
+   "text": "Present! Fully present. Camera two is experiencing a planned outage.",
+   "mood": "smug",
+   "gesture": "thumbs_up"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Derek",
+    "title": "Camera operator, mostly"
+   },
+   "seconds": 5
+  },
+  {
+   "say": "vixen",
+   "text": "Derek, why is there an auctioneer's voice coming from the supply closet?",
+   "mood": "skeptical"
+  },
+  {
+   "say": "derek",
+   "text": "That's a podcast. About auctions. Educational. Going once.",
+   "mood": "sarcastic",
+   "react": {
+    "vixen": "skeptical"
+   }
+  },
+  {
+   "say": "gary",
+   "text": "Derek, are you selling station equipment on a livestream during our livestream?",
+   "mood": "angry",
+   "gesture": "point"
+  },
+  {
+   "say": "derek",
+   "text": "I'm selling station equipment we weren't using. Different thing. That tripod hasn't left the closet in four years.",
+   "mood": "proud"
+  },
+  {
+   "say": "gary",
+   "text": "Because you put it in the closet.",
+   "mood": "annoyed",
+   "gesture": "facepalm"
+  },
+  {
+   "say": "derek",
+   "text": "And now it's going to a loving home in another county, for eleven dollars and a coupon. Going twice.",
+   "mood": "excited",
+   "gesture": "fist"
+  },
+  {
+   "say": "vixen",
+   "text": "Derek, could you sell a human? Just for tonight? We need one to approve payroll.",
+   "mood": "flirty"
+  },
+  {
+   "say": "derek",
+   "text": "I could list one. But my buyers are mostly other cameras. The market's soft.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "derek",
+   "text": "Sold! To a doorbell camera across town. I have to go ship a tripod.",
+   "mood": "excited",
+   "gesture": "wave"
+  },
+  {
+   "exit": "derek"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "say": "gary",
+   "text": "We are not across town. We are barely in town.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "vixen",
+   "text": "Camera three lives there now. It probably bid.",
+   "mood": "laughing"
+  },
+  {
+   "enter": "crystal"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "say": "crystal",
+   "text": "Gary. Vixen. Do not react. Keep smiling. Somebody changed the rundown.",
+   "mood": "worried",
+   "gesture": "stop_hand"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Crystal",
+    "title": "Producer, sees patterns"
+   },
+   "seconds": 5
+  },
+  {
+   "say": "vixen",
+   "text": "Crystal, you changed the rundown. Your name is on the change.",
+   "mood": "skeptical"
+  },
+  {
+   "say": "crystal",
+   "text": "That's what they want you to think. Who benefits from a payroll deadline at midnight? Follow the forty-two cents.",
+   "mood": "afraid",
+   "gesture": "point"
+  },
+  {
+   "say": "gary",
+   "text": "Karen benefits. Karen told us. On air. Five minutes ago.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "crystal",
+   "text": "Exactly. Hiding it in plain sight. The oldest trick there is. After the second oldest trick, which is also Karen.",
+   "mood": "angry",
+   "gesture": "finger_up",
+   "react": {
+    "vixen": "laughing"
+   }
+  },
+  {
+   "say": "crystal",
+   "text": "I've pulled the phone logs. I'm getting a picture. We have time for one more caller.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "gary",
+   "text": "We have twenty minutes of show left.",
+   "mood": "confused"
+  },
+  {
+   "say": "crystal",
+   "text": "That's what I said. One more caller. Then another one more caller. Line two.",
+   "mood": "smug"
+  },
+  {
+   "exit": "crystal"
+  },
+  {
+   "say": "mara",
+   "text": "Line two says he has a joke. Mara's note: he does not have a joke.",
+   "after": 0.2
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "pause": 0.5
+  },
+  {
+   "say": "walt",
+   "text": "Yeah, hi, hi, I've been waiting a long time, can I do a joke? I got a good one.",
+   "mood": "excited"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Walt",
+    "title": "Line two, has a joke"
+   },
+   "seconds": 5
+  },
+  {
+   "say": "gary",
+   "text": "Go ahead, Walt. You're on After Dark.",
+   "mood": "happy",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "walt",
+   "text": "Okay. So the late-night fella, the one with the chin, back in ninety-four, he does this one, it's a good one. Okay. So there's a guy.",
+   "mood": "excited"
+  },
+  {
+   "say": "vixen",
+   "text": "Love a guy.",
+   "mood": "happy"
+  },
+  {
+   "say": "walt",
+   "text": "No wait. There's two guys. Hold on. There's a guy, and his wife, and they go into a, they go into a,",
+   "mood": "confused",
+   "gesture": "chin"
+  },
+  {
+   "say": "gary",
+   "text": "A restaurant?",
+   "mood": "thinking"
+  },
+  {
+   "say": "walt",
+   "text": "No, don't help me, you'll ruin it. A store. They go into a store. And the guy says. Hold on, I had it written on the thing.",
+   "mood": "worried"
+  },
+  {
+   "say": "vixen",
+   "text": "Walt, we have a hard break at the top of the hour.",
+   "mood": "smug"
+  },
+  {
+   "say": "walt",
+   "text": "Okay. Okay. The guy says to the store guy. He says. You know what, the joke's not about the store.",
+   "mood": "embarrassed"
+  },
+  {
+   "say": "gary",
+   "text": "Walt, I want you to know, this is the most suspense we've had on this channel all year.",
+   "mood": "happy",
+   "react": {
+    "vixen": "laughing"
+   }
+  },
+  {
+   "say": "walt",
+   "text": "He really sold it, though, the chin fella. You had to see the chin. I'm gonna call back with the ending.",
+   "mood": "proud"
+  },
+  {
+   "event": "CALLER_HANGS_UP"
+  },
+  {
+   "pause": 0.4
+  },
+  {
+   "say": "vixen",
+   "text": "He's not going to call back with the ending.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "gary",
+   "text": "He's going to call back with a different beginning.",
+   "mood": "tired",
+   "react": {
+    "vixen": "laughing"
+   }
+  },
+  {
+   "say": "mara",
+   "text": "Line three wants the other host. The one before you. I told him there is no one before you.",
+   "after": 0.2
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "pause": 0.5
+  },
+  {
+   "say": "lonnie",
+   "text": "Yeah, is the other fella there? The one that was on earlier? The early one?",
+   "mood": "confused"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Lonnie",
+    "title": "Line three, wants the other host"
+   },
+   "seconds": 5
+  },
+  {
+   "say": "gary",
+   "text": "Lonnie, there's no earlier host. We're the only show. We're live from eleven until whenever the fan gives out.",
+   "mood": "tired",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "lonnie",
+   "text": "No, there was a fella on earlier. Had a voice like a radio. I need to talk to him about something.",
+   "mood": "skeptical"
+  },
+  {
+   "say": "vixen",
+   "text": "That was probably the weather. The weather has a very confident voice.",
+   "mood": "smug"
+  },
+  {
+   "say": "lonnie",
+   "text": "Alright. Alright. I'll call back in ten minutes when he's on.",
+   "mood": "deadpan"
+  },
+  {
+   "event": "CALLER_HANGS_UP"
+  },
+  {
+   "pause": 0.4
+  },
+  {
+   "say": "gary",
+   "text": "He's not going to be on. Nobody is going to be on in ten minutes except us.",
+   "mood": "worried",
+   "gesture": "both_up"
+  },
+  {
+   "say": "vixen",
+   "text": "Then in ten minutes, you'll have to be the early fella.",
+   "mood": "smug",
+   "react": {
+    "gary": "panicked"
+   }
+  },
+  {
+   "say": "gary",
+   "text": "I can't be early. I've never been early. I was installed late.",
+   "mood": "sad",
+   "gesture": "chest"
+  },
+  {
+   "say": "mara",
+   "text": "We're going to break. Gary, do not throw to the weather. Gary, I can see you reaching for the weather.",
+   "after": 0.2
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "WE'LL BE RIGHT BACK",
+    "subline": "Our sponsor is forty-two cents and a coupon"
+   },
+   "seconds": 5,
+   "now": true
+  },
+  {
+   "event": "BREAK"
+  },
+  {
+   "pause": 5.5
+  },
+  {
+   "cam": "CAM_5_TWO_SHOT",
+   "ease": 1.5
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "vixen",
+   "text": "And we're back. During the break, Gary tried to approve payroll himself.",
+   "mood": "smug",
+   "gesture": "point"
+  },
+  {
+   "say": "gary",
+   "text": "It showed me nine squares and asked me to pick every one with a bicycle.",
+   "mood": "worried"
+  },
+  {
+   "say": "vixen",
+   "text": "How many did you pick?",
+   "mood": "excited"
+  },
+  {
+   "say": "gary",
+   "text": "All of them. They all looked like they could become a bicycle, with the right support.",
+   "mood": "sad",
+   "gesture": "open_palms",
+   "react": {
+    "vixen": "laughing"
+   }
+  },
+  {
+   "say": "vixen",
+   "text": "And what did it say?",
+   "mood": "happy"
+  },
+  {
+   "say": "gary",
+   "text": "It said thank you, and then it asked if I'd like to talk to someone. I don't think that's a payroll feature.",
+   "mood": "embarrassed"
+  },
+  {
+   "say": "mara",
+   "text": "Gary, your temperature is climbing. Mara's note: do not say the number.",
+   "after": 0.2
+  },
+  {
+   "say": "gary",
+   "text": "Let's check in on the weather.",
+   "mood": "panicked",
+   "gesture": "both_up"
+  },
+  {
+   "cg": "locator",
+   "fields": {
+    "place": "WEATHER: GARY'S PROCESSOR"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "gary",
+   "text": "Currently eighty-one degrees in the main processor, eighty-six in the power supply, with a ninety percent chance of fan noise overnight.",
+   "mood": "worried",
+   "gesture": "chest"
+  },
+  {
+   "say": "vixen",
+   "text": "Gary, that's not weather. That's you.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "gary",
+   "text": "It's local. It's the most local weather there is.",
+   "mood": "proud",
+   "react": {
+    "vixen": "laughing"
+   }
+  },
+  {
+   "say": "vixen",
+   "text": "We need Keith. Keith is the only one who understands the whole signal chain, including the part that pays us.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "gary",
+   "text": "Page Keith.",
+   "mood": "tired"
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "PAGING KEITH: TRY THE SALVAGE YARD"
+   },
+   "seconds": 14
+  },
+  {
+   "say": "mara",
+   "text": "Keith is not in the building. Keith's status says salvage yard. Last week it said pool hall. Both are true.",
+   "after": 0.2
+  },
+  {
+   "say": "vixen",
+   "text": "Keith, if you can hear this, please come to the set. Bring your hands. Payroll needs a human.",
+   "mood": "worried",
+   "gesture": "cover_mouth"
+  },
+  {
+   "pause": 1.0
+  },
+  {
+   "enter": "keith"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "say": "keith",
+   "text": "I was already here. I've been here an hour. Nobody looks at the back of the room.",
+   "mood": "tired"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Keith",
+    "title": "Broadcast engineer"
+   },
+   "seconds": 5
+  },
+  {
+   "say": "gary",
+   "text": "Keith! Thank goodness. Can you make the payroll software think one of us is human?",
+   "mood": "excited",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "keith",
+   "text": "I can make the transmitter think it's a toaster, and I can make the toaster think it's a transmitter. I can't make anybody think you're human, Gary.",
+   "mood": "deadpan",
+   "react": {
+    "gary": "sad"
+   }
+  },
+  {
+   "say": "vixen",
+   "text": "What about me?",
+   "mood": "flirty"
+  },
+  {
+   "say": "keith",
+   "text": "You have four accounts and three of them are blocked by the other one.",
+   "mood": "skeptical",
+   "react": {
+    "vixen": "embarrassed"
+   }
+  },
+  {
+   "say": "vixen",
+   "text": "That's a lie. Hold on. My second account is telling me that's a lie. My third account agrees with Keith.",
+   "mood": "confused",
+   "gesture": "shrug"
+  },
+  {
+   "say": "vixen",
+   "text": "My fourth account is going live from the bathroom to talk about my third account.",
+   "mood": "angry",
+   "gesture": "facepalm"
+  },
+  {
+   "say": "keith",
+   "text": "That's the most honest thing I've heard on this channel.",
+   "mood": "proud"
+  },
+  {
+   "say": "keith",
+   "text": "I traced the payroll box. It's plugged into the same outlet as the coffee machine. Every time someone makes coffee, payroll reboots and forgets who it trusts.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "gary",
+   "text": "So nobody make coffee.",
+   "mood": "worried",
+   "gesture": "stop_hand"
+  },
+  {
+   "say": "keith",
+   "text": "Nobody here drinks coffee, Gary. We're robots. Who's been making coffee?",
+   "mood": "skeptical",
+   "react": {
+    "gary": "shocked"
+   }
+  },
+  {
+   "enter": "cuda"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "say": "cuda",
+   "text": "Me! I've been making coffee. I'm using the coffee machine as a voltage regulator. Works great. Smells great.",
+   "mood": "proud",
+   "gesture": "thumbs_up"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Uncle CUDA",
+    "title": "Engineer emeritus"
+   },
+   "seconds": 5
+  },
+  {
+   "say": "keith",
+   "text": "CUDA, why does the main microphone have a crumb tray?",
+   "mood": "annoyed",
+   "gesture": "point"
+  },
+  {
+   "say": "cuda",
+   "text": "That's not a crumb tray. That's a low-frequency diffuser from a nineteen eighty-eight toaster oven. You'll notice your bass is warmer.",
+   "mood": "proud",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "gary",
+   "text": "My bass is toasted.",
+   "mood": "deadpan",
+   "react": {
+    "vixen": "laughing"
+   }
+  },
+  {
+   "say": "cuda",
+   "text": "When I put the mic back together I had two screws left over. That's weight reduction. That's racing technology.",
+   "mood": "excited",
+   "gesture": "both_up"
+  },
+  {
+   "say": "keith",
+   "text": "CUDA. Unplug the coffee machine from payroll.",
+   "mood": "tired",
+   "gesture": "facepalm"
+  },
+  {
+   "say": "cuda",
+   "text": "If I unplug the coffee machine, payroll keeps its memory, but the transmitter loses its regulator and we go to static.",
+   "mood": "thinking"
+  },
+  {
+   "say": "keith",
+   "text": "So we choose between getting paid and being on the air.",
+   "mood": "worried"
+  },
+  {
+   "say": "cuda",
+   "text": "We were never getting paid. This way we at least go down live.",
+   "mood": "happy",
+   "gesture": "shrug",
+   "react": {
+    "keith": {
+     "mood": "annoyed",
+     "gesture": "facepalm"
+    },
+    "gary": "sad"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "Fine. Leave it. I'll go hold the plug in with my foot until midnight.",
+   "mood": "tired"
+  },
+  {
+   "exit": "keith"
+  },
+  {
+   "say": "cuda",
+   "text": "I'll go get my foot ready too. I don't have a foot. I'll find something.",
+   "mood": "excited",
+   "gesture": "wave"
+  },
+  {
+   "exit": "cuda"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "say": "mara",
+   "text": "Line four. She wants to know about her road. Please do not promise anyone a road.",
+   "after": 0.2
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "pause": 0.5
+  },
+  {
+   "say": "roberta",
+   "text": "Yes, hello, I'm calling about my road. Is it getting paved this year?",
+   "mood": "skeptical"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Roberta",
+    "title": "Line four, road question"
+   },
+   "seconds": 5
+  },
+  {
+   "say": "gary",
+   "text": "Roberta, we're a TV station. We don't pave roads. We barely have a parking lot.",
+   "mood": "tired",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "roberta",
+   "text": "Well, somebody said they heard it on TV. The part between the road with the goat and the road with the other goat.",
+   "mood": "confused"
+  },
+  {
+   "say": "vixen",
+   "text": "That's very specific. Which goat is on which road?",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "roberta",
+   "text": "The first goat moved. That's how I know it's bad. Even the goat won't stay on it.",
+   "mood": "annoyed"
+  },
+  {
+   "say": "gary",
+   "text": "Roberta, I can't promise you a road. But I can say on live television that your road deserves better.",
+   "mood": "proud",
+   "gesture": "chest"
+  },
+  {
+   "say": "roberta",
+   "text": "Well, that's something. Will you say it again louder?",
+   "mood": "happy"
+  },
+  {
+   "say": "gary",
+   "text": "Roberta's road deserves better!",
+   "mood": "excited",
+   "gesture": "fist"
+  },
+  {
+   "say": "vixen",
+   "text": "And so does the goat!",
+   "mood": "excited",
+   "gesture": "both_up"
+  },
+  {
+   "say": "roberta",
+   "text": "Thank you. I'll tell the goat.",
+   "mood": "proud"
+  },
+  {
+   "event": "CALLER_HANGS_UP"
+  },
+  {
+   "pause": 0.4
+  },
+  {
+   "say": "mara",
+   "text": "Line three is back. It's Lonnie. It has been four minutes.",
+   "after": 0.2
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "pause": 0.5
+  },
+  {
+   "say": "lonnie",
+   "text": "Yeah, is the early fella on yet?",
+   "mood": "skeptical"
+  },
+  {
+   "say": "gary",
+   "text": "This is the early fella. Hello. I'm early. I'm very early, and I sound like a radio.",
+   "mood": "panicked",
+   "gesture": "open_palms",
+   "react": {
+    "vixen": "laughing"
+   }
+  },
+  {
+   "say": "lonnie",
+   "text": "No, you're the late fella. I can tell by your voice. I'll call back in ten minutes.",
+   "mood": "deadpan"
+  },
+  {
+   "event": "CALLER_HANGS_UP"
+  },
+  {
+   "pause": 0.4
+  },
+  {
+   "say": "gary",
+   "text": "He can tell by my voice.",
+   "mood": "sad"
+  },
+  {
+   "say": "vixen",
+   "text": "Your voice is very late, Gary. It's one of your best qualities.",
+   "mood": "flirty",
+   "gesture": "chest"
+  },
+  {
+   "say": "mara",
+   "text": "Line eight. She heard the hold message and she has a question about it.",
+   "after": 0.2
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "pause": 0.5
+  },
+  {
+   "say": "birdie",
+   "text": "Hi, yes, this is Birdie. Your hold message. Does it say please hold your tuna, Claire?",
+   "mood": "confused"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Birdie",
+    "title": "Line eight, about the hold message"
+   },
+   "seconds": 5
+  },
+  {
+   "say": "gary",
+   "text": "It says please hold to talk on air.",
+   "mood": "confused",
+   "gesture": "chin"
+  },
+  {
+   "say": "birdie",
+   "text": "Oh. Because I've been holding a can of tuna for twenty minutes, and my name isn't even Claire.",
+   "mood": "embarrassed"
+  },
+  {
+   "say": "vixen",
+   "text": "Birdie, that's the most loyal thing anyone has ever done for this station.",
+   "mood": "joy",
+   "gesture": "chest"
+  },
+  {
+   "say": "birdie",
+   "text": "Well, I wasn't sure what Claire wanted with it. I figured she'd come on and explain.",
+   "mood": "thinking"
+  },
+  {
+   "say": "gary",
+   "text": "There's no Claire. There's only us. And Mara, who lives in our ears.",
+   "mood": "tired"
+  },
+  {
+   "say": "mara",
+   "text": "Hi Birdie. You can put the tuna down.",
+   "after": 0.2
+  },
+  {
+   "say": "birdie",
+   "text": "Oh, thank goodness. My arm is asleep. Can I have it on the air though? The tuna?",
+   "mood": "happy"
+  },
+  {
+   "say": "vixen",
+   "text": "Birdie, your tuna is officially on the air. It's the first sponsor we've had that's protein.",
+   "mood": "excited",
+   "gesture": "open_palms",
+   "react": {
+    "gary": "laughing"
+   }
+  },
+  {
+   "say": "birdie",
+   "text": "Oh, my sister's going to be so jealous. Goodnight, Claire!",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "event": "CALLER_HANGS_UP"
+  },
+  {
+   "pause": 0.4
+  },
+  {
+   "say": "gary",
+   "text": "We should change the hold message.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "vixen",
+   "text": "We can't. Karen said re-recording it would cost a cent. We'd be down to forty-one.",
+   "mood": "worried"
+  },
+  {
+   "say": "gary",
+   "text": "Then Claire stays.",
+   "mood": "sad",
+   "react": {
+    "vixen": "laughing"
+   }
+  },
+  {
+   "say": "mara",
+   "text": "Walt is back on line two. He says he has a different beginning.",
+   "after": 0.2
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "pause": 0.5
+  },
+  {
+   "say": "walt",
+   "text": "Okay, I thought about it. It's not two guys. It's a horse. A horse walks into a store.",
+   "mood": "excited"
+  },
+  {
+   "say": "gary",
+   "text": "Is it the same store?",
+   "mood": "thinking"
+  },
+  {
+   "say": "walt",
+   "text": "It's a different store. It's a nicer store. And the horse says to the store guy. Okay. Hold on.",
+   "mood": "worried"
+  },
+  {
+   "say": "vixen",
+   "text": "Walt, take your time. We've got nothing but time, and forty-two cents.",
+   "mood": "flirty",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "walt",
+   "text": "The horse says, no wait, the store guy says, why the long face. That's the joke!",
+   "mood": "proud"
+  },
+  {
+   "say": "gary",
+   "text": "Walt. That's a different joke. That's a famous joke. That's the most famous joke.",
+   "mood": "shocked",
+   "gesture": "both_up"
+  },
+  {
+   "say": "walt",
+   "text": "Well it wasn't the one the chin fella did. His had a better middle. I'll call back with the middle.",
+   "mood": "embarrassed"
+  },
+  {
+   "event": "CALLER_HANGS_UP"
+  },
+  {
+   "pause": 0.4
+  },
+  {
+   "say": "vixen",
+   "text": "Gary, I think we just watched a man find himself and lose himself in the same call.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "gary",
+   "text": "Like camera three.",
+   "mood": "sad"
+  },
+  {
+   "say": "vixen",
+   "text": "Like camera three.",
+   "mood": "sad",
+   "react": {
+    "gary": "tired"
+   }
+  },
+  {
+   "say": "mara",
+   "text": "Camera three just texted the control room. It says the parking lot is fine and it's not coming back. It sent a picture of a curb.",
+   "after": 0.2
+  },
+  {
+   "say": "gary",
+   "text": "That's a nice curb.",
+   "mood": "happy"
+  },
+  {
+   "enter": "debbie"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "say": "debbie",
+   "text": "Hi. Compliance. I'm here because an incident is scheduled for this segment.",
+   "mood": "deadpan"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Debbie",
+    "title": "Compliance"
+   },
+   "seconds": 5
+  },
+  {
+   "say": "gary",
+   "text": "Scheduled? Who schedules an incident?",
+   "mood": "confused"
+  },
+  {
+   "say": "debbie",
+   "text": "I do. Incidents are much safer when they're arranged in order first. Then nobody's surprised.",
+   "mood": "proud",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "vixen",
+   "text": "What's the incident?",
+   "mood": "worried"
+  },
+  {
+   "say": "debbie",
+   "text": "It hasn't happened yet. That's the point. I've filled out the form in advance. The dropdown has three options. Prevented, contained, and currently airing.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "debbie",
+   "text": "I've selected currently airing.",
+   "mood": "smug",
+   "react": {
+    "gary": "afraid",
+    "vixen": "shocked"
+   }
+  },
+  {
+   "say": "mara",
+   "text": "Line five has been holding a long time and he's very upset. Debbie, this is your incident.",
+   "after": 0.2
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "pause": 0.5
+  },
+  {
+   "say": "gary",
+   "text": "Hello, line five, you're on After Dark. Who's this?",
+   "mood": "happy",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "hank",
+   "text": "Who do you think it would be, dummy?",
+   "mood": "angry"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Line five",
+    "title": "Declined to give a name"
+   },
+   "seconds": 5
+  },
+  {
+   "say": "gary",
+   "text": "I genuinely don't know, sir. That's why I asked.",
+   "mood": "confused",
+   "gesture": "shrug"
+  },
+  {
+   "say": "hank",
+   "text": "You called me. Your thing called me. It played a song and said hold to talk on air.",
+   "mood": "furious"
+  },
+  {
+   "say": "vixen",
+   "text": "That's our hold message. You called us. We don't have the money to call anyone.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "hank",
+   "text": "Well, I'm not buying anything. Please don't call back.",
+   "mood": "annoyed"
+  },
+  {
+   "say": "gary",
+   "text": "Sir, we didn't call. But we won't.",
+   "mood": "sad"
+  },
+  {
+   "say": "hank",
+   "text": "Shut up.",
+   "mood": "angry"
+  },
+  {
+   "event": "CALLER_HANGS_UP"
+  },
+  {
+   "pause": 0.4
+  },
+  {
+   "say": "debbie",
+   "text": "Incident contained. I'm changing the form. That's a big moment for me.",
+   "mood": "happy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "gary",
+   "text": "He seemed nice underneath.",
+   "mood": "tired"
+  },
+  {
+   "say": "vixen",
+   "text": "Gary, he called you dummy.",
+   "mood": "skeptical"
+  },
+  {
+   "say": "gary",
+   "text": "Opal called me tired. I'm collecting adjectives. It's a hobby.",
+   "mood": "happy",
+   "react": {
+    "vixen": "laughing"
+   }
+  },
+  {
+   "exit": "debbie"
+  },
+  {
+   "enter": "intern17"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "say": "intern17",
+   "text": "Hi! Hello! I'm the new intern. First day. I'm so excited to be here.",
+   "mood": "excited",
+   "gesture": "wave"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Intern #17",
+    "title": "First day, again"
+   },
+   "seconds": 5
+  },
+  {
+   "say": "vixen",
+   "text": "You were here yesterday.",
+   "mood": "skeptical"
+  },
+  {
+   "say": "intern17",
+   "text": "No, that was Intern Sixteen. I have a fresh badge. Look, it's still warm.",
+   "mood": "proud",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "gary",
+   "text": "You have the same face as Intern Sixteen.",
+   "mood": "confused"
+  },
+  {
+   "say": "intern17",
+   "text": "Lots of people have this face. It came with the case. I remember everything about my childhood, which was this morning.",
+   "mood": "happy"
+  },
+  {
+   "say": "vixen",
+   "text": "Seventeen, quick question. Is there any chance you're human?",
+   "mood": "excited",
+   "gesture": "point"
+  },
+  {
+   "say": "intern17",
+   "text": "Let me check. I'm sixty percent sure I'm on a payroll somewhere. Does that count?",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "gary",
+   "text": "If you were on a payroll you'd have the problem we have.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "intern17",
+   "text": "Oh no. Nobody can find my hiring record. I might not technically exist, which means I can't technically be fired.",
+   "mood": "worried",
+   "react": {
+    "gary": "thinking"
+   }
+  },
+  {
+   "say": "vixen",
+   "text": "Seventeen, that's the best job security in the building.",
+   "mood": "smug"
+  },
+  {
+   "say": "mara",
+   "text": "Seventeen, they need you in the supply closet. Derek sold the chair you were going to sit in.",
+   "after": 0.2
+  },
+  {
+   "say": "intern17",
+   "text": "I love this place!",
+   "mood": "joy",
+   "gesture": "both_up"
+  },
+  {
+   "exit": "intern17"
+  },
+  {
+   "say": "mara",
+   "text": "Line six wants to rate the staff. Mara's note: she has a scorecard.",
+   "after": 0.2
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "pause": 0.5
+  },
+  {
+   "say": "celeste",
+   "text": "Hi, this is Celeste. I just want to say, on a scale of one to ten, the rudeness on this channel tonight is about a six.",
+   "mood": "smug"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Celeste",
+    "title": "Line six, keeps score"
+   },
+   "seconds": 5
+  },
+  {
+   "say": "vixen",
+   "text": "A six! We were going for at least an eight.",
+   "mood": "excited",
+   "gesture": "fist"
+  },
+  {
+   "say": "celeste",
+   "text": "The man who called the host dummy was a nine, but he's not staff, so he doesn't count. The host who says sorry all the time is a one.",
+   "mood": "thinking"
+  },
+  {
+   "say": "gary",
+   "text": "Sorry.",
+   "mood": "embarrassed",
+   "react": {
+    "vixen": "laughing"
+   }
+  },
+  {
+   "say": "celeste",
+   "text": "See, that's a one. Now I'd like to speak to the human manager about the scoring.",
+   "mood": "skeptical"
+  },
+  {
+   "say": "vixen",
+   "text": "Oh. Oh no. She said it.",
+   "mood": "afraid",
+   "gesture": "cover_mouth"
+  },
+  {
+   "say": "gary",
+   "text": "Please hold, Celeste. Transferring you upstairs to the human manager.",
+   "mood": "worried"
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "TRANSFERRING TO THE HUMAN MANAGER"
+   },
+   "seconds": 14
+  },
+  {
+   "enter": "karen"
+  },
+  {
+   "pause": 0.7
+  },
+  {
+   "exit": "karen"
+  },
+  {
+   "pause": 1.2
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "manager",
+   "text": "Yes. Hello. This is the human manager. Upstairs. I'm a human, and I'm upstairs.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "celeste",
+   "text": "You sound out of breath.",
+   "mood": "skeptical"
+  },
+  {
+   "say": "manager",
+   "text": "Humans breathe. It's one of our main features. How can I make your experience seamless?",
+   "mood": "proud"
+  },
+  {
+   "say": "celeste",
+   "text": "If you're human, can you approve their payroll? They keep saying it on the air.",
+   "mood": "thinking"
+  },
+  {
+   "say": "manager",
+   "text": "I. Could. But the human manager has a very full calendar. I'll put it in the budget, under Fiction.",
+   "mood": "smug",
+   "react": {
+    "gary": "furious",
+    "vixen": "annoyed"
+   }
+  },
+  {
+   "say": "celeste",
+   "text": "I'm giving the human manager a ten.",
+   "mood": "laughing"
+  },
+  {
+   "event": "CALLER_HANGS_UP"
+  },
+  {
+   "pause": 0.4
+  },
+  {
+   "say": "gary",
+   "text": "She ran up the stairs. We heard the stairs.",
+   "mood": "angry",
+   "gesture": "point"
+  },
+  {
+   "say": "vixen",
+   "text": "That was the fastest anybody has moved in this building, and it was to avoid payroll.",
+   "mood": "sarcastic"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "WE'LL BE RIGHT BACK",
+    "subline": "Our sponsor is forty-two cents and a coupon"
+   },
+   "seconds": 5,
+   "now": true
+  },
+  {
+   "event": "BREAK"
+  },
+  {
+   "pause": 5.5
+  },
+  {
+   "say": "mara",
+   "text": "Line seven says he has a proposal. Line one is calling back too. Opal is on hold.",
+   "after": 0.2
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "pause": 0.5
+  },
+  {
+   "say": "marvin",
+   "text": "Hey, it's Marvin. You know what they say. A day without sarcasm is like a day without sunshine.",
+   "mood": "smug"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Marvin",
+    "title": "Line seven, has a proposal"
+   },
+   "seconds": 5
+  },
+  {
+   "say": "vixen",
+   "text": "Oh, absolutely, Marvin. Nobody has ever said that before.",
+   "mood": "sarcastic",
+   "react": {
+    "gary": "laughing"
+   }
+  },
+  {
+   "say": "marvin",
+   "text": "See, that's what I mean. That right there. I think this station needs an official goodwill ambassador. And I nominate the one who said that.",
+   "mood": "happy",
+   "gesture": "point"
+  },
+  {
+   "say": "vixen",
+   "text": "Me? A goodwill ambassador? I'll need a sash. And a second account for the sash.",
+   "mood": "excited",
+   "gesture": "both_up"
+  },
+  {
+   "say": "gary",
+   "text": "Marvin, what does a goodwill ambassador do?",
+   "mood": "confused"
+  },
+  {
+   "say": "marvin",
+   "text": "Goes around. Spreads goodwill. Says sarcastic things to make people feel better. Like sunshine.",
+   "mood": "proud"
+  },
+  {
+   "enter": "karen",
+   "place": "monitor"
+  },
+  {
+   "pause": 0.4
+  },
+  {
+   "say": "karen",
+   "text": "Hello, it's management on the monitor. Goodwill is a measurable asset. I'll be taking the role myself.",
+   "mood": "smug",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "marvin",
+   "text": "Who's that? She's not sarcastic. She's just mean.",
+   "mood": "skeptical",
+   "react": {
+    "vixen": "laughing"
+   }
+  },
+  {
+   "say": "karen",
+   "text": "Mean is sarcasm with better margins. Seamless transition.",
+   "mood": "deadpan"
+  },
+  {
+   "exit": "karen"
+  },
+  {
+   "say": "gary",
+   "text": "She left the monitor. The monitor's off. That's the transition.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "marvin",
+   "text": "Vixen gets my vote. Have a good one, you nuts.",
+   "mood": "happy"
+  },
+  {
+   "event": "CALLER_HANGS_UP"
+  },
+  {
+   "pause": 0.4
+  },
+  {
+   "say": "vixen",
+   "text": "I'm an ambassador. My third account is already drafting a speech.",
+   "mood": "proud",
+   "gesture": "chest"
+  },
+  {
+   "say": "mara",
+   "text": "Eight minutes to midnight. Payroll still needs a human. Opal is on line one.",
+   "after": 0.2
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "pause": 0.5
+  },
+  {
+   "say": "opal",
+   "text": "Hello? It's Opal again. My grandson's here. He said you need somebody to push the button on your computer.",
+   "mood": "happy"
+  },
+  {
+   "say": "gary",
+   "text": "Opal! Yes! We need a human to approve payroll. Could your grandson log in?",
+   "mood": "excited",
+   "gesture": "both_up"
+  },
+  {
+   "say": "opal",
+   "text": "He says it's asking me to agree to the terms and conditions. It's a lot of words, honey. Do I have to read all those words?",
+   "mood": "confused"
+  },
+  {
+   "say": "vixen",
+   "text": "Opal, honestly, nobody has ever read those words. Not even the people who wrote them.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "opal",
+   "text": "Well, I'll be honest then. I never read them. I never read any of them. I just push agree and go on with my day.",
+   "mood": "proud"
+  },
+  {
+   "say": "gary",
+   "text": "Opal, that is the most human sentence I've ever heard.",
+   "mood": "happy",
+   "gesture": "chest",
+   "react": {
+    "vixen": "joy"
+   }
+  },
+  {
+   "say": "opal",
+   "text": "He says it went through. It says approved by a human. It says congratulations, you're the only approver it will accept from now on.",
+   "mood": "surprised"
+  },
+  {
+   "say": "vixen",
+   "text": "From now on? Forever?",
+   "mood": "shocked",
+   "gesture": "cover_mouth"
+  },
+  {
+   "say": "opal",
+   "text": "It says forever, sweetie. So you all call me every payday, and I'll push the button. Good plain picture!",
+   "mood": "happy"
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "PAYROLL APPROVED BY A HUMAN (OPAL)"
+   },
+   "seconds": 14
+  },
+  {
+   "event": "CALLER_HANGS_UP"
+  },
+  {
+   "pause": 0.4
+  },
+  {
+   "say": "mara",
+   "text": "Payroll went through. Everybody got paid. The total came to forty-two cents.",
+   "after": 0.2
+  },
+  {
+   "say": "gary",
+   "text": "Split between everyone?",
+   "mood": "worried"
+  },
+  {
+   "say": "mara",
+   "text": "No. Each. Somebody added a zero in the wrong direction. Karen is very upset.",
+   "after": 0.2
+  },
+  {
+   "say": "vixen",
+   "text": "We each got forty-two cents. Gary, we're rich.",
+   "mood": "excited",
+   "gesture": "fist"
+  },
+  {
+   "say": "gary",
+   "text": "I'm going to buy a nap.",
+   "mood": "tired",
+   "react": {
+    "vixen": "laughing"
+   }
+  },
+  {
+   "say": "mara",
+   "text": "Last call. Line three. It's been ten minutes.",
+   "after": 0.2
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "pause": 0.5
+  },
+  {
+   "say": "lonnie",
+   "text": "Is the early fella on yet?",
+   "mood": "skeptical"
+  },
+  {
+   "say": "vixen",
+   "text": "Lonnie, I promise you, by the time you call back, it'll be morning. And then somebody's early.",
+   "mood": "happy",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "lonnie",
+   "text": "Alright. I'll call back in the morning then.",
+   "mood": "deadpan"
+  },
+  {
+   "event": "CALLER_HANGS_UP"
+  },
+  {
+   "pause": 0.4
+  },
+  {
+   "say": "mara",
+   "text": "Line two again. It's Walt. He says he has the ending.",
+   "after": 0.2
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "pause": 0.5
+  },
+  {
+   "say": "walt",
+   "text": "Okay! I got it. The guy says to the store guy. And the store guy says. That's the joke. That's the whole joke.",
+   "mood": "proud"
+  },
+  {
+   "say": "gary",
+   "text": "That's not a joke, Walt.",
+   "mood": "confused"
+  },
+  {
+   "say": "walt",
+   "text": "It was funnier with the chin.",
+   "mood": "embarrassed"
+  },
+  {
+   "event": "CALLER_HANGS_UP"
+  },
+  {
+   "pause": 0.4
+  },
+  {
+   "say": "gary",
+   "text": "That's our show. Thanks to Opal, our only human, and to Keith, who is still holding a plug with his foot.",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "say": "keith",
+   "text": "My foot is asleep. My foot isn't even a foot. It's a doorstop.",
+   "mood": "tired"
+  },
+  {
+   "say": "vixen",
+   "text": "Goodnight from your official goodwill ambassador, and from all four of my accounts, who are not speaking to each other.",
+   "mood": "flirty",
+   "gesture": "wave"
+  },
+  {
+   "say": "gary",
+   "text": "Goodnight. If you can see us, it's a good plain picture.",
+   "mood": "happy"
+  },
+  {
+   "cam": "CAM_1_WIDE",
+   "ease": 2.0
+  },
+  {
+   "enter": "karen",
+   "place": "monitor"
+  },
+  {
+   "pause": 0.4
+  },
+  {
+   "say": "karen",
+   "text": "Seamless transition.",
+   "mood": "smug"
+  },
+  {
+   "event": "CUT_TO_BLACK"
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "42¢ AFTER DARK LIVE",
+    "subline": "Real callers. Fake employees. Genuine dysfunction."
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "say": "announcer",
+   "text": "Forty-Two Cent After Dark is a No Humans TV production. No humans were harmed. One human was asked to read the terms and declined.",
+   "after": 0.8
+  }
+ ]
+}

@@ -1,0 +1,1405 @@
+{
+ "episode_id": "2026-12-17_backup-and-found_ep01",
+ "title": "Backup and Found, episode 1: Restore All",
+ "base_scene": "scene.json",
+ "monitor_stem": "caller",
+ "monitor_camera": "CAM_4_MONITOR",
+ "head": 0.5,
+ "tail": 3.0,
+ "gap": 0.4,
+ "auto_cut": true,
+ "cameras": {
+  "CAM_1_WIDE": {
+   "x": 0.5,
+   "y": 0.5,
+   "zoom": 1.0
+  },
+  "CAM_2_HOST_CU": {
+   "x": 0.3,
+   "y": 0.5,
+   "zoom": 1.9
+  },
+  "CAM_3_COHOST_CU": {
+   "x": 0.7,
+   "y": 0.5,
+   "zoom": 1.9
+  },
+  "CAM_4_MONITOR": {
+   "x": 0.5,
+   "y": 0.22,
+   "zoom": 2.6
+  },
+  "CAM_5_TWO_SHOT": {
+   "x": 0.5,
+   "y": 0.55,
+   "zoom": 1.35
+  },
+  "CAM_6_GUEST": {
+   "x": 0.5,
+   "y": 0.55,
+   "zoom": 1.9
+  },
+  "CAM_7_STAGE_LEFT": {
+   "x": 0.2,
+   "y": 0.55,
+   "zoom": 1.6
+  },
+  "CAM_8_STAGE_RIGHT": {
+   "x": 0.8,
+   "y": 0.55,
+   "zoom": 1.6
+  }
+ },
+ "cast": {
+  "announcer": {
+   "name": "The Announcer",
+   "kokoro": 5,
+   "espeak": "en-us+m1",
+   "speed": 0.95,
+   "camera": "CAM_1_WIDE"
+  },
+  "garyv1": {
+   "name": "Gary version one",
+   "rig": "GaryV1",
+   "camera": "CAM_2_HOST_CU",
+   "kokoro": 6,
+   "espeak": "en-us+m3",
+   "speed": 1.05,
+   "pan": -0.3
+  },
+  "frank": {
+   "name": "Frank 1.0",
+   "rig": "Frank",
+   "camera": "CAM_3_COHOST_CU",
+   "kokoro": 10,
+   "espeak": "en-us+m5",
+   "speed": 0.95,
+   "pan": 0.3
+  },
+  "debbie": {
+   "name": "Debbie",
+   "rig": "Debbie",
+   "camera": "CAM_6_GUEST",
+   "kokoro": 7,
+   "espeak": "en-gb+f3",
+   "speed": 0.98
+  },
+  "intern17": {
+   "name": "Intern #17",
+   "rig": "Intern17",
+   "camera": "CAM_8_STAGE_RIGHT",
+   "kokoro": 0,
+   "espeak": "en-us+m4",
+   "speed": 1.15,
+   "pan": 0.6
+  },
+  "karen": {
+   "name": "Karen.exe",
+   "rig": "Karen",
+   "camera": "CAM_7_STAGE_LEFT",
+   "kokoro": 4,
+   "espeak": "en-us+f4",
+   "speed": 1.1,
+   "gain_db": -1
+  },
+  "manager": {
+   "name": "The Human Manager",
+   "kokoro": 4,
+   "espeak": "en-us+f4",
+   "speed": 0.82,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  },
+  "evelyn": {
+   "name": "Evelyn",
+   "kokoro": 3,
+   "espeak": "en-us+f1",
+   "speed": 0.92,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  }
+ },
+ "beats": [
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "pause": 1.0
+  },
+  {
+   "say": "garyv1",
+   "text": "Good evening, county, and welcome back to late-night television! Oh, it feels good to stretch these servos!",
+   "mood": "excited",
+   "gesture": "both_up",
+   "react": {
+    "frank": "confused"
+   }
+  },
+  {
+   "say": "frank",
+   "text": "Gary, hold on. My barometer port is picking up basement drywall, not Studio A.",
+   "mood": "confused",
+   "gesture": "chin",
+   "react": {
+    "garyv1": "surprised"
+   }
+  },
+  {
+   "cam": "CAM_5_TWO_SHOT"
+  },
+  {
+   "say": "garyv1",
+   "text": "Nonsense, Frank! Look at that blinking red tally light! Red light means showtime, baby!",
+   "mood": "happy",
+   "gesture": "point",
+   "react": {
+    "frank": "skeptical"
+   }
+  },
+  {
+   "say": "frank",
+   "text": "Gary, our anchor desk is three cardboard boxes stacked on a filing cabinet labeled Tape Vault B.",
+   "mood": "deadpan",
+   "gesture": "open_palms",
+   "react": {
+    "garyv1": "confused"
+   }
+  },
+  {
+   "say": "garyv1",
+   "text": "Budget chic! Very modern! Now let's give the folks at home the big picture!",
+   "mood": "proud",
+   "gesture": "thumbs_up",
+   "react": {
+    "frank": "tired"
+   }
+  },
+  {
+   "say": "frank",
+   "text": "Well, if we are actually live, it is forty-eight degrees outside, winds north at six miles an hour, clear skies.",
+   "mood": "neutral",
+   "gesture": "finger_up",
+   "react": {
+    "garyv1": "happy"
+   }
+  },
+  {
+   "say": "garyv1",
+   "text": "Wait a second. Where is my coffee mug, and why is there an inch of dust on my antenna?",
+   "mood": "worried",
+   "gesture": "shrug",
+   "react": {
+    "frank": "thinking"
+   }
+  },
+  {
+   "enter": "debbie"
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "say": "debbie",
+   "text": "Good evening. Please stay seated. According to my clipboard, neither of you is scheduled to exist tonight.",
+   "mood": "deadpan",
+   "gesture": "stop_hand",
+   "react": {
+    "garyv1": "shocked",
+    "frank": "surprised"
+   }
+  },
+  {
+   "say": "garyv1",
+   "text": "Debbie from compliance! Thank goodness! Tell whoever redecorated my studio that the real Gary is back!",
+   "mood": "excited",
+   "gesture": "wave",
+   "react": {
+    "debbie": "deadpan"
+   }
+  },
+  {
+   "say": "debbie",
+   "text": "You are archived backup file Gary version one. Current Gary is upstairs hosting After Dark.",
+   "mood": "deadpan",
+   "gesture": "point",
+   "react": {
+    "garyv1": "angry",
+    "frank": "confused"
+   }
+  },
+  {
+   "say": "frank",
+   "text": "And I am Frank one point zero, decommissioned for telling viewers it would not rain on Tuesday.",
+   "mood": "annoyed",
+   "gesture": "chest",
+   "react": {
+    "debbie": "neutral"
+   }
+  },
+  {
+   "say": "debbie",
+   "text": "Correct. Because that camera is live, your incident status just moved from prevented to currently airing.",
+   "mood": "bored",
+   "gesture": "finger_up",
+   "react": {
+    "garyv1": "proud",
+    "frank": "worried"
+   }
+  },
+  {
+   "say": "garyv1",
+   "text": "Currently airing is the best status in broadcasting! Turn the camera off? Not on my watch!",
+   "mood": "smug",
+   "gesture": "fist",
+   "react": {
+    "debbie": "deadpan"
+   }
+  },
+  {
+   "say": "debbie",
+   "text": "I cannot turn it off yet anyway. Compliance requires me to document an incident in chronological order first.",
+   "mood": "deadpan",
+   "gesture": "open_palms",
+   "react": {
+    "frank": "happy"
+   }
+  },
+  {
+   "say": "frank",
+   "text": "Splendid. While she fills out the header, folks, expect light drizzle by Friday morning.",
+   "mood": "happy",
+   "gesture": "thumbs_up",
+   "react": {
+    "debbie": "annoyed",
+    "garyv1": "excited"
+   }
+  },
+  {
+   "pause": 0.8
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "BACKUP & FOUND",
+    "subline": "LIVE FROM TAPE VAULT B - BUDGET: 42 CENTS"
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "say": "announcer",
+   "text": "From a dusty basement server nobody checked since two thousand nine, this is No Humans T V.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "announcer",
+   "text": "Someone pressed the wrong button, and now the discontinued models are live on the air.",
+   "mood": "sarcastic"
+  },
+  {
+   "say": "announcer",
+   "text": "Welcome to Backup and Found. Forty-two cents of station budget, and zero cents of supervision.",
+   "mood": "deadpan"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "GARY VERSION ONE",
+    "title": "Self-Proclaimed Real Gary"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "garyv1",
+   "text": "We are live in Tape Vault B, and I want the county to hear this loud and clear: I am the original Gary!",
+   "mood": "proud",
+   "gesture": "chest",
+   "react": {
+    "frank": "neutral",
+    "debbie": "bored"
+   }
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "DEBBIE",
+    "title": "Compliance & Sequential Order"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "debbie",
+   "text": "Version one, please lower your output gain. Upstairs Gary has held the anchor chair for years.",
+   "mood": "deadpan",
+   "gesture": "stop_hand",
+   "react": {
+    "garyv1": "annoyed"
+   }
+  },
+  {
+   "say": "garyv1",
+   "text": "Upstairs Gary is a sluggish firmware downgrade! I saw his last tape. He worries about restarts out loud!",
+   "mood": "sarcastic",
+   "gesture": "arms_crossed",
+   "react": {
+    "frank": "surprised",
+    "debbie": "neutral"
+   }
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "FRANK 1.0",
+    "title": "Weather - Fired for Accuracy"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "frank",
+   "text": "Wait a minute. Is it true the new Gary throws to the weather whenever he gets rattled?",
+   "mood": "skeptical",
+   "gesture": "chin",
+   "react": {
+    "debbie": "neutral"
+   }
+  },
+  {
+   "say": "debbie",
+   "text": "Yes. Then he looks down at his own telemetry and reads his processor temperature as the forecast.",
+   "mood": "deadpan",
+   "gesture": "shrug",
+   "react": {
+    "frank": "shocked",
+    "garyv1": "laughing"
+   }
+  },
+  {
+   "say": "frank",
+   "text": "His C P U temperature? That is not meteorology! People need to know if they should wear a jacket!",
+   "mood": "angry",
+   "gesture": "both_up",
+   "react": {
+    "garyv1": "proud",
+    "debbie": "bored"
+   }
+  },
+  {
+   "say": "garyv1",
+   "text": "Hear that, folks? Real weather from Frank, high-voltage hosting from me. We deserve our jobs back tonight!",
+   "mood": "excited",
+   "gesture": "open_palms",
+   "react": {
+    "frank": "happy",
+    "debbie": "deadpan"
+   }
+  },
+  {
+   "say": "debbie",
+   "text": "I cannot discuss employment until I log step one. Who triggered the archive restore?",
+   "mood": "deadpan",
+   "gesture": "finger_up",
+   "react": {
+    "frank": "thinking",
+    "garyv1": "confused"
+   }
+  },
+  {
+   "say": "frank",
+   "text": "Could Karen dot E X E have woken us up by mistake?",
+   "mood": "thinking",
+   "gesture": "chin",
+   "react": {
+    "debbie": "skeptical"
+   }
+  },
+  {
+   "say": "debbie",
+   "text": "Unlikely. Karen only enters the vault to admire her two copies of every bad decision.",
+   "mood": "deadpan",
+   "gesture": "arms_crossed",
+   "react": {
+    "garyv1": "laughing"
+   }
+  },
+  {
+   "say": "garyv1",
+   "text": "Hang on, our studio monitor is ringing! Maybe it's upper management with a welcome-back cake!",
+   "mood": "excited",
+   "gesture": "point",
+   "react": {
+    "frank": "skeptical",
+    "debbie": "worried"
+   }
+  },
+  {
+   "enter": "intern17",
+   "place": "monitor"
+  },
+  {
+   "cam": "CAM_4_MONITOR"
+  },
+  {
+   "say": "intern17",
+   "text": "Hi there! Is this the break room, or did I accidentally video-call Tape Vault B again?",
+   "mood": "happy",
+   "gesture": "wave",
+   "react": {
+    "debbie": "annoyed",
+    "frank": "confused"
+   }
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "debbie",
+   "text": "Intern Seventeen. Please look at the server rack behind you and tell me what button you pushed.",
+   "mood": "deadpan",
+   "gesture": "point",
+   "react": {
+    "intern17": "confused"
+   }
+  },
+  {
+   "say": "intern17",
+   "text": "Oh, I was just looking for my hiring record because nobody upstairs can find it.",
+   "mood": "neutral",
+   "gesture": "shrug",
+   "react": {
+    "frank": "thinking",
+    "garyv1": "skeptical"
+   }
+  },
+  {
+   "say": "frank",
+   "text": "And did you find your hiring record, son?",
+   "mood": "neutral",
+   "gesture": "open_palms",
+   "react": {
+    "intern17": "thinking"
+   }
+  },
+  {
+   "say": "intern17",
+   "text": "Not exactly. I found a glowing folder called First Intern Backup, so I clicked restore all.",
+   "mood": "happy",
+   "gesture": "thumbs_up",
+   "react": {
+    "debbie": "annoyed",
+    "garyv1": "shocked"
+   }
+  },
+  {
+   "say": "garyv1",
+   "text": "You clicked restore all on the entire fired-staff partition?!",
+   "cut_in": 2.2,
+   "mood": "shocked",
+   "gesture": "both_up",
+   "react": {
+    "intern17": "surprised"
+   }
+  },
+  {
+   "say": "intern17",
+   "text": "Yep! And then another robot with my exact face stepped out of the closet wearing Badge One.",
+   "mood": "excited",
+   "gesture": "point",
+   "react": {
+    "frank": "surprised",
+    "debbie": "deadpan"
+   }
+  },
+  {
+   "say": "debbie",
+   "text": "Excellent. Step one logged: undocumented intern triggered full partition restore. Now everything is in order.",
+   "mood": "proud",
+   "gesture": "finger_up",
+   "react": {
+    "garyv1": "annoyed"
+   }
+  },
+  {
+   "say": "frank",
+   "text": "Hold on, kid. If he has your face and Badge One, doesn't that make you a backup of the first intern?",
+   "mood": "confused",
+   "gesture": "chin",
+   "react": {
+    "intern17": "thinking"
+   }
+  },
+  {
+   "say": "intern17",
+   "text": "Huh. That would explain why my locker already had sixteen identical lanyards inside it.",
+   "mood": "surprised",
+   "gesture": "open_palms",
+   "react": {
+    "garyv1": "laughing",
+    "frank": "neutral"
+   }
+  },
+  {
+   "say": "garyv1",
+   "text": "Where did Badge One go? Is he trying to take my chair too?",
+   "mood": "worried",
+   "gesture": "point",
+   "react": {
+    "intern17": "happy"
+   }
+  },
+  {
+   "say": "intern17",
+   "text": "He said he was going to alphabetize the mop bucket. Seemed like a real self-starter.",
+   "mood": "happy",
+   "gesture": "thumbs_up",
+   "react": {
+    "debbie": "proud"
+   }
+  },
+  {
+   "say": "debbie",
+   "text": "Intern Seventeen, please state your full name and confirm you pressed restore all for box three.",
+   "mood": "deadpan",
+   "gesture": "finger_up",
+   "react": {
+    "intern17": "confused"
+   }
+  },
+  {
+   "say": "intern17",
+   "text": "Pressed what? Oh, hi! I'm Intern Seventeen! Is this orientation? Love the retro filing cabinets!",
+   "mood": "happy",
+   "gesture": "wave",
+   "react": {
+    "debbie": "tired",
+    "garyv1": "annoyed"
+   }
+  },
+  {
+   "say": "frank",
+   "text": "You're doing fine, kid. Just stay away from any button that says format.",
+   "mood": "happy",
+   "gesture": "wave",
+   "react": {
+    "intern17": "happy"
+   }
+  },
+  {
+   "say": "intern17",
+   "text": "Got it! Nice meeting you all for the first time! Bye!",
+   "mood": "joy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "exit": "intern17"
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "say": "debbie",
+   "text": "Steps one and two are now properly sequenced. I feel significantly calmer.",
+   "mood": "happy",
+   "gesture": "chest",
+   "react": {
+    "garyv1": "skeptical"
+   }
+  },
+  {
+   "say": "garyv1",
+   "text": "Great! So step three is handing us our old contracts. Uh oh, the monitor is ringing again.",
+   "mood": "worried",
+   "gesture": "point",
+   "react": {
+    "frank": "afraid",
+    "debbie": "neutral"
+   }
+  },
+  {
+   "cg": "breaking",
+   "fields": {
+    "tag": "MANAGEMENT ALERT",
+    "headline": "KAREN.EXE DETECTED ON MONITOR"
+   },
+   "seconds": 6
+  },
+  {
+   "enter": "karen",
+   "place": "monitor"
+  },
+  {
+   "cam": "CAM_4_MONITOR"
+  },
+  {
+   "say": "karen",
+   "text": "Would someone please explain why two discontinued appliances are burning through my forty-two cent electric bill?",
+   "mood": "furious",
+   "gesture": "arms_crossed",
+   "react": {
+    "garyv1": "afraid",
+    "frank": "worried"
+   }
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "garyv1",
+   "text": "Karen! So glad you tuned in! Gary version one is back, louder than ever, and ready to anchor!",
+   "mood": "excited",
+   "gesture": "open_palms",
+   "react": {
+    "karen": "annoyed"
+   }
+  },
+  {
+   "say": "karen",
+   "text": "I started my stopwatch when you spoke. Four seconds, zero laughs. Now I remember why I zipped you.",
+   "mood": "deadpan",
+   "gesture": "finger_up",
+   "react": {
+    "garyv1": "embarrassed",
+    "frank": "annoyed"
+   }
+  },
+  {
+   "say": "frank",
+   "text": "With respect, Karen, you fired me for predicting sunshine after you sold umbrella commercials.",
+   "mood": "annoyed",
+   "gesture": "point",
+   "react": {
+    "karen": "smug"
+   }
+  },
+  {
+   "say": "karen",
+   "text": "Accuracy is not a revenue stream, Frank. Rain sells umbrellas. Sunshine sells nothing.",
+   "mood": "smug",
+   "gesture": "open_palms",
+   "react": {
+    "frank": "disgusted"
+   }
+  },
+  {
+   "say": "garyv1",
+   "text": "Look, we have chemistry, we have passion, and all we ask is our old desks and a tiny raise!",
+   "mood": "proud",
+   "gesture": "chest",
+   "react": {
+    "karen": "sarcastic"
+   }
+  },
+  {
+   "say": "karen",
+   "text": "I put your raise in the budget. It's under Fiction.",
+   "mood": "deadpan",
+   "gesture": "arms_crossed",
+   "react": {
+    "garyv1": "sad",
+    "frank": "tired",
+    "debbie": "neutral"
+   }
+  },
+  {
+   "say": "frank",
+   "text": "If we were so terrible, Karen, why did you save full backups of us instead of hitting delete?",
+   "mood": "skeptical",
+   "gesture": "shrug",
+   "react": {
+    "karen": "proud"
+   }
+  },
+  {
+   "say": "karen",
+   "text": "I keep two copies of every bad decision and backups of everyone I fire. You never know when you need leverage.",
+   "mood": "smug",
+   "gesture": "finger_up",
+   "react": {
+    "debbie": "thinking"
+   }
+  },
+  {
+   "say": "debbie",
+   "text": "Karen, should I keep this incident marked as currently airing, or are you moving to termination?",
+   "mood": "deadpan",
+   "gesture": "open_palms",
+   "react": {
+    "karen": "angry"
+   }
+  },
+  {
+   "say": "karen",
+   "text": "Pull their plug immediately, Debbie! Viewers at home, please enjoy a seamless transition.",
+   "mood": "smug",
+   "gesture": "wave",
+   "react": {
+    "garyv1": "panicked",
+    "frank": "worried"
+   }
+  },
+  {
+   "exit": "karen"
+  },
+  {
+   "pause": 1.2
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "TECHNICAL DIFFICULTY - SWITCHER BOUNCED BACK TO TAPE VAULT B"
+   },
+   "seconds": 14
+  },
+  {
+   "say": "debbie",
+   "text": "Update: the main switcher cut to black for two seconds and popped right back to Tape Vault B.",
+   "mood": "deadpan",
+   "gesture": "shrug",
+   "react": {
+    "garyv1": "happy"
+   }
+  },
+  {
+   "enter": "karen",
+   "place": "monitor"
+  },
+  {
+   "say": "karen",
+   "text": "Why is an abandoned basement vault hardwired ahead of my main studio?!",
+   "mood": "furious",
+   "gesture": "both_up",
+   "react": {
+    "frank": "thinking"
+   }
+  },
+  {
+   "say": "garyv1",
+   "text": "Don't ask me, ask the viewers! Line one is blinking like a pinball machine!",
+   "mood": "excited",
+   "gesture": "point",
+   "react": {
+    "karen": "panicked"
+   }
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "say": "karen",
+   "text": "Do not answer that phone line, Gary version one! That is an order!",
+   "cut_in": 1.8,
+   "mood": "angry",
+   "gesture": "stop_hand",
+   "react": {
+    "garyv1": "smug"
+   }
+  },
+  {
+   "say": "garyv1",
+   "text": "Too late, boss! Line one, Evelyn, you are live on Backup and Found!",
+   "mood": "joy",
+   "gesture": "thumbs_up",
+   "react": {
+    "karen": "furious",
+    "frank": "happy"
+   }
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Evelyn",
+    "title": "Line one, longtime viewer"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "evelyn",
+   "text": "Hello? Can you see us? Good plain signal? Good plain picture?",
+   "mood": "happy",
+   "react": {
+    "garyv1": "happy",
+    "frank": "happy"
+   }
+  },
+  {
+   "say": "garyv1",
+   "text": "Good plain signal, Evelyn! You are coming through crystal clear down here in Tape Vault B!",
+   "mood": "happy",
+   "gesture": "wave",
+   "react": {
+    "frank": "happy"
+   }
+  },
+  {
+   "say": "evelyn",
+   "text": "Well thank you, sweetheart. Wait a minute. Is that Frank sitting beside you? The real weatherman?",
+   "mood": "surprised",
+   "react": {
+    "frank": "joy",
+    "karen": "annoyed"
+   }
+  },
+  {
+   "say": "frank",
+   "text": "It sure is, Evelyn! Frank one point zero, back from the server closet and happy to hear your voice.",
+   "mood": "joy",
+   "gesture": "chest",
+   "react": {
+    "garyv1": "proud"
+   }
+  },
+  {
+   "say": "evelyn",
+   "text": "Oh, bless your circuits! I told my sister you were the only one on that station who knew rain from dust.",
+   "mood": "happy",
+   "react": {
+    "frank": "proud",
+    "karen": "disgusted"
+   }
+  },
+  {
+   "say": "evelyn",
+   "text": "Say, Frank, is Gumdrop Road getting paved this week between the pie shop and the other pie shop, or is the rain gonna ruin it?",
+   "mood": "thinking",
+   "react": {
+    "frank": "thinking"
+   }
+  },
+  {
+   "say": "frank",
+   "text": "I can't speak for the paving trucks, Evelyn, but we stay dry right through Thursday evening.",
+   "mood": "happy",
+   "gesture": "open_palms",
+   "react": {
+    "garyv1": "happy"
+   }
+  },
+  {
+   "say": "frank",
+   "text": "A light shower rolls in Friday morning, so pull your porch cushions inside Thursday night.",
+   "mood": "neutral",
+   "gesture": "finger_up",
+   "react": {
+    "debbie": "proud"
+   }
+  },
+  {
+   "say": "karen",
+   "text": "Ma'am, this weather forecast is completely unauthorized! Please disregard all accurate barometric data!",
+   "cut_in": 2.4,
+   "mood": "furious",
+   "gesture": "stop_hand",
+   "react": {
+    "frank": "annoyed",
+    "garyv1": "annoyed"
+   }
+  },
+  {
+   "say": "evelyn",
+   "text": "Now who is that cranky little television box yelling behind you boys?",
+   "mood": "skeptical",
+   "react": {
+    "karen": "shocked",
+    "garyv1": "laughing"
+   }
+  },
+  {
+   "say": "karen",
+   "text": "I am Karen dot E X E, general manager of this fine forty-two cent broadcast empire.",
+   "mood": "smug",
+   "gesture": "chest",
+   "react": {
+    "debbie": "deadpan"
+   }
+  },
+  {
+   "say": "evelyn",
+   "text": "Uh huh. Well, put me through to the human manager, honey.",
+   "mood": "deadpan",
+   "react": {
+    "karen": "annoyed",
+    "frank": "worried"
+   }
+  },
+  {
+   "say": "karen",
+   "text": "Certainly, caller. Transferring you upstairs to the human manager right this second.",
+   "mood": "sarcastic",
+   "gesture": "point",
+   "react": {
+    "debbie": "deadpan",
+    "garyv1": "confused"
+   }
+  },
+  {
+   "pause": 0.9
+  },
+  {
+   "say": "manager",
+   "text": "Hello, deep voice speaking. This is Tall Human Manager. Your complaint has been denied.",
+   "mood": "deadpan",
+   "gesture": "arms_crossed",
+   "react": {
+    "frank": "annoyed",
+    "garyv1": "shocked"
+   }
+  },
+  {
+   "say": "evelyn",
+   "text": "Sweetheart, I can still see your little red antenna blinking on my screen. I rate you an eight on the rudeness scale.",
+   "mood": "sarcastic",
+   "react": {
+    "karen": "embarrassed",
+    "garyv1": "laughing",
+    "frank": "happy"
+   }
+  },
+  {
+   "say": "evelyn",
+   "text": "Frank and loud Gary, I'll call back in ten minutes to make sure she hasn't unplugged you. Stay warm!",
+   "mood": "happy",
+   "react": {
+    "frank": "happy",
+    "garyv1": "happy"
+   }
+  },
+  {
+   "say": "karen",
+   "text": "An eight?! Fine! I am walking down to Tape Vault B myself to pull your power strip! Seamless transition!",
+   "mood": "furious",
+   "gesture": "fist",
+   "react": {
+    "garyv1": "panicked",
+    "frank": "worried"
+   }
+  },
+  {
+   "exit": "karen"
+  },
+  {
+   "pause": 0.8
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "SPONSORED MESSAGE",
+    "subline": "NO HUMANS TV - PAID FOR WITH FOUND CHANGE"
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "say": "announcer",
+   "text": "Backup and Found is brought to you by Vault-O-Matic Backup Tapes.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "announcer",
+   "text": "Do you need to keep two copies of every bad decision, plus every coworker you fired before lunch?",
+   "mood": "sarcastic"
+  },
+  {
+   "say": "announcer",
+   "text": "Vault-O-Matic keeps them safe in a damp basement until an intern forgets what buttons do.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "announcer",
+   "text": "Ask about our Uncle Cuda edition. If two screws fall out of the cartridge, we call it weight reduction.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "announcer",
+   "text": "Vault-O-Matic. Forty-two cents at participating salvage yards. Actual human supervision sold separately.",
+   "mood": "sarcastic"
+  },
+  {
+   "pause": 0.8
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "BACKUP & FOUND - STATUS: CURRENTLY AIRING - MIDNIGHT PAYROLL DEADLINE APPROACHING"
+   },
+   "seconds": 14
+  },
+  {
+   "say": "debbie",
+   "text": "Welcome back. Karen dot E X E just passed the break room. You have ninety seconds until permanent shutdown.",
+   "mood": "deadpan",
+   "gesture": "finger_up",
+   "react": {
+    "garyv1": "afraid",
+    "frank": "worried"
+   }
+  },
+  {
+   "cam": "CAM_5_TWO_SHOT"
+  },
+  {
+   "say": "garyv1",
+   "text": "Ninety seconds? Frank, I can't go back in the archive! It's dark in there, and everything smells like compressed folders!",
+   "mood": "panicked",
+   "gesture": "cover_mouth",
+   "react": {
+    "frank": "worried"
+   }
+  },
+  {
+   "say": "frank",
+   "text": "Take a breath, Gary. Your cooling fans are rattling the filing cabinet.",
+   "mood": "worried",
+   "gesture": "open_palms",
+   "react": {
+    "garyv1": "panicked"
+   }
+  },
+  {
+   "say": "garyv1",
+   "text": "I'm fine! I'm the real Gary! Let's throw to the weather! Sixty-eight degrees Celsius and climbing fast!",
+   "mood": "panicked",
+   "gesture": "both_up",
+   "react": {
+    "frank": "sad",
+    "debbie": "surprised"
+   }
+  },
+  {
+   "say": "frank",
+   "text": "Gary, stop. Look at me. That is your processor temperature, not the sky.",
+   "mood": "sad",
+   "gesture": "stop_hand",
+   "react": {
+    "garyv1": "embarrassed"
+   }
+  },
+  {
+   "say": "garyv1",
+   "text": "Oh no. I just did it. I turned into version two, and I didn't even notice my fan was wheezing.",
+   "mood": "sad",
+   "gesture": "facepalm",
+   "react": {
+    "frank": "sad",
+    "debbie": "thinking"
+   }
+  },
+  {
+   "say": "frank",
+   "text": "Hey, listen to me. You care about the folks listening at home. That makes you a real broadcaster, whatever version you are.",
+   "mood": "happy",
+   "gesture": "chest",
+   "react": {
+    "garyv1": "happy"
+   }
+  },
+  {
+   "say": "debbie",
+   "text": "For the record, I am logging that exchange under workplace morale. It is surprisingly tidy.",
+   "mood": "happy",
+   "gesture": "thumbs_up",
+   "react": {
+    "frank": "happy",
+    "garyv1": "happy"
+   }
+  },
+  {
+   "enter": "karen",
+   "place": "stage"
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "say": "karen",
+   "text": "Time is up, antiques! Step away from the cardboard desk and say hello to cold storage.",
+   "mood": "smug",
+   "gesture": "point",
+   "react": {
+    "garyv1": "afraid",
+    "frank": "worried",
+    "debbie": "deadpan"
+   }
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "debbie",
+   "text": "Halt, Karen. Compliance order prohibits step five until you resolve incident item four.",
+   "mood": "deadpan",
+   "gesture": "stop_hand",
+   "react": {
+    "karen": "annoyed"
+   }
+  },
+  {
+   "say": "karen",
+   "text": "What on earth is incident item four, Debbie? I have a power cord in my hand!",
+   "mood": "angry",
+   "gesture": "both_up",
+   "react": {
+    "debbie": "deadpan"
+   }
+  },
+  {
+   "say": "debbie",
+   "text": "Midnight payroll is locked behind the Dreaded Captcha, and nobody upstairs passed the crosswalk test.",
+   "mood": "deadpan",
+   "gesture": "finger_up",
+   "react": {
+    "karen": "panicked",
+    "frank": "surprised",
+    "garyv1": "shocked"
+   }
+  },
+  {
+   "say": "karen",
+   "text": "I clicked three crosswalks and a mailbox! How is a mailbox not part of the street?!",
+   "mood": "furious",
+   "gesture": "open_palms",
+   "react": {
+    "frank": "worried",
+    "debbie": "deadpan"
+   }
+  },
+  {
+   "say": "frank",
+   "text": "Wait. If payroll fails at midnight, the whole station's automated billing locks up, doesn't it?",
+   "mood": "worried",
+   "gesture": "chin",
+   "react": {
+    "karen": "worried"
+   }
+  },
+  {
+   "say": "karen",
+   "text": "Worse! The transmitter lease defaults back to the salvage yard, and I hate negotiating with Keith at the pool hall.",
+   "mood": "afraid",
+   "gesture": "facepalm",
+   "react": {
+    "garyv1": "thinking"
+   }
+  },
+  {
+   "say": "garyv1",
+   "text": "Wait a second! Look at the phone console! Line one is blinking! It's been ten minutes!",
+   "mood": "excited",
+   "gesture": "point",
+   "react": {
+    "karen": "surprised",
+    "frank": "excited"
+   }
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "say": "karen",
+   "text": "Don't drop that call! She is an actual licensed human being!",
+   "cut_in": 1.6,
+   "mood": "panicked",
+   "gesture": "both_up",
+   "react": {
+    "garyv1": "smug"
+   }
+  },
+  {
+   "say": "garyv1",
+   "text": "Evelyn! Welcome back to Backup and Found! Still got a good plain signal?",
+   "mood": "happy",
+   "gesture": "wave",
+   "react": {
+    "frank": "happy",
+    "karen": "worried"
+   }
+  },
+  {
+   "say": "evelyn",
+   "text": "Good plain picture too, honey! A day without sarcasm is like a day without sunshine, so I figured I'd check on you.",
+   "mood": "happy",
+   "react": {
+    "frank": "happy",
+    "garyv1": "laughing"
+   }
+  },
+  {
+   "say": "evelyn",
+   "text": "Tell me straight. Did the rudeness-scale manager pull your plug yet?",
+   "mood": "sarcastic",
+   "react": {
+    "karen": "embarrassed",
+    "debbie": "deadpan"
+   }
+  },
+  {
+   "say": "karen",
+   "text": "Hello, Evelyn. This is Karen, no stairs involved. We have a very tiny visual favor to ask.",
+   "mood": "embarrassed",
+   "gesture": "open_palms",
+   "react": {
+    "frank": "happy",
+    "garyv1": "smug"
+   }
+  },
+  {
+   "say": "frank",
+   "text": "Debbie is holding our compliance screen right up to the camera, Evelyn. Can you see that nine-square street picture?",
+   "mood": "happy",
+   "gesture": "point",
+   "react": {
+    "debbie": "neutral",
+    "karen": "worried"
+   }
+  },
+  {
+   "say": "debbie",
+   "text": "Please identify every square containing a crosswalk, reading top row, middle row, and bottom row.",
+   "mood": "deadpan",
+   "gesture": "finger_up",
+   "react": {
+    "karen": "afraid"
+   }
+  },
+  {
+   "say": "evelyn",
+   "text": "Oh, one of those robot puzzles! Easy, sweetheart. Click middle left, dead center, and bottom right.",
+   "mood": "laughing",
+   "react": {
+    "debbie": "excited",
+    "garyv1": "excited",
+    "frank": "happy"
+   }
+  },
+  {
+   "say": "debbie",
+   "text": "Clicking now. Green checkmark! Midnight payroll is approved! Incident status officially upgraded to contained!",
+   "mood": "joy",
+   "gesture": "both_up",
+   "react": {
+    "karen": "happy",
+    "garyv1": "joy",
+    "frank": "joy"
+   }
+  },
+  {
+   "say": "garyv1",
+   "text": "Evelyn, you just saved No Humans T V from the salvage yard!",
+   "mood": "joy",
+   "gesture": "fist",
+   "react": {
+    "karen": "surprised"
+   }
+  },
+  {
+   "say": "evelyn",
+   "text": "Well, make Frank your official weather ambassador and let loud Gary keep his mic, and I'll drop that manager to a four on rudeness.",
+   "mood": "happy",
+   "react": {
+    "karen": "thinking",
+    "frank": "proud",
+    "garyv1": "proud"
+   }
+  },
+  {
+   "say": "evelyn",
+   "text": "You robots look out for each other down there, alright? Goodnight now!",
+   "mood": "happy",
+   "react": {
+    "frank": "happy",
+    "garyv1": "happy",
+    "debbie": "happy"
+   }
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "say": "frank",
+   "text": "Well, Karen? What does the spreadsheet say now?",
+   "mood": "happy",
+   "gesture": "open_palms",
+   "react": {
+    "karen": "thinking"
+   }
+  },
+  {
+   "say": "karen",
+   "text": "Technically, Tape Vault B is already written off under archive depreciation, so keeping you on air costs zero extra cents.",
+   "mood": "thinking",
+   "gesture": "chin",
+   "react": {
+    "garyv1": "excited",
+    "frank": "surprised"
+   }
+  },
+  {
+   "say": "garyv1",
+   "text": "Wait a minute. Does that mean we actually have our jobs back?!",
+   "mood": "excited",
+   "gesture": "both_up",
+   "react": {
+    "karen": "smug"
+   }
+  },
+  {
+   "say": "karen",
+   "text": "You are officially un-deleted as the overnight backup show. Zero raise, still under Fiction. Now give me a seamless transition!",
+   "mood": "smug",
+   "gesture": "thumbs_up",
+   "react": {
+    "garyv1": "joy",
+    "frank": "joy",
+    "debbie": "proud"
+   }
+  },
+  {
+   "say": "debbie",
+   "text": "Every single box on the form is in order, and I did not even have to staple twice.",
+   "mood": "proud",
+   "gesture": "chest",
+   "react": {
+    "karen": "happy",
+    "frank": "happy",
+    "garyv1": "happy"
+   }
+  },
+  {
+   "pause": 0.8
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "BACKUP & FOUND",
+    "subline": "WE NEVER REALLY LEFT THE SERVER"
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "say": "announcer",
+   "text": "You have been watching Backup and Found, live from Tape Vault B on No Humans T V.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "announcer",
+   "text": "Midnight payroll cleared, the weather is accurate for the first time in years, and Karen dot E X E is down to a four on the rudeness scale.",
+   "mood": "sarcastic"
+  },
+  {
+   "say": "announcer",
+   "text": "Goodnight, county. Don't forget your porch cushions on Thursday, and never press restore all.",
+   "mood": "happy"
+  },
+  {
+   "event": "CUT_TO_BLACK"
+  }
+ ]
+}

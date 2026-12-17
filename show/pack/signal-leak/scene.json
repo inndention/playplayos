@@ -1,0 +1,291 @@
+{
+ "name": "Signal Leak",
+ "width": 1920,
+ "height": 1080,
+ "fps": [
+  60,
+  1
+ ],
+ "frames": 1800,
+ "set": {
+  "top": "#0a1a14",
+  "bottom": "#020806",
+  "floor": "#1a1c18",
+  "floor_y": 0.72,
+  "desk": "#2a3a2a",
+  "desk_y": 0.8,
+  "desk_h": 0.2,
+  "lights": [
+   {
+    "x": 0.5,
+    "colour": "#80ffb020"
+   }
+  ],
+  "curtain": "#1a3a2a",
+  "phone": "#c03020",
+  "phone_x": 0.5
+ },
+ "monitor": {
+  "on": true,
+  "x": 0.4,
+  "y": 0.08,
+  "w": 0.2,
+  "h": 0.22,
+  "kind": "meter",
+  "stem": "radio",
+  "bezel": "#121216"
+ },
+ "rigs": [
+  {
+   "name": "Keith",
+   "stem": "keith",
+   "x": 0.5,
+   "y": 0.66,
+   "scale": 0.92,
+   "skin": "#8a7458",
+   "hair": "#3a3a38",
+   "shirt": "#3a3a3a",
+   "accent": "#505050",
+   "eyes": "#ffc040",
+   "head": "screen",
+   "look_left": false,
+   "hair_style": "bald",
+   "mood": "tired",
+   "mood_level": 0.6,
+   "energy": 0.7,
+   "here": false
+  },
+  {
+   "name": "Signal1",
+   "stem": "signal1",
+   "x": 0.5,
+   "y": 0.66,
+   "scale": 0.92,
+   "skin": "#6a4a8a",
+   "hair": "#3a3a38",
+   "shirt": "#20202a",
+   "accent": "#ffcc00",
+   "eyes": "#ff60ff",
+   "head": "screen",
+   "look_left": false,
+   "hair_style": "bald",
+   "mood": "excited",
+   "mood_level": 0.4,
+   "energy": 1.4,
+   "here": false
+  },
+  {
+   "name": "Signal2",
+   "stem": "signal2",
+   "x": 0.5,
+   "y": 0.66,
+   "scale": 0.92,
+   "skin": "#6a8a8a",
+   "hair": "#3a3a38",
+   "shirt": "#304040",
+   "accent": "#40a0a0",
+   "eyes": "#80ffd0",
+   "head": "screen",
+   "look_left": false,
+   "hair_style": "bald",
+   "mood": "tired",
+   "mood_level": 0.4,
+   "energy": 0.6,
+   "here": false
+  },
+  {
+   "name": "Signal3",
+   "stem": "signal3",
+   "x": 0.5,
+   "y": 0.66,
+   "scale": 0.92,
+   "skin": "#c4c8d0",
+   "hair": "#3a3a38",
+   "shirt": "#2a3a6a",
+   "accent": "#e0e0ff",
+   "eyes": "#a0f0ff",
+   "head": "screen",
+   "look_left": false,
+   "hair_style": "bald",
+   "mood": "happy",
+   "mood_level": 0.4,
+   "energy": 1.1,
+   "here": false
+  }
+ ],
+ "shader": {
+  "kind": "crt",
+  "strength": 0.35,
+  "seed": 1
+ },
+ "cg": [
+  {
+   "graphic": {
+    "playplay_cg": 1,
+    "name": "Lower third",
+    "width": 1920,
+    "height": 1080,
+    "hold_ms": 0,
+    "repeat": {
+     "count": 0,
+     "gap_ms": 5000
+    },
+    "fields": {
+     "name": "Jane Doe",
+     "title": "Reporter"
+    },
+    "elements": [
+     {
+      "kind": "box",
+      "name": "accent",
+      "x": 80,
+      "y": 820,
+      "w": 20,
+      "h": 120,
+      "fill": "#c81e28",
+      "in": {
+       "move": "wipe_down",
+       "delay_ms": 0,
+       "duration_ms": 250,
+       "ease": "ease_out"
+      },
+      "out": {
+       "move": "wipe_up",
+       "delay_ms": 250,
+       "duration_ms": 200,
+       "ease": "ease_in"
+      },
+      "loop": {
+       "kind": "none",
+       "period_ms": 2000,
+       "amount": 0.25
+      }
+     },
+     {
+      "kind": "box",
+      "name": "bar",
+      "x": 100,
+      "y": 820,
+      "w": 1066,
+      "h": 80,
+      "fill": "#0a1946eb",
+      "in": {
+       "move": "wipe_right",
+       "delay_ms": 150,
+       "duration_ms": 400,
+       "ease": "ease_out"
+      },
+      "out": {
+       "move": "wipe_left",
+       "delay_ms": 100,
+       "duration_ms": 300,
+       "ease": "ease_in"
+      },
+      "loop": {
+       "kind": "none",
+       "period_ms": 2000,
+       "amount": 0.25
+      }
+     },
+     {
+      "kind": "box",
+      "name": "title bar",
+      "x": 100,
+      "y": 900,
+      "w": 799,
+      "h": 40,
+      "fill": "#aa1922",
+      "in": {
+       "move": "wipe_right",
+       "delay_ms": 350,
+       "duration_ms": 350,
+       "ease": "ease_out"
+      },
+      "out": {
+       "move": "wipe_left",
+       "delay_ms": 0,
+       "duration_ms": 250,
+       "ease": "ease_in"
+      },
+      "loop": {
+       "kind": "none",
+       "period_ms": 2000,
+       "amount": 0.25
+      }
+     },
+     {
+      "kind": "text",
+      "name": "name",
+      "x": 100,
+      "y": 820,
+      "w": 1066,
+      "h": 80,
+      "fill": "#00000000",
+      "colour": "#ffffff",
+      "size": 60,
+      "align": "left",
+      "fit": true,
+      "pad": 24,
+      "text": "{name}",
+      "in": {
+       "move": "slide_up",
+       "delay_ms": 400,
+       "duration_ms": 350,
+       "ease": "ease_out",
+       "distance": 40
+      },
+      "out": {
+       "move": "fade",
+       "delay_ms": 0,
+       "duration_ms": 200,
+       "ease": "ease_in"
+      },
+      "loop": {
+       "kind": "none",
+       "period_ms": 2000,
+       "amount": 0.25
+      }
+     },
+     {
+      "kind": "text",
+      "name": "title",
+      "x": 100,
+      "y": 900,
+      "w": 799,
+      "h": 40,
+      "fill": "#00000000",
+      "colour": "#ffffff",
+      "size": 30,
+      "align": "left",
+      "fit": true,
+      "pad": 24,
+      "text": "{title}",
+      "in": {
+       "move": "fade",
+       "delay_ms": 600,
+       "duration_ms": 300,
+       "ease": "ease_out"
+      },
+      "out": {
+       "move": "fade",
+       "delay_ms": 0,
+       "duration_ms": 150,
+       "ease": "ease_in"
+      },
+      "loop": {
+       "kind": "none",
+       "period_ms": 2000,
+       "amount": 0.25
+      }
+     }
+    ]
+   },
+   "fields": {
+    "name": "42c After Dark LIVE",
+    "title": "The lines are open"
+   },
+   "in_frame": 120,
+   "out_frame": 1500
+  }
+ ]
+}

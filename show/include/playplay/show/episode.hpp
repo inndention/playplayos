@@ -41,6 +41,7 @@ struct Episode {
     std::string monitor_stem; ///< the stem the set's monitor shows, if it shows a meter
     double head = 1.0, tail = 2.0, gap = 0.35; ///< seconds: before the first line, after the last, between lines
     bool auto_cut = true;     ///< cut to each speaker's camera as they start
+    std::string monitor_camera; ///< the shot for whoever is on the set's monitor (auto cuts)
     std::map<std::string, CastMember> cast;
     std::map<std::string, CameraCue> cameras; ///< shots by name (their frames don't matter)
     json::Value beats = json::Value::array();

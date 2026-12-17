@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -180,6 +181,25 @@ std::optional<Scene> scene_from_json(const json::Value& v, const std::string& ba
         }
         std::stable_sort(g.gestures.begin(), g.gestures.end(),
                          [](const GestureCue& a, const GestureCue& b) { return a.frame < b.frame; });
+        g.here = r["here"].as_bool(true);
+        g.place = r["place"].str("stage");
+        if (g.place != "stage" && g.place != "monitor") {
+            fail(error, "rig " + g.name + ": place is stage or monitor");
+            return std::nullopt;
+        }
+        for (const auto& c : r["presence"].items()) {
+            PresenceCue cue;
+            cue.frame = std::uint64_t(std::max<std::int64_t>(0, c["frame"].as_int(0)));
+            cue.here = c["here"].as_bool(true);
+            cue.place = c["place"].str(g.place);
+            if (cue.place != "stage" && cue.place != "monitor") {
+                fail(error, "rig " + g.name + ": place is stage or monitor");
+                return std::nullopt;
+            }
+            g.presence.push_back(std::move(cue));
+        }
+        std::stable_sort(g.presence.begin(), g.presence.end(),
+                         [](const PresenceCue& a, const PresenceCue& b) { return a.frame < b.frame; });
         s.rigs.push_back(std::move(g));
     }
     for (const auto& c : v["cameras"].items()) {
@@ -362,6 +382,21 @@ json::Value scene_to_json(const Scene& s) {
             }
             g["gestures"] = std::move(ge);
         }
+        if (!r.here)
+            g["here"] = false;
+        if (r.place != "stage")
+            g["place"] = r.place;
+        if (!r.presence.empty()) {
+            json::Value pr = json::Value::array();
+            for (const PresenceCue& c : r.presence) {
+                json::Value e = json::Value::object();
+                e["frame"] = std::int64_t(c.frame);
+                e["here"] = c.here;
+                e["place"] = c.place;
+                pr.push(std::move(e));
+            }
+            g["presence"] = std::move(pr);
+        }
         rigs.push(std::move(g));
     }
     v["rigs"] = std::move(rigs);
@@ -489,6 +524,21 @@ RigState Rig::state_at(std::uint64_t frame) const noexcept {
         st = c.state;
     }
     return st;
+}
+
+PresenceCue Rig::presence_at(std::uint64_t frame, std::uint64_t* since) const noexcept {
+    PresenceCue now{0, here, place};
+    bool moved = false;
+    for (const PresenceCue& c : presence) {
+        if (c.frame > frame)
+            break;
+        // Leaving keeps the place it left from, so the exit is drawn there.
+        now = {c.frame, c.here, c.here ? c.place : now.place};
+        moved = true;
+    }
+    if (since)
+        *since = moved ? frame - now.frame : UINT64_MAX;
+    return now;
 }
 
 Compositor::Compositor(Scene scene, const std::map<std::string, std::shared_ptr<const WavClip>>& stems)
@@ -643,7 +693,120 @@ std::array<double, 4> Compositor::mouth_box(std::size_t rig, std::uint64_t frame
 }
 
 void Compositor::draw_rig(Image& img, std::size_t rig, std::uint64_t frame) const {
-    draw_puppet(img, scene_, scene_.rigs[rig], perf_->pose(rig, frame));
+    const Rig& r = scene_.rigs[rig];
+    std::uint64_t since = 0;
+    const PresenceCue at = r.presence_at(frame, &since);
+    if (at.place != "stage")
+        return;
+    if (!at.here && since >= kEntranceFrames)
+        return;
+    if (since >= kEntranceFrames) {
+        draw_puppet(img, scene_, r, perf_->pose(rig, frame));
+        return;
+    }
+    // Walking on or off: in from the nearer side of the stage, easing to a
+    // stop at the rig's spot, with a little bob in the step.
+    const double t = double(since) / double(kEntranceFrames);
+    const double e = t * t * (3 - 2 * t);
+    const double away = r.x < 0.5 ? -(r.x + 0.3) : (1.3 - r.x);
+    Rig moving = r;
+    moving.x = r.x + away * (at.here ? 1 - e : e);
+    moving.y = r.y - std::abs(std::sin(t * 3.14159265358979 * 4)) * 0.008 * (at.here ? 1 - e : e);
+    draw_puppet(img, scene_, moving, perf_->pose(rig, frame));
+}
+
+void Compositor::draw_monitor_rigs(Image& img, std::uint64_t frame) {
+    const MonitorLayer& m = scene_.monitor;
+    if (!m.on)
+        return;
+    // Who is on the monitor now, or just leaving it.
+    struct On {
+        std::size_t rig;
+        bool here;
+        std::uint64_t since;
+    };
+    std::vector<On> on;
+    for (std::size_t i = 0; i < scene_.rigs.size(); ++i) {
+        std::uint64_t since = 0;
+        const PresenceCue at = scene_.rigs[i].presence_at(frame, &since);
+        if (at.place != "monitor" || (!at.here && since >= kEntranceFrames / 2))
+            continue;
+        on.push_back({i, at.here, since});
+    }
+    if (on.empty())
+        return;
+    if (on.size() > 3)
+        on.erase(on.begin(), on.end() - 3);
+    const double W = scene_.width, H = scene_.height;
+    const int x0 = int(std::lround(m.x * W)), y0 = int(std::lround(m.y * H));
+    const int x1 = std::min(int(std::lround((m.x + m.w) * W)), int(img.width));
+    const int y1 = std::min(int(std::lround((m.y + m.h) * H)), int(img.height));
+    if (x1 - x0 < 8 || y1 - y0 < 8 || x0 < 0 || y0 < 0)
+        return;
+    if (monitor_buf_.width != img.width || monitor_buf_.height != img.height)
+        monitor_buf_ = Image(img.width, img.height);
+    // The far end of the call: a dim control room with its own little
+    // monitors glowing behind whoever is on.
+    for (int y = y0; y < y1; ++y) {
+        std::uint8_t* row = monitor_buf_.row(std::uint32_t(y));
+        const double f = double(y - y0) / double(y1 - y0);
+        for (int x = x0; x < x1; ++x) {
+            row[x * 4 + 0] = std::uint8_t(46 - 26 * f);
+            row[x * 4 + 1] = std::uint8_t(26 - 14 * f);
+            row[x * 4 + 2] = std::uint8_t(18 - 8 * f);
+            row[x * 4 + 3] = 255;
+        }
+    }
+    const double mh = y1 - y0, mw = double(x1 - x0) / double(on.size());
+    for (int k = 0; k < 5; ++k) {
+        const double bx = x0 + (x1 - x0) * (0.06 + 0.2 * k), by = y0 + mh * (k % 2 ? 0.12 : 0.2);
+        draw::fill_round_rect(monitor_buf_, bx, by, mh * 0.2, mh * 0.15, mh * 0.02, {40, 40, 44, 255});
+        draw::fill_round_rect(monitor_buf_, bx + mh * 0.02, by + mh * 0.02, mh * 0.16, mh * 0.11, 0,
+                              k % 2 ? Colour{120, 90, 40, 255} : Colour{60, 110, 60, 255});
+    }
+    // Head and shoulders: about 380 units from the antenna to the chest.
+    const double u = mh / 380.0;
+    for (std::size_t k = 0; k < on.size(); ++k) {
+        const std::size_t i = on[k].rig;
+        Rig framed = scene_.rigs[i];
+        framed.scale = u * 1080.0 / H;
+        framed.x = (x0 + mw * (double(k) + 0.5)) / W;
+        framed.y = (y0 + 292 * u) / H;
+        draw_puppet(monitor_buf_, scene_, framed, perf_->pose(i, frame));
+    }
+    // Split lines between callers.
+    for (std::size_t k = 1; k < on.size(); ++k)
+        draw::fill_round_rect(monitor_buf_, x0 + mw * double(k) - 2, y0, 4, mh, 0, {10, 10, 14, 255});
+    for (int y = y0; y < y1; ++y)
+        std::memcpy(img.row(std::uint32_t(y)) + std::size_t(x0) * 4, monitor_buf_.row(std::uint32_t(y)) + std::size_t(x0) * 4,
+                    std::size_t(x1 - x0) * 4);
+    // Static while a call connects or drops; scanlines over the lot.
+    std::uint64_t fresh = UINT64_MAX;
+    bool leaving = false;
+    for (const On& o : on)
+        if (o.since < fresh) {
+            fresh = o.since;
+            leaving = !o.here;
+        }
+    const double snow = fresh >= kEntranceFrames / 2 ? 0.0 : leaving ? double(fresh) / double(kEntranceFrames / 2)
+                                                                     : 1.0 - double(fresh) / double(kEntranceFrames / 2);
+    for (int y = y0; y < y1; ++y) {
+        std::uint8_t* row = img.row(std::uint32_t(y));
+        const bool line = (y - y0) % 3 == 0;
+        for (int x = x0; x < x1; ++x) {
+            std::uint8_t* px = row + std::size_t(x) * 4;
+            if (snow > 0) {
+                const std::uint32_t h = mix32(std::uint32_t(x) * 73856093u ^ std::uint32_t(y) * 19349663u ^
+                                              std::uint32_t(frame) * 83492791u);
+                const int v = int(h & 255u);
+                for (int c = 0; c < 3; ++c)
+                    px[c] = std::uint8_t(std::lround(px[c] * (1 - snow) + v * snow));
+            }
+            if (line)
+                for (int c = 0; c < 3; ++c)
+                    px[c] = std::uint8_t(px[c] * 3 / 4);
+        }
+    }
 }
 
 void Compositor::draw_shader(Image& img, std::uint64_t frame) {
@@ -705,6 +868,7 @@ void Compositor::render(std::uint64_t frame, Image& out) {
         out = Image(set_cache_.width, set_cache_.height);
     out.px = set_cache_.px;
     draw_monitor(out, frame);
+    draw_monitor_rigs(out, frame);
     // Back to front by height on screen, so a rig lower down stands in front.
     std::vector<std::size_t> order(scene_.rigs.size());
     for (std::size_t i = 0; i < order.size(); ++i)

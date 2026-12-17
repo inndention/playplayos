@@ -8,6 +8,7 @@
 #include "check.hpp"
 #include "playplay/show/episode.hpp"
 #include "playplay/show/scene.hpp"
+#include "playplay/gfx/image.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -17,6 +18,7 @@
 #include <numbers>
 #include <string>
 #include <unistd.h>
+#include <vector>
 
 using namespace playplay;
 using namespace playplay::show;
@@ -39,6 +41,17 @@ std::optional<WavClip> hum(const CastMember& who, const std::string& text, std::
     const double hz = 110.0 + double(who.kokoro) * 20.0;
     for (std::size_t i = 0; i < n; ++i)
         c.samples[pad + i] = float(0.5 * std::sin(2 * std::numbers::pi * hz * double(i) / 24000.0));
+    return c;
+}
+
+// A quick stand-in for checking every script in the show pack: a short tick
+// per character, so two hours of shows produce in seconds even in sanitizer
+// builds. Timing still grows with the text.
+std::optional<WavClip> blip(const CastMember&, const std::string& text, std::string*) {
+    WavClip c;
+    c.rate = 24000;
+    c.channels = 1;
+    c.samples.assign(480 + text.size() * 48, 0.25f);
     return c;
 }
 
@@ -274,22 +287,139 @@ int main() {
         CHECK(!produce(norig, base(), hum, &err));
     }
 
-    // 9. The episode in the show pack reads.
+    // 9. Crew who come and go: a voice that isn't on the set gets no cut, a
+    //    caller on the monitor gets the monitor's shot, and a walk-on gets
+    //    their own; the comings and goings are logged, kept in the scene,
+    //    and drawn.
+    {
+        Scene set = base();
+        Rig karen = set.rigs.front();
+        karen.name = "Karen";
+        karen.stem = "karen";
+        karen.x = 0.5;
+        karen.here = false;
+        set.rigs.push_back(karen);
+        auto crew = episode_from_json(parse(R"({
+          "episode_id": "crew", "monitor_camera": "CAM_4_MONITOR", "gap": 0.5,
+          "cameras": {
+            "CAM_1_WIDE": {"x": 0.5, "y": 0.5, "zoom": 1},
+            "CAM_2_GARY_CU": {"x": 0.3, "y": 0.5, "zoom": 2},
+            "CAM_4_MONITOR": {"x": 0.5, "y": 0.22, "zoom": 2.6},
+            "CAM_6_GUEST": {"x": 0.5, "y": 0.55, "zoom": 1.9}
+          },
+          "cast": {
+            "gary": {"name": "Gary", "rig": "Gary", "camera": "CAM_2_GARY_CU"},
+            "karen": {"name": "Karen", "rig": "Karen", "camera": "CAM_6_GUEST", "kokoro": 4}
+          },
+          "beats": [
+            {"cam": "CAM_1_WIDE"},
+            {"cam": "auto"},
+            {"say": "karen", "text": "0123456789"},
+            {"enter": "karen", "place": "monitor"},
+            {"say": "karen", "text": "0123456789"},
+            {"exit": "karen"},
+            {"say": "gary", "text": "0123456789"},
+            {"enter": "karen"},
+            {"pause": 2.0},
+            {"say": "karen", "text": "0123456789"}
+          ]
+        })"));
+        CHECK(crew.has_value());
+        if (crew) {
+            CHECK(crew->monitor_camera == std::string("CAM_4_MONITOR"));
+            auto made = produce(*crew, set, hum, &err);
+            CHECK(made.has_value());
+            if (!made)
+                std::fprintf(stderr, "crew: %s\n", err.c_str());
+            if (made) {
+                const Scene& sc = made->scene;
+                const auto& ln = made->lines;
+                CHECK_EQ(ln.size(), std::size_t(4));
+                auto shot = [&](double t) {
+                    return sc.camera_at(std::uint64_t(std::llround(t * fps)) + 1).name;
+                };
+                if (ln.size() == 4) {
+                    CHECK(shot(ln[0].start) == std::string("CAM_1_WIDE"));
+                    CHECK(shot(ln[1].start) == std::string("CAM_4_MONITOR"));
+                    CHECK(shot(ln[2].start) == std::string("CAM_2_GARY_CU"));
+                    CHECK(shot(ln[3].start) == std::string("CAM_6_GUEST"));
+                }
+                const Rig& k = sc.rigs.back();
+                CHECK_EQ(k.presence.size(), std::size_t(3));
+                int ins = 0, outs = 0;
+                for (const auto& e : made->events) {
+                    ins += e.type == "ENTER";
+                    outs += e.type == "EXIT";
+                }
+                CHECK_EQ(ins, 2);
+                CHECK_EQ(outs, 1);
+                if (k.presence.size() == 3) {
+                    CHECK(k.presence[0].place == std::string("monitor"));
+                    CHECK(!k.presence[1].here);
+                    CHECK(k.presence[2].place == std::string("stage"));
+                    std::uint64_t since = 0;
+                    const auto mid = (k.presence[2].frame + kEntranceFrames / 2);
+                    CHECK(k.presence_at(mid, &since).here);
+                    CHECK_EQ(since, std::uint64_t(kEntranceFrames / 2));
+                    CHECK(!k.presence_at(0).here);
+                }
+
+                // Kept in the scene file.
+                auto again = scene_from_json(scene_to_json(sc), ".", &err);
+                CHECK(again.has_value());
+                if (again) {
+                    CHECK(!again->rigs.back().here);
+                    CHECK_EQ(again->rigs.back().presence.size(), std::size_t(3));
+                }
+
+                // Drawn: the set looks different with Karen on the monitor,
+                // walking on, and standing at her spot, than with her away.
+                Scene wide = sc;
+                wide.cameras.clear();
+                Compositor comp(wide, {});
+                gfx::Image away, call, walking, there;
+                comp.render(1, away);
+                comp.render(k.presence[0].frame + 2, call);
+                comp.render(k.presence[2].frame + kEntranceFrames / 3, walking);
+                comp.render(k.presence[2].frame + kEntranceFrames + 2, there);
+                CHECK(away.px != call.px);
+                CHECK(away.px != there.px);
+                CHECK(walking.px != there.px);
+            }
+        }
+    }
+
+    // 10. Every episode of every show in the show pack reads and produces.
     if (const char* src = std::getenv("PLAYPLAY_SOURCE_DIR")) {
-        auto pack = load_episode(std::string(src) + "/show/pack/after-dark/ep01.json", &err);
+      std::vector<std::string> episodes;
+      for (const auto& show : std::filesystem::directory_iterator(std::string(src) + "/show/pack"))
+          if (show.is_directory())
+          for (const auto& f : std::filesystem::directory_iterator(show.path())) {
+              const std::string leaf = f.path().filename().string();
+              if (leaf.rfind("ep", 0) == 0 && f.path().extension() == ".json")
+                  episodes.push_back(f.path().string());
+          }
+      std::sort(episodes.begin(), episodes.end());
+      CHECK(episodes.size() >= 10);  // After Dark's two and a pilot for each of the eight spin-offs
+      for (const std::string& path : episodes) {
+        const char* name = path.c_str();
+        auto pack = load_episode(path, &err);
         CHECK(pack.has_value());
+        if (!pack)
+            std::fprintf(stderr, "%s: %s\n", name, err.c_str());
         if (pack) {
             CHECK(pack->cast.size() >= 6);
             CHECK(!pack->beats.items().empty());
             auto set = load_scene(pack->base_scene, &err);
             CHECK(set.has_value());
             if (set) {
-                auto made = produce(*pack, *set, hum, &err);
+                auto made = produce(*pack, *set, blip, &err);
                 if (!made)
-                    std::fprintf(stderr, "ep01: %s\n", err.c_str());
+                    std::fprintf(stderr, "%s: %s\n", name, err.c_str());
                 CHECK(made.has_value());
             }
         }
+      }
     }
     CHECK_DONE();
 }

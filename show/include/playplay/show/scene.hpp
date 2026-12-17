@@ -61,6 +61,17 @@ struct RigCue {
     RigState state = RigState::Talking;
 };
 
+/// A rig coming on or going off (phase 4: the crew walk on and off, or ring
+/// in on the set's monitor). From `frame` on, until the next cue.
+struct PresenceCue {
+    std::uint64_t frame = 0;
+    bool here = true;
+    std::string place = "stage"; ///< stage (at the rig's spot), or monitor (on the set's monitor, as on a call)
+};
+
+/// Frames a rig takes to walk on or off the stage, or for the monitor's static to clear.
+inline constexpr std::uint64_t kEntranceFrames = 36;
+
 struct Rig {
     std::string name;
     std::string stem; ///< the ISO stem that drives the mouth ("gary" reads gary_iso.wav)
@@ -78,7 +89,14 @@ struct Rig {
     std::vector<RigCue> states; ///< from each cue's frame on, in frame order
     std::vector<EmotionCue> emotions; ///< in frame order
     std::vector<GestureCue> gestures; ///< in frame order
+    bool here = true;           ///< on at the start (the hosts); off for crew who come on later
+    std::string place = "stage"; ///< where it is at the start: stage or monitor
+    std::vector<PresenceCue> presence; ///< comings and goings, in frame order
     RigState state_at(std::uint64_t frame) const noexcept;
+    /// Where the rig is at a frame: on or off, where, and the frames since it
+    /// last came or went (UINT64_MAX if it never has). A rig that just went
+    /// off is still seen leaving for kEntranceFrames.
+    PresenceCue presence_at(std::uint64_t frame, std::uint64_t* since = nullptr) const noexcept;
 };
 
 struct ShaderLayer {
@@ -156,6 +174,7 @@ class Compositor {
     void draw_monitor(gfx::Image& img, std::uint64_t frame) const;
     void draw_phone(gfx::Image& img) const;
     void draw_rig(gfx::Image& img, std::size_t rig, std::uint64_t frame) const;
+    void draw_monitor_rigs(gfx::Image& img, std::uint64_t frame);
     void draw_shader(gfx::Image& img, std::uint64_t frame);
     void draw_cg(gfx::Image& img, std::uint64_t frame);
     void apply_camera(gfx::Image& img, std::uint64_t frame);
@@ -164,7 +183,7 @@ class Compositor {
     gfx::Image stage_; ///< the whole stage, before a camera frames it
     std::vector<LipTrack> lips_;
     LipTrack meter_;
-    gfx::Image set_cache_, monitor_image_, cg_layer_;
+    gfx::Image set_cache_, monitor_image_, cg_layer_, monitor_buf_;
     std::vector<std::uint16_t> vig_row_, vig_col_;
     std::unique_ptr<cg::Renderer> cg_;
     std::unique_ptr<Performance> perf_;

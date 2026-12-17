@@ -55,13 +55,14 @@ sound like this (paraphrased from real calls; use the flavor, keep the
 callers fictional, invent their first names, never use a real person's name):
 - An older lady who calls to check: "Can you see us? Good plain signal? Good
   plain picture?" and thanks everyone warmly.
-- A man who wants to do one of Jay Leno's jokes and can't get past the setup.
+- A man who wants to do one of the late-night fella's jokes and can't get past
+  the setup.
 - A caller who wants to know if the road in their district is getting paved
   this year, and between which two roads.
 - A caller who asks for the host who already went off the air, says he'll
   call back in ten minutes, and does, more than once.
-- A caller who hangs on the line singing along to the show's theme: "Scanner
-  crackles in the dead of night, blue lights cut through the county lines."
+- A caller who hangs on the line singing along to the show's theme: "Static
+  hums across the midnight air, forty-two cents and nobody's there."
 - A grumpy caller: "Who do you think it would be, dummy?" Then: "Please don't
   call back." "Shut up."
 - A caller who rates staff rudeness from one to ten.

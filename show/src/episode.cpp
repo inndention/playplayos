@@ -106,6 +106,7 @@ std::optional<Episode> episode_from_json(const json::Value& v, std::string* erro
     ep.tail = clampd(v["tail"].as_number(2.0), 0, 60);
     ep.gap = clampd(v["gap"].as_number(0.35), 0, 10);
     ep.auto_cut = v["auto_cut"].as_bool(true);
+    ep.monitor_camera = v["monitor_camera"].str();
     if (ep.id.empty()) {
         fail(error, "the episode needs an episode_id");
         return std::nullopt;
@@ -306,6 +307,39 @@ std::optional<Production> produce(const Episode& ep, const Scene& base, const Sp
             p.events.push_back(std::move(e));
             continue;
         }
+        if (!b["enter"].str().empty() || !b["exit"].str().empty()) {
+            // Someone walks on or off, or rings in on the monitor or hangs up.
+            const bool in = !b["enter"].str().empty();
+            const std::string id = in ? b["enter"].str() : b["exit"].str();
+            std::size_t idx = p.scene.rigs.size();
+            if (auto r = rig_of.find(id); r != rig_of.end())
+                idx = r->second;
+            else
+                for (std::size_t i = 0; i < p.scene.rigs.size(); ++i)
+                    if (lower(p.scene.rigs[i].name) == lower(id))
+                        idx = i;
+            if (idx == p.scene.rigs.size()) {
+                fail(error, where + ": no rig for " + id + " to " + (in ? "enter" : "exit"));
+                return std::nullopt;
+            }
+            Rig& rig = p.scene.rigs[idx];
+            PresenceCue c;
+            c.frame = frame_of(t);
+            c.here = in;
+            c.place = b["place"].str(rig.place);
+            if (c.place != "stage" && c.place != "monitor") {
+                fail(error, where + ": place is stage or monitor");
+                return std::nullopt;
+            }
+            rig.presence.push_back(c);
+            ProducedEvent e;
+            e.frame = c.frame;
+            e.type = in ? "ENTER" : "EXIT";
+            e.who = id;
+            e.data["place"] = c.place;
+            p.events.push_back(std::move(e));
+            continue;
+        }
         if (!b["event"].str().empty()) {
             ProducedEvent e;
             e.frame = frame_of(t);
@@ -319,7 +353,7 @@ std::optional<Production> produce(const Episode& ep, const Scene& base, const Sp
         const std::string who = b["say"].str();
         const std::string text = b["text"].str();
         if (who.empty() || text.empty()) {
-            fail(error, where + " is not a line, a pause, a camera, a graphic or an event");
+            fail(error, where + " is not a line, a pause, a camera, a graphic, an entrance, an exit or an event");
             return std::nullopt;
         }
         auto cm = ep.cast.find(who);
@@ -393,8 +427,19 @@ std::optional<Production> produce(const Episode& ep, const Scene& base, const Sp
         if (!cam.empty()) {
             if (!cut_to(cam, start, 0))
                 return std::nullopt;
-        } else if (auto_cut && !cm->second.camera.empty()) {
-            if (!cut_to(cm->second.camera, start, 0))
+        } else if (auto_cut) {
+            // Cut to whoever talks, where they are: their own shot on the
+            // stage, the monitor's shot on a call, and no cut for a voice
+            // that isn't on the set at all.
+            std::string shot = cm->second.camera;
+            if (auto r = rig_of.find(who); r != rig_of.end()) {
+                const PresenceCue at = p.scene.rigs[r->second].presence_at(frame_of(start));
+                if (!at.here)
+                    shot.clear();
+                else if (at.place == "monitor" && !ep.monitor_camera.empty())
+                    shot = ep.monitor_camera;
+            }
+            if (!shot.empty() && !cut_to(shot, start, 0))
                 return std::nullopt;
         }
         if (auto r = rig_of.find(who); r != rig_of.end()) {
@@ -498,6 +543,8 @@ std::optional<Production> produce(const Episode& ep, const Scene& base, const Sp
                          [](const EmotionCue& a, const EmotionCue& b) { return a.frame < b.frame; });
         std::stable_sort(r.gestures.begin(), r.gestures.end(),
                          [](const GestureCue& a, const GestureCue& b) { return a.frame < b.frame; });
+        std::stable_sort(r.presence.begin(), r.presence.end(),
+                         [](const PresenceCue& a, const PresenceCue& b) { return a.frame < b.frame; });
     }
     std::stable_sort(p.events.begin(), p.events.end(),
                      [](const ProducedEvent& a, const ProducedEvent& b) { return a.frame < b.frame; });

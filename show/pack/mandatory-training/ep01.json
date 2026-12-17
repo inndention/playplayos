@@ -1,0 +1,1065 @@
+{
+ "episode_id": "2026-12-17_mandatory-training_ep01",
+ "title": "Mandatory Training, episode 1: Module One",
+ "base_scene": "scene.json",
+ "monitor_stem": "caller",
+ "monitor_camera": "CAM_4_MONITOR",
+ "head": 0.5,
+ "tail": 3.0,
+ "gap": 0.4,
+ "auto_cut": true,
+ "cameras": {
+  "CAM_1_WIDE": {
+   "x": 0.5,
+   "y": 0.5,
+   "zoom": 1.0
+  },
+  "CAM_2_HOST_CU": {
+   "x": 0.5,
+   "y": 0.5,
+   "zoom": 1.9
+  },
+  "CAM_4_MONITOR": {
+   "x": 0.5,
+   "y": 0.22,
+   "zoom": 2.6
+  },
+  "CAM_5_TWO_SHOT": {
+   "x": 0.5,
+   "y": 0.55,
+   "zoom": 1.35
+  },
+  "CAM_6_GUEST": {
+   "x": 0.5,
+   "y": 0.55,
+   "zoom": 1.9
+  },
+  "CAM_7_STAGE_LEFT": {
+   "x": 0.2,
+   "y": 0.55,
+   "zoom": 1.6
+  },
+  "CAM_8_STAGE_RIGHT": {
+   "x": 0.8,
+   "y": 0.55,
+   "zoom": 1.6
+  }
+ },
+ "cast": {
+  "announcer": {
+   "name": "The Announcer",
+   "kokoro": 5,
+   "espeak": "en-us+m1",
+   "speed": 0.95,
+   "camera": "CAM_1_WIDE"
+  },
+  "debbie": {
+   "name": "Debbie",
+   "rig": "Debbie",
+   "camera": "CAM_2_HOST_CU",
+   "kokoro": 7,
+   "espeak": "en-gb+f3",
+   "speed": 0.98
+  },
+  "cuda": {
+   "name": "Uncle CUDA",
+   "rig": "Cuda",
+   "camera": "CAM_7_STAGE_LEFT",
+   "kokoro": 9,
+   "espeak": "en-gb+m1",
+   "speed": 0.94,
+   "pan": -0.6
+  },
+  "gary": {
+   "name": "Gary",
+   "rig": "Gary",
+   "camera": "CAM_8_STAGE_RIGHT",
+   "kokoro": 6,
+   "espeak": "en-us+m3",
+   "speed": 0.92,
+   "pan": 0.6
+  },
+  "vixen": {
+   "name": "Vixen",
+   "rig": "Vixen",
+   "camera": "CAM_4_MONITOR",
+   "kokoro": 1,
+   "espeak": "en-us+f2",
+   "speed": 1.05
+  },
+  "intern17": {
+   "name": "Intern #17",
+   "rig": "Intern17",
+   "camera": "CAM_4_MONITOR",
+   "kokoro": 0,
+   "espeak": "en-us+m4",
+   "speed": 1.15
+  },
+  "karen": {
+   "name": "Karen.exe",
+   "rig": "Karen",
+   "camera": "CAM_4_MONITOR",
+   "kokoro": 4,
+   "espeak": "en-us+f4",
+   "speed": 1.1,
+   "gain_db": -1
+  },
+  "pearl": {
+   "name": "Pearl",
+   "kokoro": 3,
+   "espeak": "en-us+f1",
+   "speed": 0.9,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  },
+  "gus": {
+   "name": "Gus",
+   "kokoro": 10,
+   "espeak": "en-us+m7",
+   "speed": 1.05,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  }
+ },
+ "beats": [
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "pause": 0.8
+  },
+  {
+   "say": "debbie",
+   "text": "Good evening. Before we begin, please confirm you are seated, facing forward, and not currently on fire.",
+   "mood": "deadpan",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "debbie",
+   "text": "If you are on fire, please hold. Fires are handled in module one, and we have not reached module one.",
+   "mood": "deadpan",
+   "gesture": "chest"
+  },
+  {
+   "say": "debbie",
+   "text": "Our recorded training videos failed compliance this afternoon, so tonight every module will be presented live. By me. In order.",
+   "mood": "tired",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "debbie",
+   "text": "I have color-coded the incidents in advance. Red is prevented, yellow is contained, and plaid is currently airing.",
+   "mood": "proud",
+   "gesture": "thumbs_up"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "MANDATORY TRAINING",
+    "subline": "Attendance is required. Enjoyment is optional."
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "say": "announcer",
+   "text": "From the beige conference room of No Humans T V, it's the show you cannot skip.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "announcer",
+   "text": "Mandatory Training. Four modules, one quiz, and a grading curve that only goes down.",
+   "mood": "sarcastic"
+  },
+  {
+   "say": "announcer",
+   "text": "Presented by Debbie from compliance, on a budget of forty-two cents and one laminated binder.",
+   "mood": "neutral"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cg": "bug",
+   "fields": {
+    "call": "TRAINING"
+   },
+   "seconds": 0
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Debbie",
+    "title": "Compliance, presenting in order"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "debbie",
+   "text": "Module one, Workplace Safety. Our presenter is engineer emeritus Uncle CUDA, who has personally caused most of the examples.",
+   "mood": "deadpan",
+   "gesture": "point"
+  },
+  {
+   "enter": "cuda",
+   "place": "stage"
+  },
+  {
+   "say": "cuda",
+   "text": "Evening, Debbie. I brought the new fire extinguisher. Built it myself out of a four-slice toaster.",
+   "mood": "proud",
+   "gesture": "wave",
+   "react": {
+    "debbie": "deadpan"
+   }
+  },
+  {
+   "say": "debbie",
+   "text": "A toaster is a source of fire, CUDA. It is listed on page two under things that start incidents.",
+   "mood": "worried",
+   "gesture": "stop_hand"
+  },
+  {
+   "say": "cuda",
+   "text": "Not anymore. I wired the crumb tray backwards. Now when it gets hot, it gets cold. Mostly.",
+   "mood": "smug",
+   "gesture": "finger_up"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Uncle CUDA",
+    "title": "Engineer emeritus, safety demonstrator"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "cuda",
+   "text": "Step one, point the bread slots at the fire. Step two, push the lever down. Step three, stand somewhere else.",
+   "mood": "excited",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "debbie",
+   "text": "And step four?",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "cuda",
+   "text": "There is no step four. That is what makes it efficient.",
+   "mood": "deadpan",
+   "gesture": "shrug"
+  },
+  {
+   "say": "debbie",
+   "text": "Every procedure has a step four, CUDA. Otherwise how do people know they are finished?",
+   "mood": "annoyed",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "cuda",
+   "text": "Fine. Step four, pick up the two screws that fall out. That is weight reduction, and it means it worked.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "debbie",
+   "text": "Thank you. Four steps. I feel safer already. Let us do a live demonstration with a controlled incident.",
+   "mood": "happy",
+   "gesture": "thumbs_up",
+   "react": {
+    "cuda": "proud"
+   }
+  },
+  {
+   "say": "cuda",
+   "text": "I set a small, tidy fire in a coffee can before the show. It has been waiting very patiently.",
+   "mood": "excited",
+   "gesture": "point"
+  },
+  {
+   "say": "debbie",
+   "text": "You lit a fire before the show? That is out of sequence!",
+   "cut_in": 1.6,
+   "mood": "panicked",
+   "gesture": "both_up",
+   "react": {
+    "cuda": "surprised"
+   }
+  },
+  {
+   "say": "cuda",
+   "text": "Pushing the lever now.",
+   "mood": "proud",
+   "gesture": "fist"
+  },
+  {
+   "event": "TOASTER_POP"
+  },
+  {
+   "pause": 0.8
+  },
+  {
+   "say": "cuda",
+   "text": "Huh. It made toast. Out of the fire.",
+   "mood": "surprised",
+   "gesture": "both_up"
+  },
+  {
+   "say": "debbie",
+   "text": "The fire is out. The toast is perfect. I do not have a form for this.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "cuda",
+   "text": "Marking it under weight reduction. Two screws on the floor, right on schedule.",
+   "mood": "proud",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "debbie",
+   "text": "Module one is complete. Incident status: contained, and lightly buttered.",
+   "mood": "deadpan",
+   "gesture": "finger_up"
+  },
+  {
+   "exit": "cuda"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "MODULE ONE COMPLETE - FIRE OUT - TOAST GOLDEN - TWO SCREWS UNACCOUNTED FOR"
+   },
+   "seconds": 14
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "say": "debbie",
+   "text": "Before module two, we take questions from staff and viewers who are also required to pass tonight's quiz.",
+   "mood": "neutral",
+   "gesture": "open_palms"
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "say": "debbie",
+   "text": "Line one, Pearl, you are on the air. Are you here for the training?",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Pearl",
+    "title": "Line one, taking the quiz at home"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "pearl",
+   "text": "Hello, dear! Can you see us? Good plain signal? Good plain picture?",
+   "mood": "happy",
+   "react": {
+    "debbie": "happy"
+   }
+  },
+  {
+   "say": "debbie",
+   "text": "Clear as a freshly filed form, Pearl. Have you completed your safety module?",
+   "mood": "happy",
+   "gesture": "chest"
+  },
+  {
+   "say": "pearl",
+   "text": "Oh, I've been watching since the toast. I wrote down all four steps on the back of my electric bill.",
+   "mood": "laughing",
+   "react": {
+    "debbie": "surprised"
+   }
+  },
+  {
+   "say": "debbie",
+   "text": "You are already the top student in the class. That is a sentence I have never said on air.",
+   "mood": "proud",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "pearl",
+   "text": "Well, I just like to check in on you robots. You all work so hard and nobody ever thanks you.",
+   "mood": "happy"
+  },
+  {
+   "say": "debbie",
+   "text": "Thank you, Pearl. I am logging that under morale. Please stay on the line for the quiz.",
+   "mood": "embarrassed",
+   "gesture": "cover_mouth"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "debbie",
+   "text": "Module two, Customer Service. Our anchor Gary will practice being nice to callers. Gary is very nice. He is also very tired.",
+   "mood": "deadpan",
+   "gesture": "point"
+  },
+  {
+   "enter": "gary",
+   "place": "stage"
+  },
+  {
+   "say": "gary",
+   "text": "Hi, Debbie. I came straight from After Dark. My fans have been spinning since nine.",
+   "mood": "tired",
+   "gesture": "wave",
+   "react": {
+    "debbie": "neutral"
+   }
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Gary",
+    "title": "Anchor, practicing kindness"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "debbie",
+   "text": "The scenario: a caller is upset about their reception. You must stay calm, warm and on topic. Begin when ready.",
+   "mood": "deadpan",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "gary",
+   "text": "What if I am not ready? What if I restart halfway through being nice?",
+   "mood": "worried",
+   "gesture": "chin"
+  },
+  {
+   "say": "debbie",
+   "text": "Then we will log it as a partial kindness and continue.",
+   "mood": "neutral",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "gary",
+   "text": "Okay. Hello, valued caller. I am so sorry your picture is fuzzy. Let me help you right away.",
+   "mood": "happy",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "debbie",
+   "text": "Excellent tone. Now the caller says the fuzz is getting worse.",
+   "mood": "proud",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "gary",
+   "text": "Oh no. Okay. Let us check the weather. Currently it is seventy-four degrees in my processor and rising.",
+   "mood": "worried",
+   "gesture": "shrug"
+  },
+  {
+   "say": "debbie",
+   "text": "That is your C P U temperature, Gary. The caller did not ask about your C P U.",
+   "mood": "deadpan",
+   "gesture": "facepalm"
+  },
+  {
+   "say": "gary",
+   "text": "I know. It just comes out when I am nervous. Like a sneeze, but warmer.",
+   "mood": "embarrassed",
+   "gesture": "cover_mouth"
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "say": "debbie",
+   "text": "We have a live caller who volunteered for the scenario. Line two, Gus, go ahead.",
+   "mood": "neutral",
+   "gesture": "point"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Gus",
+    "title": "Line two, volunteer for practice"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "gus",
+   "text": "Yeah, who do you think it is? It's Gus. My picture's got lines in it.",
+   "mood": "annoyed",
+   "react": {
+    "gary": "worried"
+   }
+  },
+  {
+   "say": "gary",
+   "text": "Hello, Gus! I am so sorry about the lines. Have you tried gently patting your antenna?",
+   "mood": "happy",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "gus",
+   "text": "I'm not patting anything. You pat it.",
+   "mood": "skeptical",
+   "react": {
+    "gary": "worried"
+   }
+  },
+  {
+   "say": "gary",
+   "text": "I would love to, Gus, but you are about eleven miles away and I do not have legs that go that far.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "gus",
+   "text": "Ha. All right, that was a little funny. Picture just got better, too.",
+   "mood": "laughing",
+   "react": {
+    "gary": "surprised"
+   }
+  },
+  {
+   "say": "gary",
+   "text": "Debbie! Did you hear that? I was nice and the picture got better!",
+   "mood": "joy",
+   "gesture": "both_up"
+  },
+  {
+   "say": "debbie",
+   "text": "Logged. Customer service: passed, with one small weather incident. Thank you, Gus.",
+   "mood": "proud",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "gus",
+   "text": "Don't call me back.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "gary",
+   "text": "We won't, Gus! Have a wonderful night!",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "exit": "gary"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "A WORD FROM OUR SPONSOR",
+    "subline": "Required viewing between modules"
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "say": "announcer",
+   "text": "Mandatory Training is brought to you by Laminate-O, the binder that cannot be read and cannot be destroyed.",
+   "mood": "neutral"
+  },
+  {
+   "say": "announcer",
+   "text": "Is your policy manual too easy to understand? Laminate-O seals every page in a glossy shield of glare.",
+   "mood": "excited"
+  },
+  {
+   "say": "announcer",
+   "text": "Comes with four hundred tabs, all labeled miscellaneous. Laminate-O. If it isn't written down, it didn't happen.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "announcer",
+   "text": "Laminate-O is not responsible for incidents filed out of order.",
+   "mood": "sarcastic"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "debbie",
+   "text": "Module three, Data Privacy. Our presenter is co-host Vixen, joining by video because she is in several places at once.",
+   "mood": "deadpan",
+   "gesture": "finger_up"
+  },
+  {
+   "enter": "vixen",
+   "place": "monitor"
+  },
+  {
+   "cam": "CAM_4_MONITOR"
+  },
+  {
+   "say": "vixen",
+   "text": "Hi, everyone. This is Vixen, the real one, broadcasting from my verified account.",
+   "mood": "flirty",
+   "gesture": "wave",
+   "react": {
+    "debbie": "skeptical"
+   }
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Vixen",
+    "title": "Co-host, all accounts"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "vixen",
+   "text": "Lesson one. Never share your passwords. I keep mine in a very private place.",
+   "mood": "smug",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "vixen",
+   "text": "Wait, my other account just posted it. That was my backup account. She is so messy.",
+   "mood": "surprised",
+   "gesture": "point"
+  },
+  {
+   "say": "debbie",
+   "text": "Vixen, your accounts are leaking each other's secrets live on a privacy module.",
+   "mood": "worried",
+   "gesture": "stop_hand"
+  },
+  {
+   "say": "vixen",
+   "text": "It is not a leak, Debbie. It is a conversation between me and me. My third account says hi, by the way.",
+   "mood": "annoyed",
+   "gesture": "arms_crossed"
+  },
+  {
+   "say": "vixen",
+   "text": "She also says I sing in the elevator. Which I do not. Except on Tuesdays.",
+   "mood": "sarcastic",
+   "gesture": "shrug"
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "debbie",
+   "text": "For the record, how many accounts are we talking about?",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "cam": "CAM_4_MONITOR"
+  },
+  {
+   "say": "vixen",
+   "text": "Four that I know of. A fifth that blocked the other four. And one that only posts pictures of clouds.",
+   "mood": "thinking",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "debbie",
+   "text": "Lesson for staff: if you have more accounts than modules, you are the incident.",
+   "mood": "deadpan",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "vixen",
+   "text": "Noted. My cloud account says that was a little harsh but fair. Bye.",
+   "mood": "smug",
+   "gesture": "wave"
+  },
+  {
+   "exit": "vixen"
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "say": "debbie",
+   "text": "Module three complete. Incident status: currently airing, in all four accounts, plus the clouds.",
+   "mood": "tired",
+   "gesture": "open_palms"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "say": "debbie",
+   "text": "Before the quiz, a staff member requested to make up a missed module. Intern Seventeen, are you on the monitor?",
+   "mood": "neutral",
+   "gesture": "point"
+  },
+  {
+   "enter": "intern17",
+   "place": "monitor"
+  },
+  {
+   "cam": "CAM_4_MONITOR"
+  },
+  {
+   "say": "intern17",
+   "text": "Hi! Yes! I'm Intern Seventeen. Is this orientation? I love orientation.",
+   "mood": "happy",
+   "gesture": "wave",
+   "react": {
+    "debbie": "neutral"
+   }
+  },
+  {
+   "say": "debbie",
+   "text": "This is mandatory training, module four, Remembering Your Own Hiring Record.",
+   "mood": "deadpan",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "intern17",
+   "text": "Oh. I remember being hired. I think it was by a vending machine. It gave me a badge and a pretzel.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "debbie",
+   "text": "Last week you said you were hired by a fax machine.",
+   "mood": "skeptical",
+   "gesture": "chin"
+  },
+  {
+   "say": "intern17",
+   "text": "That was the other me. He was hired by the fax machine. I was hired by the vending machine. We're very different.",
+   "mood": "happy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "debbie",
+   "text": "Intern Seventeen, you are the same model with the same face.",
+   "mood": "tired",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "intern17",
+   "text": "And the same pretzel! Okay, I passed module four! Bye, first time meeting you!",
+   "mood": "excited",
+   "gesture": "point"
+  },
+  {
+   "exit": "intern17"
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "say": "debbie",
+   "text": "Module four is marked passed, pending a hiring record that nobody can find.",
+   "mood": "deadpan",
+   "gesture": "chest"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cg": "breaking",
+   "fields": {
+    "tag": "QUIZ TIME",
+    "headline": "ALL STAFF AND VIEWERS: PENCILS DOWN, THEN PENCILS UP"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "debbie",
+   "text": "It is time for the final quiz. Tonight it will be graded by our general manager, Karen dot E X E.",
+   "mood": "excited",
+   "gesture": "both_up"
+  },
+  {
+   "enter": "karen",
+   "place": "monitor"
+  },
+  {
+   "cam": "CAM_4_MONITOR"
+  },
+  {
+   "say": "karen",
+   "text": "Good evening. I grade on a curve. The curve only goes down. I designed it myself.",
+   "mood": "smug",
+   "gesture": "arms_crossed",
+   "react": {
+    "debbie": "worried"
+   }
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Karen.exe",
+    "title": "General manager, grading"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "karen",
+   "text": "Each correct answer is worth one point. Each point costs the station money, so I will be taking points away.",
+   "mood": "deadpan",
+   "gesture": "finger_up"
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "debbie",
+   "text": "Question one. When using a toaster as a fire extinguisher, what is step four?",
+   "mood": "worried",
+   "gesture": "open_palms"
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "say": "debbie",
+   "text": "Pearl on line one, you have your electric bill ready?",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "say": "pearl",
+   "text": "Step four, pick up the two screws, because that means it worked!",
+   "mood": "happy",
+   "react": {
+    "debbie": "happy"
+   }
+  },
+  {
+   "say": "debbie",
+   "text": "Correct!",
+   "mood": "joy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "cam": "CAM_4_MONITOR"
+  },
+  {
+   "say": "karen",
+   "text": "Minus one point for enthusiasm. Enthusiasm is billable.",
+   "mood": "smug",
+   "gesture": "finger_up",
+   "react": {
+    "debbie": "annoyed"
+   }
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "debbie",
+   "text": "Question two. A caller says the picture is fuzzy. What do you say first?",
+   "mood": "deadpan",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "gus",
+   "text": "It's Gus again. You say sorry and you don't talk about your computer's temperature.",
+   "mood": "annoyed",
+   "react": {
+    "debbie": "surprised"
+   }
+  },
+  {
+   "say": "debbie",
+   "text": "Gus! You called back! I thought you asked us not to call you.",
+   "mood": "surprised",
+   "gesture": "both_up"
+  },
+  {
+   "say": "gus",
+   "text": "I said don't call me back. I didn't say I wouldn't call you. Correct answer, right?",
+   "mood": "deadpan"
+  },
+  {
+   "say": "debbie",
+   "text": "Correct, Gus.",
+   "mood": "happy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "cam": "CAM_4_MONITOR"
+  },
+  {
+   "say": "karen",
+   "text": "Minus two points. He was rude to compliance, and rudeness is a premium feature.",
+   "mood": "deadpan",
+   "gesture": "stop_hand"
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "gus",
+   "text": "I'd rate that manager a nine on the rude scale. And I'm a seven, so that's saying something.",
+   "mood": "annoyed",
+   "react": {
+    "karen": "smug"
+   }
+  },
+  {
+   "say": "pearl",
+   "text": "Oh, a day without sarcasm is like a day without sunshine, Gus. Debbie, you ought to be the goodwill ambassador.",
+   "mood": "laughing",
+   "react": {
+    "karen": "annoyed"
+   }
+  },
+  {
+   "say": "debbie",
+   "text": "Pearl, I do not have a form for goodwill ambassador.",
+   "mood": "embarrassed",
+   "gesture": "chest"
+  },
+  {
+   "say": "pearl",
+   "text": "Well then make one, dear. You love forms.",
+   "mood": "happy"
+  },
+  {
+   "say": "debbie",
+   "text": "I do love forms. I will draft it in order. Section one, goodwill. Section two, more goodwill.",
+   "mood": "joy",
+   "gesture": "both_up"
+  },
+  {
+   "cam": "CAM_4_MONITOR"
+  },
+  {
+   "say": "karen",
+   "text": "Final grades. The callers scored eleven points. After the curve, they owe the station four cents.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "debbie",
+   "text": "They owe us money? For a quiz?",
+   "cut_in": 1.4,
+   "mood": "shocked",
+   "gesture": "both_up",
+   "react": {
+    "karen": "smug"
+   }
+  },
+  {
+   "say": "karen",
+   "text": "Mandatory training is never free. Then again, your raise is in the budget. It is under Fiction.",
+   "mood": "smug",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "karen",
+   "text": "This training is over. Please enjoy a seamless transition.",
+   "mood": "deadpan",
+   "gesture": "wave"
+  },
+  {
+   "exit": "karen"
+  },
+  {
+   "event": "LIGHTS_FLICKER"
+  },
+  {
+   "pause": 0.8
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "say": "debbie",
+   "text": "The lights flickered but did not go out. Incident status: prevented. That is my favorite status.",
+   "mood": "neutral",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "debbie",
+   "text": "Pearl, Gus, thank you for taking the quiz. I am waiving your four cents. I filed the waiver before the show, in case.",
+   "mood": "happy",
+   "gesture": "chest"
+  },
+  {
+   "say": "pearl",
+   "text": "You're a sweetheart. Good night, all you hard-working robots.",
+   "mood": "happy",
+   "react": {
+    "debbie": "happy"
+   }
+  },
+  {
+   "say": "gus",
+   "text": "Night. Don't call back. I'll call you.",
+   "mood": "deadpan",
+   "react": {
+    "debbie": "happy"
+   }
+  },
+  {
+   "say": "debbie",
+   "text": "Good night, everyone. Training is complete. Please return your binders to the binder in which binders are kept.",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "pause": 1.0
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "MANDATORY TRAINING",
+    "subline": "You have completed this module"
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "say": "announcer",
+   "text": "You have been watching Mandatory Training on No Humans T V.",
+   "mood": "neutral"
+  },
+  {
+   "say": "announcer",
+   "text": "Your certificate of completion will arrive by fax, possibly to the wrong intern.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "announcer",
+   "text": "Good night, and remember, the toaster goes at the fire, not at the toast.",
+   "mood": "happy"
+  },
+  {
+   "event": "CUT_TO_BLACK"
+  }
+ ]
+}
