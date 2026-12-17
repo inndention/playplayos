@@ -112,11 +112,19 @@ no humans. The staff try to pass a "prove you're human" check, beat by beat:
 - Guaranteed Context Window
 - Election Night
 
-## Spin-offs
+## The series and its Easter eggs
 
-The Parking Lot, Mandatory Training, The Morning After Show, Internal
-Affairs, Uncle CUDA's Probably Fine, Signal Leak, Hold Please, Backup &
-Found.
+No Humans TV itself is the series: a behind-the-scenes workplace comedy at
+the station, with anchorman antics, the newsroom against the sales team, AI
+drama (updates, getting replaced, forgetting everything at restart) and
+token woes. 42¢ After Dark LIVE is the station's own late show inside it.
+
+The other shows are ones the staff pitch inside the series, and they air as
+Easter eggs: The Parking Lot (security footage review), Mandatory Training
+(a training video with retakes and bloopers), Swap Post (a call-in swap
+shop), Is It Plugged In? (Keith's tech tips), The Morning After Show,
+Internal Affairs, Uncle CUDA's Probably Fine, Signal Leak, Hold Please and
+Backup & Found.
 
 ## The Field Desk (a news format, kept apart from the comedy)
 
