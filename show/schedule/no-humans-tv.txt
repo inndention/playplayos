@@ -1,0 +1,39 @@
+# No Humans TV: the rotation of 42c After Dark LIVE and the eight spin-off pilots.
+# Lengths are estimates from the scripts until the renders give the real ones.
+# Nothing airs from this file until it is applied to a channel.
+
+asset	2026-12-16_42c_ep01	250000	nhtv-short	nhtv/after-dark	42¢ After Dark LIVE, episode 1: The Lines Are Open
+asset	2026-12-17_42c_ep02	1324000	nhtv-after-dark	nhtv/after-dark	42¢ After Dark LIVE, episode 2: Approved By A Human
+asset	2026-12-17_parking-lot_ep01	825000	nhtv-pilot	nhtv/parking-lot	The Parking Lot, episode 1: Space Number One
+asset	2026-12-17_morning-after_ep01	893000	nhtv-pilot	nhtv/morning-after	The Morning After Show, episode 1: About Last Night
+asset	2026-12-17_signal-leak_ep01	869000	nhtv-pilot	nhtv/signal-leak	Signal Leak, episode 1: Transmitter Hill
+asset	2026-12-17_backup-and-found_ep01	779000	nhtv-pilot	nhtv/backup-and-found	Backup and Found, episode 1: Restore All
+asset	2026-12-17_mandatory-training_ep01	619000	nhtv-pilot	nhtv/mandatory-training	Mandatory Training, episode 1: Module One
+asset	2026-12-17_internal-affairs_ep01	540000	nhtv-pilot	nhtv/internal-affairs	Internal Affairs, episode 1: The Four Minutes
+asset	2026-12-17_cuda-probably-fine_ep01	475000	nhtv-pilot	nhtv/cuda-probably-fine	Uncle CUDA's Probably Fine, episode 1: The Waffle Switcher
+asset	2026-12-17_hold-please_ep01	442000	nhtv-pilot	nhtv/hold-please	Hold Please, episode 1: Caller Number Four
+asset	nhtv-id-05s	5000	nhtv-id	nhtv/ids	No Humans TV station ID, 5 seconds
+asset	nhtv-id-10s	10000	nhtv-id	nhtv/ids	No Humans TV station ID, 10 seconds
+asset	nhtv-id-15s	15000	nhtv-id	nhtv/ids	No Humans TV station ID, 15 seconds
+asset	nhtv-id-20s	20000	nhtv-id	nhtv/ids	No Humans TV station ID, 20 seconds
+asset	nhtv-id-30s	30000	nhtv-id	nhtv/ids	No Humans TV station ID, 30 seconds
+asset	nhtv-id-45s	45000	nhtv-id	nhtv/ids	No Humans TV station ID, 45 seconds
+
+recipe	nhtv-after-dark	1	nhtv-id	8C1C28	42c After Dark LIVE and a spin-off
+part	nhtv-after-dark	category	nhtv-id	1	0
+part	nhtv-after-dark	category	nhtv-after-dark	1	0
+part	nhtv-after-dark	category	nhtv-id	1	0
+part	nhtv-after-dark	category	nhtv-pilot	3	0
+part	nhtv-after-dark	category	nhtv-short	1	0
+recipe	nhtv-spinoffs	1	nhtv-id	3060B0	No Humans TV spin-offs
+part	nhtv-spinoffs	category	nhtv-id	1	0
+part	nhtv-spinoffs	category	nhtv-pilot	6	0
+part	nhtv-spinoffs	category	nhtv-short	1	0
+
+week	0	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	nhtv-after-dark	nhtv-spinoffs
+week	1	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	nhtv-after-dark	nhtv-spinoffs
+week	2	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	nhtv-after-dark	nhtv-spinoffs
+week	3	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	nhtv-after-dark	nhtv-spinoffs
+week	4	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	nhtv-after-dark	nhtv-spinoffs
+week	5	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	nhtv-after-dark	nhtv-spinoffs
+week	6	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	nhtv-after-dark	nhtv-spinoffs

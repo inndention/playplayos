@@ -8,8 +8,12 @@
 #include "check.hpp"
 #include "playplay/sched/sched.hpp"
 
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
 #include <map>
 #include <set>
+#include <sstream>
 #include <string>
 
 using namespace playplay::sched;
@@ -199,6 +203,54 @@ void text_form() {
     CHECK(!lib.add({"x", "T", "c", "f", 0}));
 }
 
+// The No Humans TV rotation in the show pack plans a clean week: every
+// scheduled hour is full with no warnings, and every pilot airs every night.
+void nhtv_rotation() {
+    const char* src = std::getenv("PLAYPLAY_SOURCE_DIR");
+    if (!src)
+        return;
+    std::ifstream f(std::string(src) + "/show/schedule/no-humans-tv.txt");
+    std::stringstream text;
+    text << f.rdbuf();
+    LoadError err;
+    const auto s = load_text(text.str(), &err);
+    CHECK(s.has_value());
+    if (!s) {
+        std::fprintf(stderr, "no-humans-tv.txt line %d: %s\n", err.line, err.reason.c_str());
+        return;
+    }
+    std::set<std::string> pilots;
+    for (const auto& a : s->library.assets())
+        if (a.category == "nhtv-pilot")
+            pilots.insert(a.id);
+    CHECK_EQ(pilots.size(), std::size_t(8));
+    Rotation rot;
+    const auto hours = plan_days(*s, rot, {2026, 12, 21}, 7);
+    std::map<std::string, std::set<std::string>> aired; // date -> pilots
+    int scheduled = 0;
+    for (const auto& h : hours) {
+        if (h.recipe.empty())
+            continue;
+        ++scheduled;
+        for (const auto& w : h.warnings)
+            std::fprintf(stderr, "%s %02d: %s\n", to_string(h.date).c_str(), h.hour, w.c_str());
+        CHECK(h.warnings.empty());
+        CHECK(h.gap <= 30'000);
+        Ms ids = 0; // station IDs only close the last gap; shows fill the hour
+        for (const auto& i : h.items) {
+            if (pilots.count(i.asset->id))
+                aired[to_string(h.date)].insert(i.asset->id);
+            if (i.asset->category == "nhtv-id")
+                ids += i.length;
+        }
+        CHECK(ids <= 180'000);
+    }
+    CHECK_EQ(scheduled, 14);
+    CHECK_EQ(aired.size(), std::size_t(7));
+    for (const auto& [day, set] : aired)
+        CHECK_EQ(set.size(), pilots.size());
+}
+
 } // namespace
 
 int main() {
@@ -208,5 +260,6 @@ int main() {
     demo_week();
     guide_and_grid();
     text_form();
+    nhtv_rotation();
     CHECK_DONE();
 }
