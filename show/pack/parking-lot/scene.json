@@ -213,8 +213,8 @@
   }
  ],
  "shader": {
-  "kind": "grain",
-  "strength": 0.55,
+  "kind": "crt",
+  "strength": 0.45,
   "seed": 3
  },
  "cg": [
