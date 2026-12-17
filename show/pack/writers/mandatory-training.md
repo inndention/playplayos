@@ -1,13 +1,11 @@
 # Mandatory Training
 
-Writer: Claude. Read with [common.md](common.md).
+Writer: Claude. Read with [easter-eggs.md](easter-eggs.md).
 
-Debbie from compliance presents the station's mandatory training videos, live, because the recorded ones failed compliance. Every module is a disaster: Workplace Safety (Uncle CUDA demonstrates a fire extinguisher he built from a toaster), Customer Service (Gary practices being nice to callers), Data Privacy (Vixen's accounts leak each other's secrets). Staff have to pass a quiz at the end, and Karen.exe grades on a curve that only goes down.
+A corporate training video being filmed, with retakes and bloopers. Debbie presents the module, the staff act out the scenarios, Crystal directs from behind the camera and calls cut, and every retake escalates a different way. It ends with the bloopers reel, which Karen.exe times from the monitor upstairs.
 
-Cast ids you may use (only these): announcer, debbie, gary, vixen, cuda, karen, intern17, caller1, caller2.
+Puppets and their floor positions (M1 to M5 are the monitor only): debbie (C, on from the start), gary (G), vixen (V), intern17 (R), cuda (L), karen (M1).
+Voices with no face: announcer, director, mara.
 
-Staging: debbie hosts (on set). gary and cuda walk on for their modules. vixen and intern17 ring in on the monitor. karen rings in on the monitor. callers are phone callers taking the quiz too. The announcer is heard, never seen. Give phone callers
-invented first names in their lines (for example a host says "Line two,
-Barbara, you're on the air").
-
-Reply with only the JSON array.
+Script: pipe format, checked by the moods, gestures and staging checks
+before it is built into `../mandatory-training/ep01.json`.

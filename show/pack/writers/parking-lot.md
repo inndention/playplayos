@@ -1,13 +1,11 @@
 # The Parking Lot
 
-Writer: Gemini. Read with [common.md](common.md).
+Writer: Claude. Read with [easter-eggs.md](easter-eggs.md).
 
-Camera Three, the camera that walked out of the After Dark pilot to find itself, now hosts a nightly show from the station's parking lot, under one buzzing light. It interviews whoever crosses the lot: Derek running an auction out of a car trunk, Intern #17 arriving for a first day again, a vending machine that wants to bid on the station. Camera Three narrates what it sees with total wonder. The running story: someone keeps parking in Karen.exe's reserved space and Camera Three is on the case.
+Security footage review. Derek and Crystal sit in the dark security office going through Camera Three's overnight footage from the parking lot: timestamps, rewinding, "enhance" that only makes it brighter, freeze frames, Crystal's theories and Derek selling clips. Something is missing from the station, and the footage solves it with a twist.
 
-Cast ids you may use (only these): announcer, camera3, derek, intern17, karen, caller1, caller2.
+Puppets and their floor positions (M1 to M5 are the monitor only): derek (G, on from the start), crystal (V, on from the start), karen (C), keith (C), camera3 (M1), intern17 (M2), tripp (M3), mags (M4), cuda (M5).
+Voices with no face: announcer, mara, lenora, dub.
 
-Staging: camera3 hosts (on set). derek and intern17 walk on and off the set. karen rings in on the monitor. caller1 and caller2 are phone callers. The announcer is heard, never seen. Give phone callers
-invented first names in their lines (for example a host says "Line two,
-Barbara, you're on the air").
-
-Reply with only the JSON array.
+Script: pipe format, checked by the moods, gestures and staging checks
+before it is built into `../parking-lot/ep01.json`.

@@ -400,7 +400,7 @@ int main() {
                   episodes.push_back(f.path().string());
           }
       std::sort(episodes.begin(), episodes.end());
-      CHECK(episodes.size() >= 10);  // After Dark's two and a pilot for each of the eight spin-offs
+      CHECK(episodes.size() >= 13);  // the series, After Dark's two, and the ten Easter-egg shows
       for (const std::string& path : episodes) {
         const char* name = path.c_str();
         auto pack = load_episode(path, &err);

@@ -219,36 +219,53 @@ void nhtv_rotation() {
         std::fprintf(stderr, "no-humans-tv.txt line %d: %s\n", err.line, err.reason.c_str());
         return;
     }
-    std::set<std::string> pilots;
+    // The spin-offs are shows the staff pitch inside the series: Easter eggs.
+    // One closes the 10 PM hour; the 11 PM hour is all eggs.
+    std::set<std::string> eggs;
     for (const auto& a : s->library.assets())
-        if (a.category == "nhtv-pilot")
-            pilots.insert(a.id);
-    CHECK_EQ(pilots.size(), std::size_t(8));
+        if (a.category == "nhtv-egg")
+            eggs.insert(a.id);
+    CHECK_EQ(eggs.size(), std::size_t(10));
     Rotation rot;
     const auto hours = plan_days(*s, rot, {2026, 12, 21}, 7);
-    std::map<std::string, std::set<std::string>> aired; // date -> pilots
     int scheduled = 0;
+    std::set<std::string> eggs_aired;
     for (const auto& h : hours) {
         if (h.recipe.empty())
             continue;
         ++scheduled;
+        CHECK(h.hour == 22 || h.hour == 23);
         for (const auto& w : h.warnings)
             std::fprintf(stderr, "%s %02d: %s\n", to_string(h.date).c_str(), h.hour, w.c_str());
         CHECK(h.warnings.empty());
         CHECK(h.gap <= 30'000);
-        Ms ids = 0; // station IDs only close the last gap; shows fill the hour
+        Ms ids = 0;
+        bool series = false, after_dark = false;
+        int night_eggs = 0;
         for (const auto& i : h.items) {
-            if (pilots.count(i.asset->id))
-                aired[to_string(h.date)].insert(i.asset->id);
-            if (i.asset->category == "nhtv-id")
+            if (std::getenv("NHTV_PRINT"))
+                std::fprintf(stderr, "%s %s %lld\n", to_string(h.date).c_str(), i.asset->id.c_str(), (long long)i.length);
+            series |= i.asset->category == "nhtv-series";
+            after_dark |= i.asset->category == "nhtv-after-dark";
+            if (eggs.count(i.asset->id)) {
+                ++night_eggs;
+                eggs_aired.insert(i.asset->id);
+            }
+            if (i.asset->folder == "nhtv/ids")
                 ids += i.length;
         }
-        CHECK(ids <= 180'000);
+        if (h.hour == 22) {
+            CHECK(series);     // the series opens the night
+            CHECK(after_dark); // then the station's own late show
+            CHECK(night_eggs >= 1);
+        } else {
+            CHECK(!series && !after_dark);
+            CHECK(night_eggs >= 3);
+        }
+        CHECK(ids <= 300'000); // IDs only close the end of the hour
     }
     CHECK_EQ(scheduled, 14);
-    CHECK_EQ(aired.size(), std::size_t(7));
-    for (const auto& [day, set] : aired)
-        CHECK_EQ(set.size(), pilots.size());
+    CHECK_EQ(eggs_aired.size(), eggs.size()); // the eggs change nightly; a week shows all of them
 }
 
 } // namespace
