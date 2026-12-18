@@ -1,0 +1,48 @@
+MPEG-2: export the picture's effective quantiser step
+
+With per-picture matrix recentering the coded quantiser_scale_code sits
+near 12 on most pictures and the matrix scale (0.2-2.5x) carries the real
+step, so i_qpplus1 no longer tracks quantisation: on a 704x480 2 Mb/s test
+the effective step differed >10% from the code's step on 206-235 of 240
+pictures (ratio 0.04-15.9 incl. AQ). Statistical multiplexers that use
+bits x Qstep as complexity need the real value.
+
+Add x264_image_properties_t.f_mpeg2_qscale (Out): quantiser_scale of the
+average coded code times the committed matrix scale.
+
+diff --git a/encoder/encoder.c b/encoder/encoder.c
+index 909c24c3..04bcc126 100644
+--- a/encoder/encoder.c
++++ b/encoder/encoder.c
+@@ -4819,6 +4819,12 @@ static int encoder_frame_end( x264_t *h, x264_t *thread_current,
+ 
+     pic_out->hrd_timing = h->fenc->hrd_timing;
+     pic_out->prop.f_crf_avg = h->fdec->f_crf_avg;
++    pic_out->prop.f_mpeg2_qscale = 0;
++#if HAVE_MPEG2 && !HIGH_BIT_DEPTH
++    if( MPEG2 )
++        pic_out->prop.f_mpeg2_qscale = x264_mpeg2_grid_qscale( h, h->fdec->f_qp_avg_aq ) *
++                                       ( h->param.b_cqm_recenter ? x264_mpeg2_cqm_center_scale_get( h ) : 1.0f );
++#endif
+ 
+     /* Filler in AVC-Intra and MPEG-2 is written as zero bytes to the last slice
+      * We don't know the size of the last slice until encapsulation so we add filler to the encapsulated NAL */
+diff --git a/x264.h b/x264.h
+index 96018249..db1af452 100644
+--- a/x264.h
++++ b/x264.h
+@@ -971,6 +971,14 @@ typedef struct x264_image_properties_t
+ 
+     /* Out: Average effective CRF of the encoded frame */
+     double f_crf_avg;
++
++    /* Out: MPEG-2 only: average effective quantiser step of the picture, i.e.
++     * quantiser_scale of the average coded quantiser_scale_code times the
++     * per-picture quant-matrix scale chosen by matrix recentering. The coded
++     * code alone (i_qpplus1) under-reports the step whenever recentering picks
++     * a matrix scale != 1 (0.2-2.5x). Use it for bits x Qstep complexity
++     * (statistical multiplexing). 0 when unavailable. */
++    double f_mpeg2_qscale;
+ } x264_image_properties_t;
+ 
+ typedef struct x264_picture_t

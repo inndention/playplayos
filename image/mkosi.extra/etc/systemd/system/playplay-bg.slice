@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# PlayPlay's background work: the mesh peer, file sync and copies. It stays
+# off the air CPUs and gets what the rest of the box leaves over.
+[Unit]
+Description=PlayPlay background work
+Before=slices.target
+
+[Slice]
+CPUWeight=20
+IOWeight=20

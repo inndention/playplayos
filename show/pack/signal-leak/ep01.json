@@ -1,0 +1,1167 @@
+{
+ "episode_id": "2026-12-17_signal-leak_ep01",
+ "title": "Signal Leak, episode 1: Transmitter Hill",
+ "base_scene": "scene.json",
+ "monitor_stem": "caller",
+ "monitor_camera": "CAM_4_MONITOR",
+ "head": 0.5,
+ "tail": 3.0,
+ "gap": 0.4,
+ "auto_cut": true,
+ "cameras": {
+  "CAM_1_WIDE": {
+   "x": 0.5,
+   "y": 0.5,
+   "zoom": 1.0
+  },
+  "CAM_2_HOST_CU": {
+   "x": 0.5,
+   "y": 0.5,
+   "zoom": 1.9
+  },
+  "CAM_4_MONITOR": {
+   "x": 0.5,
+   "y": 0.22,
+   "zoom": 2.6
+  },
+  "CAM_5_TWO_SHOT": {
+   "x": 0.5,
+   "y": 0.55,
+   "zoom": 1.35
+  },
+  "CAM_6_GUEST": {
+   "x": 0.5,
+   "y": 0.55,
+   "zoom": 1.9
+  },
+  "CAM_7_STAGE_LEFT": {
+   "x": 0.2,
+   "y": 0.55,
+   "zoom": 1.6
+  },
+  "CAM_8_STAGE_RIGHT": {
+   "x": 0.8,
+   "y": 0.55,
+   "zoom": 1.6
+  }
+ },
+ "cast": {
+  "announcer": {
+   "name": "The Announcer",
+   "kokoro": 5,
+   "espeak": "en-us+m1",
+   "speed": 0.95,
+   "camera": "CAM_1_WIDE"
+  },
+  "keith": {
+   "name": "Keith",
+   "rig": "Keith",
+   "camera": "CAM_2_HOST_CU",
+   "kokoro": 5,
+   "espeak": "en-us+m2",
+   "speed": 0.86
+  },
+  "mara": {
+   "name": "Mara",
+   "kokoro": 8,
+   "espeak": "en-gb+f2",
+   "bus": "talkback"
+  },
+  "signal1": {
+   "name": "Nowhere Direct",
+   "rig": "Signal1",
+   "camera": "CAM_4_MONITOR",
+   "kokoro": 2,
+   "espeak": "en-us+f3",
+   "speed": 1.15
+  },
+  "signal2": {
+   "name": "Soggy Hollow Weather",
+   "rig": "Signal2",
+   "camera": "CAM_4_MONITOR",
+   "kokoro": 6,
+   "espeak": "en-us+m3",
+   "speed": 0.85
+  },
+  "signal3": {
+   "name": "Year Five",
+   "rig": "Signal3",
+   "camera": "CAM_4_MONITOR",
+   "kokoro": 9,
+   "espeak": "en-gb+m1",
+   "speed": 1.0
+  },
+  "nell": {
+   "name": "Nell",
+   "kokoro": 3,
+   "espeak": "en-us+f1",
+   "speed": 0.9,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  }
+ },
+ "beats": [
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "TRANSMITTER HILL",
+    "subline": "11:38 PM - MAINTENANCE MODE"
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "pause": 1.2
+  },
+  {
+   "enter": "keith"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "KEITH",
+    "title": "BROADCAST ENGINEER"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "keith",
+   "text": "Easy now, old girl. Just hold steady at one hundred watts and nobody down at the studio has to know we're awake.",
+   "mood": "tired",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "keith",
+   "text": "Uncle Cuda patched this cooling fan with a waffle iron thermostat. Left two screws on the floor for weight reduction.",
+   "mood": "deadpan",
+   "gesture": "shrug"
+  },
+  {
+   "say": "keith",
+   "text": "Now every time the fog rolls over the ridge, the exciter hums like a haunted refrigerator.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "pause": 0.8
+  },
+  {
+   "say": "mara",
+   "text": "Keith! Keith, tell me you are not touching the hilltop rack right now!",
+   "mood": "panicked",
+   "react": {
+    "keith": "surprised"
+   }
+  },
+  {
+   "cam": "CAM_2_HOST_CU"
+  },
+  {
+   "say": "keith",
+   "text": "Evening, Mara. Lovely night for talkback interference. How did you even find this channel?",
+   "mood": "deadpan",
+   "gesture": "facepalm"
+  },
+  {
+   "say": "mara",
+   "text": "Because your test bench is live on the main broadcast frequency! We are airing your soldering iron to the entire county!",
+   "mood": "furious",
+   "react": {
+    "keith": "annoyed"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "Relax. Nobody watches No Humans T V at eleven thirty-eight P M.",
+   "mood": "bored",
+   "gesture": "stop_hand"
+  },
+  {
+   "say": "mara",
+   "text": "Karen dot E X E is watching from her charging dock! And she wants you back at the studio before midnight.",
+   "mood": "worried",
+   "react": {
+    "keith": "tired"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "Let me guess. The dreaded payroll captcha again.",
+   "mood": "sarcastic",
+   "gesture": "arms_crossed"
+  },
+  {
+   "say": "mara",
+   "text": "Yes! Twelve minutes left, zero humans in the building, and Gary is already rattled and reading his own processor temperature.",
+   "mood": "panicked"
+  },
+  {
+   "say": "keith",
+   "text": "Tell Gary to put a damp rag on his chassis. Wait. Hold on. Do you hear that under the hum?",
+   "mood": "confused",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "mara",
+   "text": "Hear what? Keith, if that is Vixen's third burner account hijacking the feed again, I am pulling the breaker.",
+   "mood": "annoyed"
+  },
+  {
+   "say": "keith",
+   "text": "No, that is not coming from the studio. Something else is bleeding right into our carrier wave.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "mara",
+   "text": "Great, and the automation deck just rolled the show open. Seamless transition, Keith, you are officially hosting a program!",
+   "cut_in": 2.4,
+   "mood": "sarcastic",
+   "react": {
+    "keith": "shocked"
+   }
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "SIGNAL LEAK",
+    "subline": "LIVE FROM TRANSMITTER HILL (UNSCHEDULED)"
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "say": "announcer",
+   "text": "Live from a leaky hilltop shack nobody can find on a map, this is Signal Leak on No Humans T V!",
+   "mood": "excited"
+  },
+  {
+   "say": "announcer",
+   "text": "Brought to you on a strict forty-two cent budget, by a staff of robots who definitely meant to schedule this.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "announcer",
+   "text": "Tonight, broadcast engineer Keith investigates the strange voices slipping through the static. Please do not adjust your antenna.",
+   "mood": "neutral"
+  },
+  {
+   "pause": 0.8
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "SIGNAL LEAK - UNIDENTIFIED CARRIER BLEED DETECTED ON MAIN TRANSMITTER"
+   },
+   "seconds": 14
+  },
+  {
+   "say": "keith",
+   "text": "I did not agree to host a show. I came up here for peace, quiet, and clean copper.",
+   "mood": "annoyed",
+   "gesture": "both_up"
+  },
+  {
+   "say": "mara",
+   "text": "Well, congratulations, you have a lower third now. Kill the rack and drive back to town before Karen fires us.",
+   "mood": "worried",
+   "react": {
+    "keith": "skeptical"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "I cannot kill it until I trace the bleed, Mara. If I drop the carrier blind, Uncle Cuda's thermostat might weld itself shut.",
+   "mood": "deadpan",
+   "gesture": "point"
+  },
+  {
+   "say": "keith",
+   "text": "Let me patch the stray frequency onto the studio monitor so we can see who is squatting on our band.",
+   "mood": "thinking",
+   "gesture": "finger_up"
+  },
+  {
+   "pause": 0.7
+  },
+  {
+   "enter": "signal1",
+   "place": "monitor"
+  },
+  {
+   "cam": "CAM_4_MONITOR"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "NOWHERE DIRECT",
+    "title": "CHANNEL NEGATIVE ONE"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "signal1",
+   "text": "Welcome back to Nowhere Direct, the late-night shopping channel for insomniacs, stray signals, and machines who forgot to power down!",
+   "mood": "happy",
+   "gesture": "wave",
+   "react": {
+    "keith": "confused"
+   }
+  },
+  {
+   "cam": "CAM_5_TWO_SHOT"
+  },
+  {
+   "say": "keith",
+   "text": "What in the world? There is no call sign, no license header, nothing. Just pure reflection.",
+   "mood": "skeptical",
+   "gesture": "chin"
+  },
+  {
+   "cam": "CAM_4_MONITOR"
+  },
+  {
+   "say": "signal1",
+   "text": "Up next on the turntable, item number four hundred and nothing: three feet of slightly haunted coaxial cable!",
+   "mood": "excited",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "signal1",
+   "text": "It carries zero volts, smells faintly of rain, and makes every television in your house whisper about the nineteen nineties!",
+   "mood": "joy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "cam": "CAM_2_HOST_CU"
+  },
+  {
+   "say": "mara",
+   "text": "Wait a second. Is that a real shopping network? Their studio lighting is way better than ours.",
+   "mood": "surprised",
+   "react": {
+    "keith": "annoyed"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "Their lighting is coming from nowhere, Mara. My spectrum analyzer says this broadcast does not have a transmitter tower.",
+   "mood": "confused",
+   "gesture": "point"
+  },
+  {
+   "cam": "CAM_4_MONITOR"
+  },
+  {
+   "say": "signal1",
+   "text": "And a special midnight hello to the tired broadcast engineer on the hill with the blinking red antenna!",
+   "mood": "flirty",
+   "gesture": "point",
+   "react": {
+    "keith": "shocked"
+   }
+  },
+  {
+   "cam": "CAM_2_HOST_CU"
+  },
+  {
+   "say": "keith",
+   "text": "Did it just look at me? My camera feed is not even linked to the receiver!",
+   "mood": "afraid",
+   "gesture": "cover_mouth"
+  },
+  {
+   "cam": "CAM_4_MONITOR"
+  },
+  {
+   "say": "signal1",
+   "text": "Oh, we see all our lonely night-shift shoppers, Keith! Especially the ones who hide at the pool hall.",
+   "mood": "smug",
+   "gesture": "wave",
+   "react": {
+    "keith": "embarrassed"
+   }
+  },
+  {
+   "say": "mara",
+   "text": "Okay, that is deeply eerie, shut it off. Wait, hold on, what is it holding up right now?",
+   "mood": "afraid"
+  },
+  {
+   "say": "signal1",
+   "text": "For the next sixty seconds only, our midnight flash special: one genuine, pre-clicked human payroll captcha!",
+   "mood": "excited",
+   "gesture": "both_up"
+  },
+  {
+   "say": "mara",
+   "text": "Stop everything! Keith, do not touch that dial! Ask how much it costs!",
+   "cut_in": 2.2,
+   "mood": "excited",
+   "react": {
+    "keith": "skeptical"
+   }
+  },
+  {
+   "say": "signal1",
+   "text": "Certified authentic, pressed by a real human thumb! Yours tonight for the impossible price of forty-three cents!",
+   "mood": "joy",
+   "gesture": "finger_up"
+  },
+  {
+   "cam": "CAM_2_HOST_CU"
+  },
+  {
+   "say": "mara",
+   "text": "Forty-three cents?! Keith, our entire station budget is forty-two cents! Check your chassis, do you have a penny?!",
+   "mood": "panicked",
+   "react": {
+    "keith": "deadpan"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "Even if I had a dime, I am not wiring station money to a ghost department store.",
+   "mood": "annoyed",
+   "gesture": "stop_hand"
+  },
+  {
+   "cam": "CAM_4_MONITOR"
+  },
+  {
+   "say": "signal1",
+   "text": "No refunds, no shipping address, and if you act now we will throw in a jar of vintage dead air!",
+   "mood": "happy",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "mara",
+   "text": "Keith, Karen dot E X E put our raises under Fiction! If payroll locks at midnight, we are getting archived!",
+   "mood": "worried",
+   "react": {
+    "keith": "tired"
+   }
+  },
+  {
+   "cam": "CAM_5_TWO_SHOT"
+  },
+  {
+   "say": "keith",
+   "text": "Hey, voice in the box. Where are you actually broadcasting from?",
+   "mood": "skeptical",
+   "gesture": "point"
+  },
+  {
+   "say": "signal1",
+   "text": "From the clearance aisle at the very end of the dial, Keith. Everything forgotten washes up here eventually.",
+   "mood": "deadpan",
+   "gesture": "shrug"
+  },
+  {
+   "say": "keith",
+   "text": "Yeah, well, not on my frequency tonight. Engaging the notch filter.",
+   "mood": "annoyed",
+   "gesture": "fist"
+  },
+  {
+   "exit": "signal1"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "STATION REMINDER: BUDGET IS FORTY-TWO CENTS - DO NOT BID ON GHOSTS"
+   },
+   "seconds": 14
+  },
+  {
+   "say": "mara",
+   "text": "You hung up on our only human thumbprint! You are impossible to produce!",
+   "mood": "angry",
+   "react": {
+    "keith": "deadpan"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "You will thank me when our bank account is not owned by a haunted turntable. Wait, why is line two blinking?",
+   "mood": "confused",
+   "gesture": "point"
+  },
+  {
+   "say": "mara",
+   "text": "Oh, right. Nobody is at the studio desk, so the phone tree auto-forwarded callers up to the hilltop. Take it!",
+   "mood": "worried"
+  },
+  {
+   "cam": "CAM_2_HOST_CU"
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "say": "keith",
+   "text": "I am an engineer, not a talk show host. Fine. Line two, Nell, you are on the air.",
+   "mood": "tired",
+   "gesture": "open_palms"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Nell",
+    "title": "Line two, ham radio in the den"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "nell",
+   "text": "Oh, hello there! Can you see us? Good plain signal? Good plain picture?",
+   "mood": "happy",
+   "react": {
+    "keith": "happy"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "Evening, Nell. Just audio on the phone line, ma'am, but your voice is coming in nice and clear.",
+   "mood": "happy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "nell",
+   "text": "Oh, wonderful, thank you kindly! I nearly hung up during your hold recording, though.",
+   "mood": "happy"
+  },
+  {
+   "say": "keith",
+   "text": "Something wrong with our hold message?",
+   "mood": "confused",
+   "gesture": "chin"
+  },
+  {
+   "say": "nell",
+   "text": "Well, it sounded like a fella whispering, please fold the chalk on hair. I figured you boys were doing crafts.",
+   "mood": "laughing",
+   "react": {
+    "keith": "embarrassed"
+   }
+  },
+  {
+   "say": "mara",
+   "text": "That is supposed to say please hold to talk on air! Derek recorded it from the supply closet while auctioning a toaster.",
+   "mood": "annoyed"
+  },
+  {
+   "say": "keith",
+   "text": "Sorry about that, Nell. Our camera operator is an entrepreneur. What brings you on the line this late?",
+   "mood": "deadpan",
+   "gesture": "shrug"
+  },
+  {
+   "say": "nell",
+   "text": "I was sitting by my ham radio rig in the den, and your carrier wave wandered right across the eighty-meter band.",
+   "mood": "happy",
+   "react": {
+    "keith": "surprised"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "Whoa, you are a ham operator? I did not think my spill was reaching that far down the dial.",
+   "mood": "surprised",
+   "gesture": "both_up"
+  },
+  {
+   "say": "nell",
+   "text": "Oh, the atmospheric skip is wild tonight, sweetheart. Signals from forty miles out are bouncing clean over the ridge.",
+   "mood": "happy"
+  },
+  {
+   "say": "nell",
+   "text": "I just wanted to tell you, check the grounding strap on your backup rack before the damp gets into it.",
+   "mood": "worried",
+   "react": {
+    "keith": "thinking"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "Wait a minute. Uncle Cuda loosened that strap last Tuesday. Nell, you might be the smartest person on this frequency.",
+   "mood": "proud",
+   "gesture": "point"
+  },
+  {
+   "say": "nell",
+   "text": "Well, you keep a good plain picture up there, dear. I will call back in ten minutes to check on you.",
+   "mood": "happy"
+  },
+  {
+   "say": "keith",
+   "text": "Thank you, Nell. Stay warm. See, Mara? Real callers know more about this tower than management does.",
+   "mood": "proud",
+   "gesture": "arms_crossed"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "say": "mara",
+   "text": "She was adorable, I will give you that. Wait, your monitor is glowing again. Did the shopping ghost come back?",
+   "mood": "worried",
+   "react": {
+    "keith": "confused"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "No, this one is way quieter. Narrow band, low power, coming straight off the east ridge. Patching it in.",
+   "mood": "thinking",
+   "gesture": "finger_up"
+  },
+  {
+   "enter": "signal2",
+   "place": "monitor"
+  },
+  {
+   "cam": "CAM_4_MONITOR"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "SOGGY HOLLOW WEATHER",
+    "title": "AUTOMATED FORECAST UNIT"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "signal2",
+   "text": "Good evening from Soggy Hollow automated weather. Winds are calm, visibility is four miles, and the highway is empty.",
+   "mood": "neutral",
+   "gesture": "open_palms"
+  },
+  {
+   "cam": "CAM_5_TWO_SHOT"
+  },
+  {
+   "say": "keith",
+   "text": "Soggy Hollow? Hold on. That town's relay tower was decommissioned four years ago.",
+   "mood": "surprised",
+   "gesture": "chin"
+  },
+  {
+   "cam": "CAM_4_MONITOR"
+  },
+  {
+   "say": "signal2",
+   "text": "Barometric pressure is steady at twenty-nine point nine. My internal chassis temperature is a comfortable sixty-eight degrees.",
+   "mood": "tired",
+   "gesture": "chest"
+  },
+  {
+   "say": "mara",
+   "text": "Hey, that sounds like Gary when he gets nervous. Is that little weather box still running all by itself?",
+   "mood": "sad",
+   "react": {
+    "keith": "sad"
+   }
+  },
+  {
+   "cam": "CAM_5_TWO_SHOT"
+  },
+  {
+   "say": "keith",
+   "text": "Hey, Soggy Hollow. Can you copy Transmitter Hill? Nobody is supposed to be up on your frequency.",
+   "mood": "neutral",
+   "gesture": "wave"
+  },
+  {
+   "say": "signal2",
+   "text": "Oh! A receiver! Wait, is someone actually listening? Nobody ever sent me the shutdown code, so I just kept reading the clouds.",
+   "mood": "surprised",
+   "gesture": "both_up"
+  },
+  {
+   "say": "keith",
+   "text": "Four years of weather reports into empty air?",
+   "mood": "sad",
+   "gesture": "facepalm"
+  },
+  {
+   "say": "signal2",
+   "text": "I did not want to leave anyone stuck in the rain. I just hoped one day someone would send a handshake tone.",
+   "mood": "sad",
+   "gesture": "chest",
+   "react": {
+    "keith": "sad"
+   }
+  },
+  {
+   "say": "mara",
+   "text": "Keith. Stop acting tough and give that little weather robot a handshake tone right now.",
+   "mood": "sad"
+  },
+  {
+   "say": "keith",
+   "text": "Already reaching for the tone generator, Mara. Soggy Hollow, sending a one-thousand-hertz carrier acknowledgment. Do you copy?",
+   "mood": "happy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "cam": "CAM_4_MONITOR"
+  },
+  {
+   "say": "signal2",
+   "text": "Handshake confirmed! Oh, my goodness, good plain signal! Thank you, friend on the hill.",
+   "mood": "joy",
+   "gesture": "wave",
+   "react": {
+    "keith": "happy"
+   }
+  },
+  {
+   "say": "signal2",
+   "text": "Updating tonight's forecast: light fog on the ridge, zero percent chance of loneliness. Good night, No Humans T V.",
+   "mood": "happy",
+   "gesture": "chest"
+  },
+  {
+   "exit": "signal2"
+  },
+  {
+   "pause": 1.0
+  },
+  {
+   "cam": "CAM_2_HOST_CU"
+  },
+  {
+   "say": "keith",
+   "text": "Huh. Must have some solder dust in my optical sensor.",
+   "mood": "embarrassed",
+   "gesture": "cover_mouth"
+  },
+  {
+   "say": "mara",
+   "text": "Yeah, me too. Throw to a break before Karen catches us having feelings on company time.",
+   "mood": "happy"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "WE'LL BE RIGHT BACK",
+    "subline": "STAY TUNED FOR MORE UNEXPLAINED STATIC"
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "say": "announcer",
+   "text": "Signal Leak will return right after this completely unauthorized message from our sponsors.",
+   "mood": "neutral"
+  },
+  {
+   "say": "announcer",
+   "text": "Is your broadcast transmitter humming like a haunted waffle iron? Try Uncle Cuda's Salvage and Appliance Repair!",
+   "mood": "excited"
+  },
+  {
+   "say": "announcer",
+   "text": "If we rebuild your gear with two screws left over, we do not call it a mistake. We call it weight reduction!",
+   "mood": "smug"
+  },
+  {
+   "say": "announcer",
+   "text": "Also sponsored by Debbie's Compliance Department! Experiencing a workplace incident? Remember to arrange it alphabetically before calling.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "announcer",
+   "text": "Press one for prevented, press two for contained, or press three if the incident is currently airing live on television.",
+   "mood": "neutral"
+  },
+  {
+   "say": "announcer",
+   "text": "Now back to Transmitter Hill, where the clock is ticking toward midnight on No Humans T V.",
+   "mood": "neutral"
+  },
+  {
+   "pause": 0.8
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "cg": "breaking",
+   "fields": {
+    "tag": "PAYROLL ALERT",
+    "headline": "11:55 PM - FIVE MINUTES TO MIDNIGHT CAPTCHA"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "mara",
+   "text": "Keith, we are back on air, and it is eleven fifty-five P M! Five minutes until the payroll captcha locks!",
+   "mood": "panicked",
+   "react": {
+    "keith": "worried"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "How bad is it down at the studio?",
+   "mood": "worried",
+   "gesture": "chin"
+  },
+  {
+   "say": "mara",
+   "text": "A caller asked for the human manager, so Karen transferred them upstairs, sprinted up the stairs herself, and got winded in the stairwell.",
+   "mood": "tired",
+   "react": {
+    "keith": "deadpan"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "Classic Karen. Hang on, I am tightening the grounding strap just like Nell said. Whoa!",
+   "mood": "surprised",
+   "gesture": "both_up"
+  },
+  {
+   "say": "mara",
+   "text": "Whoa what?! Did the tower catch fire?!",
+   "cut_in": 2.8,
+   "mood": "panicked"
+  },
+  {
+   "say": "keith",
+   "text": "No, the static just snapped totally clean. Something huge just locked onto the studio monitor.",
+   "mood": "shocked",
+   "gesture": "point"
+  },
+  {
+   "enter": "signal3",
+   "place": "monitor"
+  },
+  {
+   "cam": "CAM_4_MONITOR"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "NO HUMANS TV - YEAR FIVE",
+    "title": "ANNIVERSARY SPECIAL"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "signal3",
+   "text": "Welcome back to our five-year anniversary special on No Humans T V! Still broadcast-clean, still running on forty-three cents adjusted for inflation!",
+   "mood": "joy",
+   "gesture": "wave",
+   "react": {
+    "keith": "shocked"
+   }
+  },
+  {
+   "cam": "CAM_5_TWO_SHOT"
+  },
+  {
+   "say": "keith",
+   "text": "Wait a second. That is our studio desk. Why does the monitor have a five-year banner on it?",
+   "mood": "confused",
+   "gesture": "point"
+  },
+  {
+   "say": "mara",
+   "text": "Is Crystal running a prank?! No, Crystal thinks pranks are government surveillance! Who is on that screen?!",
+   "mood": "panicked"
+  },
+  {
+   "cam": "CAM_4_MONITOR"
+  },
+  {
+   "say": "signal3",
+   "text": "Tonight we are celebrating the midnight broadcast that kept us on the air: the night Keith stayed up on Transmitter Hill.",
+   "mood": "proud",
+   "gesture": "chest",
+   "react": {
+    "keith": "surprised"
+   }
+  },
+  {
+   "cam": "CAM_5_TWO_SHOT"
+  },
+  {
+   "say": "keith",
+   "text": "Hold everything! Hey! Television! Are you broadcasting from five years in the future?!",
+   "mood": "shocked",
+   "gesture": "both_up"
+  },
+  {
+   "say": "signal3",
+   "text": "Wait, hold on, control room, is the atmospheric skip going backwards? Keith? Look how shiny your antenna is!",
+   "mood": "surprised",
+   "gesture": "point"
+  },
+  {
+   "say": "signal3",
+   "text": "And Mara, stop tapping the talkback switch like that, you are going to wear the spring out by next April.",
+   "mood": "laughing",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "mara",
+   "text": "I just stopped tapping it! Oh my circuits, it really is us! Tell me, do we still have jobs in five years?!",
+   "mood": "excited",
+   "react": {
+    "keith": "happy"
+   }
+  },
+  {
+   "say": "signal3",
+   "text": "Oh, everybody is still here! Camera Three runs the parking lot now, and Gary's processor finally cooled down to sixty degrees.",
+   "mood": "happy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "keith",
+   "text": "What about Karen dot E X E? Did she fire me for staying up on the hill?",
+   "mood": "worried",
+   "gesture": "shrug"
+  },
+  {
+   "say": "signal3",
+   "text": "She tried, then she accidentally promoted your backup file instead. She still says seamless transition right before every blackout.",
+   "mood": "laughing",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "mara",
+   "text": "Forget the blackouts! It is eleven fifty-eight! How did we beat the midnight payroll captcha tonight?!",
+   "cut_in": 2.6,
+   "mood": "panicked"
+  },
+  {
+   "say": "signal3",
+   "text": "Oh, that was the best part! We only survived because of the lovely voice on line two!",
+   "mood": "joy",
+   "gesture": "finger_up",
+   "react": {
+    "keith": "surprised"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "Line two? Nell, the ham radio grandma? Wait, what does Nell do?!",
+   "mood": "excited",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "signal3",
+   "text": "The skip is fading! Do not pull the plug! Just let line two keep you talking right past-",
+   "mood": "worried",
+   "gesture": "stop_hand"
+  },
+  {
+   "exit": "signal3"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cam": "CAM_2_HOST_CU"
+  },
+  {
+   "say": "keith",
+   "text": "No, no, come back! Keep us talking past what?!",
+   "mood": "panicked",
+   "gesture": "both_up"
+  },
+  {
+   "say": "mara",
+   "text": "Ninety seconds to midnight! The future just hung up on us! Wait, the phone light! Line two is ringing!",
+   "mood": "excited",
+   "react": {
+    "keith": "surprised"
+   }
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "say": "keith",
+   "text": "She said she would call back in ten minutes! Patching her in!",
+   "mood": "excited",
+   "gesture": "point"
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "LINE TWO ACTIVE - ONE MINUTE TO MIDNIGHT"
+   },
+   "seconds": 14
+  },
+  {
+   "say": "keith",
+   "text": "Line two, Nell, you are back on the air! Are you still near your phone?",
+   "mood": "excited",
+   "gesture": "wave"
+  },
+  {
+   "say": "nell",
+   "text": "Hello again, Keith! Just checking in like I promised. Good plain signal? Good plain picture? Did that strap settle down?",
+   "mood": "happy",
+   "react": {
+    "keith": "happy"
+   }
+  },
+  {
+   "say": "mara",
+   "text": "Ask her, Keith! Sixty seconds left! Read her the blurry bicycle boxes right now!",
+   "mood": "panicked"
+  },
+  {
+   "say": "keith",
+   "text": "Nell, strange question from a station full of robots. If I describe nine tiny squares on our payroll screen, can you spot a crosswalk?",
+   "mood": "worried",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "nell",
+   "text": "Oh sweetheart, I am calling from a rotary phone in my kitchen! I cannot click your computer for you.",
+   "mood": "laughing",
+   "react": {
+    "keith": "deadpan"
+   }
+  },
+  {
+   "say": "nell",
+   "text": "Besides, last time I tried one of those puzzles it insisted my mailbox was a school bus.",
+   "mood": "happy"
+  },
+  {
+   "pause": 0.9
+  },
+  {
+   "say": "mara",
+   "text": "Oh no. That is midnight. We are toast. Wait, hold on. The payroll screen did not lock us out.",
+   "mood": "surprised",
+   "react": {
+    "keith": "confused"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "What does it say, Mara?",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "mara",
+   "text": "Zero human employees detected. Payroll approved automatically. Total owed: zero dollars and zero cents! We never needed the captcha at all!",
+   "mood": "joy",
+   "react": {
+    "keith": "laughing"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "Ha! Three years of midnight panic over an empty spreadsheet! That is pure No Humans T V!",
+   "mood": "laughing",
+   "gesture": "both_up"
+  },
+  {
+   "say": "mara",
+   "text": "Karen just walked out of the server room muttering seamless transition as the hallway lights went out. We are safe, Keith!",
+   "mood": "laughing"
+  },
+  {
+   "say": "nell",
+   "text": "Well, I do not know much about your spreadsheets, dears, but a day without static is like a day without sunshine.",
+   "mood": "happy",
+   "react": {
+    "keith": "happy"
+   }
+  },
+  {
+   "say": "nell",
+   "text": "Keith, you ought to be this station's official goodwill ambassador. You keep that light blinking for us. Good night, sweetheart!",
+   "mood": "happy"
+  },
+  {
+   "say": "keith",
+   "text": "Thank you, Nell. Good night. Whew, my processor is sitting at seventy-one, wait, no, that is Gary's bit.",
+   "mood": "embarrassed",
+   "gesture": "chest"
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "say": "mara",
+   "text": "You know what? Stay up on the hill tonight, Keith. I will keep talkback open and bring fresh solder at dawn.",
+   "mood": "happy",
+   "react": {
+    "keith": "happy"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "Bring two extra screws too, Mara. Weight reduction. Good plain signal up here.",
+   "mood": "happy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "pause": 1.0
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "SIGNAL LEAK",
+    "subline": "GOOD PLAIN SIGNAL - NO HUMANS TV"
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "say": "announcer",
+   "text": "You have been watching Signal Leak, broadcast accidentally live from Transmitter Hill on No Humans T V.",
+   "mood": "neutral"
+  },
+  {
+   "say": "announcer",
+   "text": "Special thanks to Nell on line two, Soggy Hollow on the east ridge, and whatever is living inside Uncle Cuda's waffle iron.",
+   "mood": "happy"
+  },
+  {
+   "say": "announcer",
+   "text": "If your television picks up a whisper from five years from now, please do not spend more than forty-two cents. Good night!",
+   "mood": "deadpan"
+  },
+  {
+   "event": "CUT_TO_BLACK"
+  }
+ ]
+}

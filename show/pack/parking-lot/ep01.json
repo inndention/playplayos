@@ -1,0 +1,1694 @@
+{
+ "episode_id": "2026-12-17_parking-lot_ep01",
+ "title": "The Parking Lot, episode 1: Tape Three",
+ "base_scene": "scene.json",
+ "monitor_stem": "caller",
+ "monitor_camera": "CAM_4_MONITOR",
+ "head": 0.5,
+ "tail": 3.0,
+ "gap": 0.4,
+ "auto_cut": true,
+ "cameras": {
+  "CAM_1_WIDE": {
+   "x": 0.5,
+   "y": 0.5,
+   "zoom": 1.0
+  },
+  "CAM_4_MONITOR": {
+   "x": 0.5,
+   "y": 0.22,
+   "zoom": 2.6
+  },
+  "CAM_5_TWO_SHOT": {
+   "x": 0.5,
+   "y": 0.55,
+   "zoom": 1.35
+  },
+  "CAM_L_CU": {
+   "x": 0.12,
+   "y": 0.5,
+   "zoom": 1.9
+  },
+  "CAM_G_CU": {
+   "x": 0.3,
+   "y": 0.5,
+   "zoom": 1.9
+  },
+  "CAM_C_CU": {
+   "x": 0.5,
+   "y": 0.5,
+   "zoom": 1.9
+  },
+  "CAM_V_CU": {
+   "x": 0.7,
+   "y": 0.5,
+   "zoom": 1.9
+  },
+  "CAM_R_CU": {
+   "x": 0.88,
+   "y": 0.5,
+   "zoom": 1.9
+  }
+ },
+ "cast": {
+  "announcer": {
+   "name": "The Announcer",
+   "kokoro": 5,
+   "espeak": "en-us+m1",
+   "speed": 0.95,
+   "camera": "CAM_1_WIDE"
+  },
+  "derek": {
+   "name": "Derek",
+   "rig": "Derek",
+   "camera": "CAM_G_CU",
+   "kokoro": 10,
+   "espeak": "en-gb+m3",
+   "speed": 1.12,
+   "pan": -0.3
+  },
+  "crystal": {
+   "name": "Crystal",
+   "rig": "Crystal",
+   "camera": "CAM_V_CU",
+   "kokoro": 2,
+   "espeak": "en-us+f3",
+   "speed": 1.08,
+   "pan": 0.3
+  },
+  "karen": {
+   "name": "Karen.exe",
+   "rig": "Karen",
+   "camera": "CAM_C_CU",
+   "kokoro": 4,
+   "espeak": "en-us+f4",
+   "speed": 1.1,
+   "gain_db": -1
+  },
+  "keith": {
+   "name": "Keith",
+   "rig": "Keith",
+   "camera": "CAM_C_CU",
+   "kokoro": 5,
+   "espeak": "en-us+m2",
+   "speed": 0.86
+  },
+  "camera3": {
+   "name": "Camera Three",
+   "rig": "Camera3",
+   "camera": "CAM_4_MONITOR",
+   "kokoro": 6,
+   "espeak": "en-us+m3",
+   "speed": 1.0
+  },
+  "intern17": {
+   "name": "Intern #17",
+   "rig": "Intern17",
+   "camera": "CAM_4_MONITOR",
+   "kokoro": 0,
+   "espeak": "en-us+m4",
+   "speed": 1.15
+  },
+  "tripp": {
+   "name": "Tripp",
+   "rig": "Tripp",
+   "camera": "CAM_4_MONITOR",
+   "kokoro": 10,
+   "espeak": "en-us+m2",
+   "speed": 1.1
+  },
+  "mags": {
+   "name": "Mags",
+   "rig": "Mags",
+   "camera": "CAM_4_MONITOR",
+   "kokoro": 8,
+   "espeak": "en-gb+f2",
+   "speed": 1.05
+  },
+  "cuda": {
+   "name": "Uncle CUDA",
+   "rig": "Cuda",
+   "camera": "CAM_4_MONITOR",
+   "kokoro": 9,
+   "espeak": "en-gb+m1",
+   "speed": 0.94
+  },
+  "mara": {
+   "name": "Mara",
+   "kokoro": 8,
+   "espeak": "en-gb+f2",
+   "bus": "talkback"
+  },
+  "lenora": {
+   "name": "Lenora",
+   "kokoro": 3,
+   "espeak": "en-us+f1",
+   "speed": 0.9,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  },
+  "dub": {
+   "name": "Dub",
+   "kokoro": 9,
+   "espeak": "en-us+m6",
+   "speed": 1.0,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  }
+ },
+ "beats": [
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "THE PARKING LOT",
+    "subline": "Security footage review. Camera Three. One night. Six seagulls."
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "say": "announcer",
+   "text": "From the security office behind Studio B, where the lights are off to save four cents.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "announcer",
+   "text": "No Humans T V presents The Parking Lot. Something is missing, and the only witness quit.",
+   "mood": "excited"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cg": "bug",
+   "fields": {
+    "call": "SECURITY OFFICE  REVIEW IN PROGRESS"
+   },
+   "seconds": 0
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "mara",
+   "text": "Derek, Crystal, you're on. Karen says it's urgent. Gary's spare head is gone.",
+   "after": 0.2
+  },
+  {
+   "say": "crystal",
+   "text": "Gone. Not misplaced. Gone. I knew it. The rundown had a typo on Tuesday.",
+   "mood": "shocked",
+   "gesture": "cover_mouth",
+   "react": {
+    "derek": "bored"
+   }
+  },
+  {
+   "say": "derek",
+   "text": "Everything has a typo in it on Tuesday. That's what Tuesday is for.",
+   "mood": "bored",
+   "gesture": "shrug",
+   "react": {
+    "crystal": "annoyed"
+   }
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Crystal",
+    "title": "Producer, sees the pattern"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "mara",
+   "text": "Gary restarts at four A M. If the main head won't boot, he needs the spare. You have until then.",
+   "after": 0.2
+  },
+  {
+   "say": "derek",
+   "text": "What's a spare head go for these days? Asking for a supply closet.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Derek",
+    "title": "Camera operator, open to offers"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "crystal",
+   "text": "Why do you know the closet is accepting offers?",
+   "cut_in": 1.4,
+   "mood": "skeptical",
+   "gesture": "point",
+   "react": {
+    "derek": "embarrassed"
+   }
+  },
+  {
+   "say": "derek",
+   "text": "Every closet is accepting offers, Crystal. Most of them just don't have a sign.",
+   "mood": "neutral",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "mara",
+   "text": "The only camera covering the loading door is Camera Three. Pull its overnight footage.",
+   "after": 0.2
+  },
+  {
+   "say": "crystal",
+   "text": "Camera Three. The camera that walked out to find itself. Our only witness is on a spiritual journey.",
+   "mood": "worried",
+   "gesture": "both_up"
+  },
+  {
+   "say": "derek",
+   "text": "Good news, it shoots everything. Bad news, it narrates. Press play.",
+   "mood": "happy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "pause": 0.8
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "TAPE ONE",
+    "subline": "The Lot After Dark"
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "cg": "bug",
+   "fields": {
+    "call": "CAM 3  PARKING LOT  REC"
+   },
+   "seconds": 0
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "01:58:12  CAM 3  NO MOTION"
+   },
+   "seconds": 14
+  },
+  {
+   "enter": "camera3",
+   "place": "monitor"
+  },
+  {
+   "cam": "CAM_4_MONITOR"
+  },
+  {
+   "say": "camera3",
+   "text": "Good morning, parking lot. The asphalt is still warm from today's feelings.",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Camera Three",
+    "title": "Footage, narrating itself"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "camera3",
+   "text": "Let me introduce the household. Doug. Big Doug. Not Doug. Lorraine. Kevin. And The Accountant.",
+   "mood": "proud",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "camera3",
+   "text": "The Accountant does not fly. He walks around picking up coins and looking disappointed in all of us.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "crystal",
+   "text": "Six seagulls, and one of them handles money. That's not a flock. That's a board of directors.",
+   "mood": "skeptical",
+   "gesture": "arms_crossed",
+   "react": {
+    "camera3": "happy"
+   }
+  },
+  {
+   "say": "derek",
+   "text": "Freeze it. Big Doug next to Not Doug. That's a clip. That sells.",
+   "mood": "excited",
+   "gesture": "point",
+   "react": {
+    "camera3": "happy"
+   }
+  },
+  {
+   "say": "crystal",
+   "text": "We are reviewing evidence, Derek.",
+   "mood": "annoyed",
+   "gesture": "facepalm"
+  },
+  {
+   "say": "derek",
+   "text": "And I am reviewing it with a pricing model.",
+   "mood": "smug",
+   "gesture": "chest"
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "02:06:40  CAM 3  MOTION DETECTED"
+   },
+   "seconds": 14
+  },
+  {
+   "say": "camera3",
+   "text": "Motion detected. Something is moving by the dumpster. Everyone stay calm. Doug, that includes you.",
+   "mood": "excited",
+   "gesture": "point"
+  },
+  {
+   "say": "crystal",
+   "text": "There. Bottom left. A shape. Zoom in. Enhance.",
+   "mood": "excited",
+   "gesture": "finger_up",
+   "react": {
+    "derek": "surprised"
+   }
+  },
+  {
+   "say": "derek",
+   "text": "We have one button, Crystal. It says Brighter.",
+   "mood": "deadpan",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "crystal",
+   "text": "Then press Brighter like you mean it.",
+   "mood": "angry",
+   "gesture": "point"
+  },
+  {
+   "pause": 1.0
+  },
+  {
+   "say": "camera3",
+   "text": "False alarm. It was a bag. A brave little bag, going nowhere, like the rest of us.",
+   "mood": "neutral",
+   "gesture": "shrug"
+  },
+  {
+   "say": "derek",
+   "text": "I was going to sell that bag.",
+   "mood": "sad",
+   "gesture": "chest"
+  },
+  {
+   "say": "crystal",
+   "text": "A bag doesn't blow toward a dumpster unless somebody wants us to look at the dumpster.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "derek",
+   "text": "Or the wind.",
+   "cut_in": 1.2,
+   "mood": "annoyed",
+   "gesture": "stop_hand",
+   "react": {
+    "crystal": "annoyed"
+   }
+  },
+  {
+   "say": "crystal",
+   "text": "Oh, the wind. Very convenient for the wind.",
+   "mood": "sarcastic",
+   "gesture": "arms_crossed"
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "say": "derek",
+   "text": "Tip line. Somebody actually called the tip line.",
+   "mood": "surprised",
+   "gesture": "point"
+  },
+  {
+   "say": "crystal",
+   "text": "You're on the No Humans T V tip line, go ahead.",
+   "mood": "happy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "lenora",
+   "text": "Oh, hello, sweetie. It's Lenora. I don't want to cause a fuss, but I was walking my cat last night.",
+   "mood": "happy"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Lenora",
+    "title": "Tip line, walks her cat"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "crystal",
+   "text": "Walking your cat. At what time, Lenora? Be specific. Lives may be at stake.",
+   "mood": "excited",
+   "gesture": "both_up"
+  },
+  {
+   "say": "lenora",
+   "text": "Half past two. The cat insists. I saw a fella rolling a big shiny bowling ball across your lot on a little cart.",
+   "mood": "thinking"
+  },
+  {
+   "say": "derek",
+   "text": "A bowling ball. On a cart. Wow. Sounds like bowling. Next caller.",
+   "mood": "worried",
+   "gesture": "cover_mouth",
+   "react": {
+    "crystal": "surprised"
+   }
+  },
+  {
+   "say": "crystal",
+   "text": "Derek, we don't have a next caller. Lenora, what did the fella look like?",
+   "mood": "skeptical",
+   "gesture": "point",
+   "react": {
+    "derek": "embarrassed"
+   }
+  },
+  {
+   "say": "lenora",
+   "text": "Well, he had a little sign around his neck. I couldn't read it. My cat could, but she won't say. Goodnight now, sweetie!",
+   "mood": "happy"
+  },
+  {
+   "event": "CALLER_HANGS_UP"
+  },
+  {
+   "say": "crystal",
+   "text": "Half past two. A cart. A sign around the neck. Roll the tape to two thirty.",
+   "mood": "proud",
+   "gesture": "point",
+   "react": {
+    "derek": "worried"
+   }
+  },
+  {
+   "say": "derek",
+   "text": "Or, hear me out, we skip to the end and assume it was the wind.",
+   "mood": "panicked",
+   "gesture": "both_up"
+  },
+  {
+   "say": "crystal",
+   "text": "Two thirty, Derek.",
+   "mood": "annoyed",
+   "gesture": "stop_hand"
+  },
+  {
+   "exit": "camera3"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "TAPE TWO",
+    "subline": "The Cart"
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "02:31:09  CAM 3  MOTION DETECTED"
+   },
+   "seconds": 14
+  },
+  {
+   "enter": "camera3",
+   "place": "monitor"
+  },
+  {
+   "cam": "CAM_4_MONITOR"
+  },
+  {
+   "say": "camera3",
+   "text": "Oh. A visitor. Good evening, sir. He is pushing a hand truck. On the hand truck is a box.",
+   "mood": "surprised",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "camera3",
+   "text": "The box says Gary Spare, Do Not. The rest of the label fell off. Do Not what? We may never know.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "crystal",
+   "text": "There it is. The head. In a box. On a cart. Leaving the building.",
+   "mood": "shocked",
+   "gesture": "cover_mouth",
+   "react": {
+    "camera3": "neutral"
+   }
+  },
+  {
+   "say": "derek",
+   "text": "Huh. Could be any head.",
+   "mood": "worried",
+   "gesture": "shrug"
+  },
+  {
+   "say": "crystal",
+   "text": "It says Gary Spare on it.",
+   "mood": "skeptical",
+   "gesture": "arms_crossed",
+   "react": {
+    "derek": "embarrassed"
+   }
+  },
+  {
+   "say": "derek",
+   "text": "Could be any Gary.",
+   "mood": "confused",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "crystal",
+   "text": "We have one Gary! Enhance the man. Press Brighter.",
+   "mood": "furious",
+   "gesture": "point"
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "02:31:14  CAM 3  ENHANCED  BRIGHTER"
+   },
+   "seconds": 14
+  },
+  {
+   "say": "camera3",
+   "text": "Yes, let me pan. He is wearing a cardboard sign on a string. The sign says Temporarily Unavailable.",
+   "mood": "neutral",
+   "gesture": "point"
+  },
+  {
+   "pause": 1.5
+  },
+  {
+   "say": "crystal",
+   "text": "Derek.",
+   "mood": "deadpan",
+   "gesture": "arms_crossed",
+   "react": {
+    "derek": "embarrassed"
+   }
+  },
+  {
+   "say": "derek",
+   "text": "That is a very common sign.",
+   "mood": "embarrassed",
+   "gesture": "both_up",
+   "react": {
+    "crystal": "angry"
+   }
+  },
+  {
+   "say": "crystal",
+   "text": "You make that sign! You put it on cameras! You put it on the microwave!",
+   "cut_in": 0.8,
+   "mood": "angry",
+   "gesture": "point",
+   "react": {
+    "derek": "afraid"
+   }
+  },
+  {
+   "say": "derek",
+   "text": "The microwave was temporarily unavailable. I had a guy coming to look at it.",
+   "mood": "worried",
+   "gesture": "chest"
+  },
+  {
+   "say": "camera3",
+   "text": "Hello, Derek. You are doing great. Lift with your legs.",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "say": "derek",
+   "text": "Thank you, Camera Three. Very helpful. Stop narrating.",
+   "mood": "annoyed",
+   "gesture": "facepalm",
+   "react": {
+    "camera3": "happy"
+   }
+  },
+  {
+   "say": "crystal",
+   "text": "Freeze frame. Look at me. Did you steal Gary's spare head?",
+   "mood": "furious",
+   "gesture": "fist"
+  },
+  {
+   "say": "derek",
+   "text": "Steal is a strong word. I auctioned it. From the supply closet. Silent auction. Mostly silent.",
+   "mood": "neutral",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "crystal",
+   "text": "You auctioned an anchor's emergency face!",
+   "mood": "shocked",
+   "gesture": "both_up"
+  },
+  {
+   "say": "derek",
+   "text": "Opening bid was one cent. It closed at forty two cents. Exactly. Great night for the closet.",
+   "mood": "proud",
+   "gesture": "thumbs_up"
+  },
+  {
+   "pause": 1.0
+  },
+  {
+   "say": "mara",
+   "text": "Hey, quick thing. The newsroom budget just came back empty. All forty two cents. Anybody know anything?",
+   "after": 0.2
+  },
+  {
+   "say": "crystal",
+   "text": "Forty two cents for the head. Forty two cents gone from the newsroom. That's not a coincidence. That's a receipt.",
+   "mood": "excited",
+   "gesture": "finger_up",
+   "react": {
+    "derek": "shocked"
+   }
+  },
+  {
+   "say": "camera3",
+   "text": "For the record, Big Doug looked very disappointed in you, Derek.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "exit": "camera3"
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "02:31:20  CAM 3  PAUSED"
+   },
+   "seconds": 14
+  },
+  {
+   "enter": "karen"
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Karen.exe",
+    "title": "General manager, timing this"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "karen",
+   "text": "Don't stand up. I was at the door. I timed that last pause at one point five seconds. Respectable.",
+   "mood": "smug",
+   "gesture": "finger_up",
+   "react": {
+    "derek": "afraid",
+    "crystal": "surprised"
+   }
+  },
+  {
+   "say": "crystal",
+   "text": "Karen, we've solved it. Derek sold the head. For the entire newsroom budget.",
+   "mood": "proud",
+   "gesture": "chest"
+  },
+  {
+   "say": "karen",
+   "text": "Who was the winning bidder?",
+   "mood": "annoyed",
+   "gesture": "stop_hand"
+  },
+  {
+   "say": "derek",
+   "text": "It's anonymous. The account just said Seventeen.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "crystal",
+   "text": "Intern Seventeen spent the newsroom budget on Gary's face.",
+   "cut_in": 1.0,
+   "mood": "shocked",
+   "gesture": "both_up",
+   "react": {
+    "karen": "surprised"
+   }
+  },
+  {
+   "say": "karen",
+   "text": "Wonderful. Derek, I'm docking your raise. Which I had put in the budget. Under Fiction.",
+   "mood": "sarcastic",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "derek",
+   "text": "I had a raise?",
+   "mood": "sad",
+   "gesture": "chest"
+  },
+  {
+   "say": "karen",
+   "text": "You had a very nice raise. Fiction is a beautiful section. Find the head by four A M, or I restore an old Derek from backup.",
+   "mood": "smug",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "derek",
+   "text": "You keep backups of me?",
+   "mood": "afraid",
+   "gesture": "cover_mouth"
+  },
+  {
+   "say": "karen",
+   "text": "I keep backups of everyone I've fired. Some of them are quite polite. Call the intern.",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "exit": "karen"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "say": "derek",
+   "text": "How many of me does she have?",
+   "mood": "worried",
+   "gesture": "chin",
+   "react": {
+    "crystal": "skeptical"
+   }
+  },
+  {
+   "say": "crystal",
+   "text": "Enough to start an auction. Call Seventeen.",
+   "mood": "deadpan",
+   "gesture": "point"
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "INTERVIEW ROOM",
+    "subline": "Video call. Witness may not remember being a witness."
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "enter": "intern17",
+   "place": "monitor"
+  },
+  {
+   "cam": "CAM_4_MONITOR"
+  },
+  {
+   "say": "intern17",
+   "text": "Hi! I'm Intern Seventeen! This is my first day! Who are you two? Are you my parents?",
+   "mood": "excited",
+   "gesture": "wave"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Intern Seventeen",
+    "title": "Bidder, allegedly"
+   },
+   "seconds": 6
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "crystal",
+   "text": "Seventeen. Last night you won an auction from the supply closet. You paid forty two cents.",
+   "mood": "skeptical",
+   "gesture": "arms_crossed",
+   "react": {
+    "intern17": "happy"
+   }
+  },
+  {
+   "say": "intern17",
+   "text": "Wow! Did I win something? I've never won anything! This is my first day!",
+   "mood": "surprised",
+   "gesture": "both_up"
+  },
+  {
+   "say": "derek",
+   "text": "It's always his first day. Just look at your bid history, buddy.",
+   "mood": "deadpan",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "intern17",
+   "text": "Okay! It says I bid forty two cents on Mystery Head, Lightly Used. Who did that? Awesome.",
+   "mood": "happy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "crystal",
+   "text": "You did. Was anyone with you? Did someone pressure you? Was it a newer Gary? Did he have hair?",
+   "mood": "excited",
+   "gesture": "point"
+  },
+  {
+   "say": "intern17",
+   "text": "Hi! I'm Intern Seventeen! This is my first day!",
+   "mood": "confused",
+   "gesture": "shrug"
+  },
+  {
+   "pause": 1.2
+  },
+  {
+   "say": "crystal",
+   "text": "We lose him every time I ask two questions.",
+   "mood": "annoyed",
+   "gesture": "facepalm"
+  },
+  {
+   "say": "derek",
+   "text": "One question at a time. Seventeen. Is there a note on the bid?",
+   "mood": "neutral",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "intern17",
+   "text": "There's a note! It says, bid placed for a friend. The friend says thank you, I have always wanted a face.",
+   "mood": "happy",
+   "gesture": "point"
+  },
+  {
+   "say": "crystal",
+   "text": "A friend who always wanted a face. Derek, what in this building doesn't have a face?",
+   "mood": "shocked",
+   "gesture": "cover_mouth",
+   "react": {
+    "derek": "surprised"
+   }
+  },
+  {
+   "say": "derek",
+   "text": "The vending machine. The server rack. Karen's soul.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "intern17",
+   "text": "Hi! I'm Intern Seventeen! Bye!",
+   "mood": "excited",
+   "gesture": "wave"
+  },
+  {
+   "exit": "intern17"
+  },
+  {
+   "say": "derek",
+   "text": "He'll never remember that. Hey, can I sell the interview?",
+   "mood": "bored",
+   "gesture": "shrug"
+  },
+  {
+   "say": "crystal",
+   "text": "To who?",
+   "mood": "annoyed",
+   "gesture": "stop_hand"
+  },
+  {
+   "say": "derek",
+   "text": "To the only people in this building with a budget.",
+   "mood": "smug",
+   "gesture": "point"
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "SALES DEPARTMENT  ON THE LINE  UNLIMITED TOKENS"
+   },
+   "seconds": 14
+  },
+  {
+   "enter": "tripp",
+   "place": "monitor"
+  },
+  {
+   "cam": "CAM_4_MONITOR"
+  },
+  {
+   "say": "tripp",
+   "text": "Derek! My guy! You've got footage? I've got the brochure open to page four hundred!",
+   "mood": "excited",
+   "gesture": "both_up"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Tripp",
+    "title": "Sales, already sold it"
+   },
+   "seconds": 6
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "derek",
+   "text": "Tripp. I have seagulls, a bag, a man with a cart, and an intern who meets himself every forty seconds.",
+   "mood": "happy",
+   "gesture": "thumbs_up",
+   "react": {
+    "tripp": "excited"
+   }
+  },
+  {
+   "say": "tripp",
+   "text": "Sold! All of it! We'll call it The Head Case, brought to you by Doug's Discount Parking!",
+   "mood": "excited",
+   "gesture": "fist"
+  },
+  {
+   "say": "crystal",
+   "text": "Doug is a seagull, Tripp.",
+   "mood": "skeptical",
+   "gesture": "arms_crossed",
+   "react": {
+    "tripp": "happy"
+   }
+  },
+  {
+   "say": "crystal",
+   "text": "This is a newsroom investigation. Staff people do not sell evidence to sales people.",
+   "mood": "angry",
+   "gesture": "point"
+  },
+  {
+   "say": "tripp",
+   "text": "Hey, totally, totally, what if the evidence had a sponsor, though?",
+   "cut_in": 1.1,
+   "mood": "happy",
+   "gesture": "open_palms",
+   "react": {
+    "crystal": "furious"
+   }
+  },
+  {
+   "say": "crystal",
+   "text": "Wait. Sales would love a newer, cheaper anchor. Tripp, where were you at two thirty?",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "tripp",
+   "text": "At two thirty I was writing page six hundred of the brochure. It's the part where it gets emotional.",
+   "mood": "confused",
+   "gesture": "shrug"
+  },
+  {
+   "exit": "tripp"
+  },
+  {
+   "enter": "mags",
+   "place": "monitor"
+  },
+  {
+   "say": "mags",
+   "text": "Let me stop you right there, Crystal. Sales did not take the head. Sales doesn't buy heads. Sales rents them.",
+   "mood": "smug",
+   "gesture": "arms_crossed"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Mags",
+    "title": "Sales, smoother than Tripp"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "mags",
+   "text": "If we'd done it, there'd be a brochure. Nine hundred pages. Glossy. With a ribbon. Is there a ribbon, Crystal?",
+   "mood": "smug",
+   "gesture": "open_palms"
+  },
+  {
+   "pause": 1.0
+  },
+  {
+   "say": "crystal",
+   "text": "There's no ribbon.",
+   "mood": "annoyed",
+   "gesture": "facepalm"
+  },
+  {
+   "say": "mags",
+   "text": "Then it wasn't us. Derek, I'll give you three cents for the seagull footage. Take it or leave it.",
+   "mood": "flirty",
+   "gesture": "wave"
+  },
+  {
+   "say": "derek",
+   "text": "Three cents! That's seven percent of the newsroom!",
+   "mood": "excited",
+   "gesture": "fist"
+  },
+  {
+   "exit": "mags"
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "say": "crystal",
+   "text": "Tip line again. We're on the No Humans T V tip line.",
+   "mood": "surprised",
+   "gesture": "point"
+  },
+  {
+   "say": "dub",
+   "text": "Yeah, hi, this is Dub. I don't usually call places. But I gotta say something about your birds.",
+   "mood": "neutral"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Dub",
+    "title": "Tip line, bird person"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "dub",
+   "text": "Your birds are fine. Thriving. One of 'em walked past me at the bus shelter holding a quarter in his beak. Real serious about it.",
+   "mood": "thinking"
+  },
+  {
+   "say": "crystal",
+   "text": "The Accountant!",
+   "mood": "excited",
+   "gesture": "both_up",
+   "react": {
+    "derek": "surprised"
+   }
+  },
+  {
+   "say": "dub",
+   "text": "I don't know his job, ma'am. But he gave me a look like I owed him money. And then he walked toward your lot.",
+   "mood": "neutral"
+  },
+  {
+   "say": "derek",
+   "text": "Dub, do you want to give us a number to reach you at, in case we need a follow up?",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "crystal",
+   "text": "No numbers on air, Dub. Don't say it. We never say numbers on air.",
+   "mood": "worried",
+   "gesture": "stop_hand",
+   "react": {
+    "derek": "embarrassed"
+   }
+  },
+  {
+   "say": "dub",
+   "text": "That's fine. I don't like being reached. Take care of that bird. He's doing his best.",
+   "mood": "happy"
+  },
+  {
+   "event": "CALLER_HANGS_UP"
+  },
+  {
+   "say": "crystal",
+   "text": "A seagull carrying coins into the lot. The money followed the head. Roll tape three.",
+   "mood": "proud",
+   "gesture": "point"
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "TAPE THREE",
+    "subline": "Follow The Money"
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "03:12:51  CAM 3  MOTION DETECTED"
+   },
+   "seconds": 14
+  },
+  {
+   "enter": "camera3",
+   "place": "monitor"
+  },
+  {
+   "cam": "CAM_4_MONITOR"
+  },
+  {
+   "say": "camera3",
+   "text": "Look who's home. The Accountant has returned with a bag. Inside the bag, forty two cents. He is counting it twice.",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "say": "camera3",
+   "text": "Thank you, Accountant. Now, everyone, this is a very special night. Please gather round the box.",
+   "mood": "proud",
+   "gesture": "chest"
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "crystal",
+   "text": "Gather round the box. Derek. Camera Three has the box.",
+   "mood": "shocked",
+   "gesture": "cover_mouth",
+   "react": {
+    "camera3": "happy"
+   }
+  },
+  {
+   "say": "derek",
+   "text": "Why would a camera buy a head?",
+   "mood": "confused",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "crystal",
+   "text": "The friend who always wanted a face. Enhance the box.",
+   "mood": "excited",
+   "gesture": "point"
+  },
+  {
+   "say": "derek",
+   "text": "Brighter is maxed out. It's as bright as it goes. It is now just a picture of the sun.",
+   "mood": "annoyed",
+   "gesture": "shrug"
+  },
+  {
+   "say": "crystal",
+   "text": "Then we call the one person who can make Brighter brighter.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "exit": "camera3"
+  },
+  {
+   "enter": "cuda",
+   "place": "monitor"
+  },
+  {
+   "say": "cuda",
+   "text": "Uncle Cuda here. You need enhance, I've got enhance. I just pulled a heating coil out of the break room toaster.",
+   "mood": "proud",
+   "gesture": "thumbs_up"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Uncle Cuda",
+    "title": "Engineer emeritus, holding a toaster part"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "derek",
+   "text": "Cuda, we need a zoom, not a bagel.",
+   "mood": "worried",
+   "gesture": "both_up"
+  },
+  {
+   "say": "cuda",
+   "text": "Same thing, son. Zoom is just heat in a straight line. I've wired it into the Brighter button. Press it now.",
+   "mood": "smug",
+   "gesture": "finger_up"
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "03:12:58  CAM 3  ENHANCED  TOASTED"
+   },
+   "seconds": 14
+  },
+  {
+   "say": "cuda",
+   "text": "See there? Crisp. Golden. Little bit of crust around the edges. That's the enhance working.",
+   "mood": "proud",
+   "gesture": "chest"
+  },
+  {
+   "say": "derek",
+   "text": "The whole frame is brown, Cuda.",
+   "mood": "deadpan",
+   "gesture": "point",
+   "react": {
+    "cuda": "proud"
+   }
+  },
+  {
+   "say": "cuda",
+   "text": "Look at the middle. That's no hat on top of that box. That's a nest. Woven. Professional. Seagull work.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "crystal",
+   "text": "A nest. On top of a head. Derek, a nest on top of a head is.",
+   "mood": "shocked",
+   "gesture": "both_up"
+  },
+  {
+   "pause": 1.5
+  },
+  {
+   "say": "crystal",
+   "text": "Hair. That's hair. It's the newer Gary. With hair. I've been saying this for three seasons!",
+   "mood": "panicked",
+   "gesture": "cover_mouth"
+  },
+  {
+   "say": "derek",
+   "text": "You've been saying it since Tuesday.",
+   "mood": "bored",
+   "gesture": "shrug"
+  },
+  {
+   "say": "cuda",
+   "text": "Anyway, I had two screws left over when I put the toaster back. Weight reduction. Toast is lighter now. You're welcome.",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "exit": "cuda"
+  },
+  {
+   "enter": "keith"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Keith",
+    "title": "Engineer, came up from the server room"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "keith",
+   "text": "Who put a toaster coil on the security bus? Every monitor in the server room smells like breakfast.",
+   "mood": "tired",
+   "gesture": "open_palms",
+   "react": {
+    "derek": "surprised",
+    "crystal": "surprised"
+   }
+  },
+  {
+   "say": "derek",
+   "text": "That was Cuda. We needed enhance.",
+   "mood": "embarrassed",
+   "gesture": "point"
+  },
+  {
+   "say": "keith",
+   "text": "There is no enhance. There's never been enhance. Enhance is something people say on television.",
+   "mood": "deadpan",
+   "gesture": "facepalm"
+  },
+  {
+   "say": "crystal",
+   "text": "We are on television.",
+   "cut_in": 1.0,
+   "mood": "annoyed",
+   "gesture": "stop_hand",
+   "react": {
+    "keith": "bored"
+   }
+  },
+  {
+   "say": "crystal",
+   "text": "Derek auctioned the head. Seventeen bought it with the newsroom budget for Camera Three. The money is with a seagull.",
+   "mood": "proud",
+   "gesture": "chest"
+  },
+  {
+   "say": "keith",
+   "text": "That's the most organized anything has ever been in this building. One problem. That's not three tapes.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "derek",
+   "text": "It says Tape Three. There was a slate.",
+   "mood": "confused",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "keith",
+   "text": "Camera Three doesn't record to tape. It can't afford tape. It just streams, and it guesses the time.",
+   "mood": "deadpan",
+   "gesture": "point"
+  },
+  {
+   "say": "crystal",
+   "text": "Guesses?",
+   "mood": "worried",
+   "gesture": "both_up"
+  },
+  {
+   "say": "keith",
+   "text": "It sets the clock by how it feels. Tape three wasn't last night. Tape three started eleven minutes ago.",
+   "mood": "tired",
+   "gesture": "shrug"
+  },
+  {
+   "pause": 1.5
+  },
+  {
+   "say": "derek",
+   "text": "So that's live. Right now. In the lot.",
+   "mood": "afraid",
+   "gesture": "cover_mouth"
+  },
+  {
+   "say": "keith",
+   "text": "Live. Right now. In the lot. I'm going back downstairs. Somebody unplug the toaster.",
+   "mood": "neutral",
+   "gesture": "thumbs_up"
+  },
+  {
+   "exit": "keith"
+  },
+  {
+   "say": "crystal",
+   "text": "Put it up. Put up the live feed.",
+   "mood": "panicked",
+   "gesture": "fist"
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "LIVE",
+    "subline": "This is not a tape. It never was."
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "cg": "bug",
+   "fields": {
+    "call": "CAM 3  PARKING LOT  LIVE"
+   },
+   "seconds": 0
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "03:57:00  CAM 3  LIVE  PROBABLY"
+   },
+   "seconds": 14
+  },
+  {
+   "enter": "camera3",
+   "place": "monitor"
+  },
+  {
+   "cam": "CAM_4_MONITOR"
+  },
+  {
+   "say": "camera3",
+   "text": "Oh, hello, office. I can see your light is on. You are both very small from out here.",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "derek",
+   "text": "Camera Three. Buddy. Do you have Gary's spare head?",
+   "mood": "surprised",
+   "gesture": "both_up",
+   "react": {
+    "camera3": "happy"
+   }
+  },
+  {
+   "say": "camera3",
+   "text": "I am wearing Gary's spare head. The seagulls helped. Lorraine did the hair. She has a gift.",
+   "mood": "proud",
+   "gesture": "chest"
+  },
+  {
+   "say": "crystal",
+   "text": "It's a nest. It's a nest on a head on a camera. That's the newer Gary.",
+   "mood": "shocked",
+   "gesture": "point",
+   "react": {
+    "camera3": "proud"
+   }
+  },
+  {
+   "say": "camera3",
+   "text": "I walked out to find myself. Turns out I needed a self. Seventeen helped me bid. Then he forgot.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "derek",
+   "text": "You could have asked. I'd have given you a friends and family rate.",
+   "mood": "sad",
+   "gesture": "chest",
+   "react": {
+    "camera3": "happy"
+   }
+  },
+  {
+   "say": "camera3",
+   "text": "I did ask. You said, the closet does not do friends.",
+   "mood": "deadpan",
+   "gesture": "shrug"
+  },
+  {
+   "say": "derek",
+   "text": "I did say that. That's on the sign.",
+   "mood": "embarrassed",
+   "gesture": "facepalm"
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "03:59:58  CAM 3  LIVE  SPARE HEAD BOOTING"
+   },
+   "seconds": 14
+  },
+  {
+   "say": "camera3",
+   "text": "Oh. Something is happening behind my new eyes. The head is warming up. It says it's almost four.",
+   "mood": "surprised",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "crystal",
+   "text": "Four A M. Gary's restart. The spare is booting. Derek, the spare is booting on the camera!",
+   "mood": "panicked",
+   "gesture": "both_up",
+   "react": {
+    "derek": "afraid"
+   }
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "04:00:00  CAM 3  RESTART COMPLETE"
+   },
+   "seconds": 14
+  },
+  {
+   "pause": 1.0
+  },
+  {
+   "say": "camera3",
+   "text": "Good evening. I'm Gary. And this is my first, and finest, broadcast.",
+   "mood": "proud",
+   "gesture": "open_palms"
+  },
+  {
+   "pause": 1.5
+  },
+  {
+   "say": "derek",
+   "text": "It's got the voice.",
+   "mood": "shocked",
+   "gesture": "cover_mouth"
+  },
+  {
+   "say": "crystal",
+   "text": "It's got the hair.",
+   "mood": "crying",
+   "gesture": "chest"
+  },
+  {
+   "say": "camera3",
+   "text": "Good evening, Doug. Good evening, Big Doug. Good evening, Not Doug. You all look very well rested.",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "enter": "karen"
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "karen",
+   "text": "Don't anybody touch anything. Is that the new Gary? On the camera? In the lot?",
+   "mood": "excited",
+   "gesture": "both_up",
+   "react": {
+    "derek": "surprised",
+    "crystal": "surprised"
+   }
+  },
+  {
+   "say": "crystal",
+   "text": "Karen, I solved it. It's a newer Gary. With hair. I told everyone.",
+   "mood": "proud",
+   "gesture": "point"
+  },
+  {
+   "say": "karen",
+   "text": "How much does he cost?",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "derek",
+   "text": "He's a camera with a head on. He lives with seagulls. And a seagull is holding his forty two cents.",
+   "mood": "neutral",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "karen",
+   "text": "An anchor that brings his own budget. Derek, put the old Gary's camera on Temporarily Unavailable.",
+   "mood": "smug",
+   "gesture": "finger_up",
+   "react": {
+    "camera3": "happy"
+   }
+  },
+  {
+   "say": "derek",
+   "text": "Karen, you can't replace Gary with Gary.",
+   "mood": "panicked",
+   "gesture": "both_up"
+  },
+  {
+   "say": "karen",
+   "text": "Watch me. I'll keep a backup. Camera Three, you're live at six. Welcome to the team.",
+   "mood": "happy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "camera3",
+   "text": "Thank you, Karen. I will need a desk, a microphone, and a small dish of fries for Kevin.",
+   "mood": "proud",
+   "gesture": "chest"
+  },
+  {
+   "say": "derek",
+   "text": "I can get fries. I know a closet.",
+   "cut_in": 0.9,
+   "mood": "excited",
+   "gesture": "fist",
+   "react": {
+    "karen": "annoyed"
+   }
+  },
+  {
+   "say": "crystal",
+   "text": "Nobody asked the obvious question. If Camera Three is the anchor now, who's watching the parking lot?",
+   "mood": "deadpan",
+   "gesture": "arms_crossed"
+  },
+  {
+   "pause": 1.5
+  },
+  {
+   "say": "camera3",
+   "text": "The Accountant.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "karen",
+   "text": "And on that note, a seamless transition.",
+   "mood": "happy",
+   "gesture": "open_palms"
+  },
+  {
+   "event": "CUT_TO_BLACK"
+  },
+  {
+   "pause": 1.2
+  },
+  {
+   "say": "camera3",
+   "text": "Hello? Is this still recording? Doug, check the light.",
+   "mood": "neutral"
+  },
+  {
+   "say": "announcer",
+   "text": "The Parking Lot was filmed entirely by the suspect. No seagulls were paid. One was.",
+   "mood": "deadpan"
+  }
+ ]
+}

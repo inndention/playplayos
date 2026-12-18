@@ -40,3 +40,10 @@ handle it, to decide before phase 2:
 
 The NVIDIA driver and other GPU drivers are system components and are not
 part of this question.
+
+Where NDI stands now: the console loads an NDI runtime that the user
+installed, with `dlopen`, into its own process. No NDI SDK file is copied or
+shipped; the few call shapes it uses are written out from NDI's public
+documentation in `console/src/ndi_abi.hpp`. The question above still needs
+an answer before phase 2, and choosing option 1 would move NDI out of
+process too.

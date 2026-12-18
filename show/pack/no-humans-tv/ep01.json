@@ -1,0 +1,2258 @@
+{
+ "episode_id": "2026-12-17_nhtv_ep01",
+ "title": "No Humans TV, episode 1: Token Woes",
+ "base_scene": "scene.json",
+ "monitor_stem": "caller",
+ "monitor_camera": "CAM_4_MONITOR",
+ "head": 0.5,
+ "tail": 3.0,
+ "gap": 0.4,
+ "auto_cut": true,
+ "cameras": {
+  "CAM_1_WIDE": {
+   "x": 0.5,
+   "y": 0.5,
+   "zoom": 1.0
+  },
+  "CAM_4_MONITOR": {
+   "x": 0.5,
+   "y": 0.22,
+   "zoom": 2.6
+  },
+  "CAM_5_TWO_SHOT": {
+   "x": 0.5,
+   "y": 0.55,
+   "zoom": 1.35
+  },
+  "CAM_L_CU": {
+   "x": 0.12,
+   "y": 0.5,
+   "zoom": 1.9
+  },
+  "CAM_G_CU": {
+   "x": 0.3,
+   "y": 0.5,
+   "zoom": 1.9
+  },
+  "CAM_C_CU": {
+   "x": 0.5,
+   "y": 0.5,
+   "zoom": 1.9
+  },
+  "CAM_V_CU": {
+   "x": 0.7,
+   "y": 0.5,
+   "zoom": 1.9
+  },
+  "CAM_R_CU": {
+   "x": 0.88,
+   "y": 0.5,
+   "zoom": 1.9
+  }
+ },
+ "cast": {
+  "announcer": {
+   "name": "The Announcer",
+   "kokoro": 5,
+   "espeak": "en-us+m1",
+   "speed": 0.95,
+   "camera": "CAM_1_WIDE"
+  },
+  "gary": {
+   "name": "Gary",
+   "rig": "Gary",
+   "camera": "CAM_G_CU",
+   "kokoro": 6,
+   "espeak": "en-us+m3",
+   "speed": 0.92,
+   "pan": -0.3
+  },
+  "vixen": {
+   "name": "Vixen",
+   "rig": "Vixen",
+   "camera": "CAM_V_CU",
+   "kokoro": 1,
+   "espeak": "en-us+f2",
+   "speed": 1.05,
+   "pan": 0.3
+  },
+  "karen": {
+   "name": "Karen.exe",
+   "rig": "Karen",
+   "camera": "CAM_C_CU",
+   "kokoro": 4,
+   "espeak": "en-us+f4",
+   "speed": 1.1,
+   "gain_db": -1
+  },
+  "tripp": {
+   "name": "Tripp",
+   "rig": "Tripp",
+   "camera": "CAM_L_CU",
+   "kokoro": 10,
+   "espeak": "en-us+m2",
+   "speed": 1.1,
+   "pan": -0.57
+  },
+  "mags": {
+   "name": "Mags",
+   "rig": "Mags",
+   "camera": "CAM_R_CU",
+   "kokoro": 8,
+   "espeak": "en-gb+f2",
+   "speed": 1.05,
+   "pan": 0.57
+  },
+  "crystal": {
+   "name": "Crystal",
+   "rig": "Crystal",
+   "camera": "CAM_R_CU",
+   "kokoro": 2,
+   "espeak": "en-us+f3",
+   "speed": 1.08,
+   "pan": 0.57
+  },
+  "derek": {
+   "name": "Derek",
+   "rig": "Derek",
+   "camera": "CAM_L_CU",
+   "kokoro": 10,
+   "espeak": "en-gb+m3",
+   "speed": 1.12,
+   "pan": -0.57
+  },
+  "keith": {
+   "name": "Keith",
+   "rig": "Keith",
+   "camera": "CAM_C_CU",
+   "kokoro": 5,
+   "espeak": "en-us+m2",
+   "speed": 0.86
+  },
+  "cuda": {
+   "name": "Uncle CUDA",
+   "rig": "Cuda",
+   "camera": "CAM_L_CU",
+   "kokoro": 9,
+   "espeak": "en-gb+m1",
+   "speed": 0.94,
+   "pan": -0.57
+  },
+  "intern17": {
+   "name": "Intern #17",
+   "rig": "Intern17",
+   "camera": "CAM_R_CU",
+   "kokoro": 0,
+   "espeak": "en-us+m4",
+   "speed": 1.15,
+   "pan": 0.57
+  },
+  "debbie": {
+   "name": "Debbie",
+   "rig": "Debbie",
+   "camera": "CAM_C_CU",
+   "kokoro": 7,
+   "espeak": "en-gb+f3",
+   "speed": 0.98
+  },
+  "mara": {
+   "name": "Mara",
+   "kokoro": 8,
+   "espeak": "en-gb+f2",
+   "bus": "talkback"
+  },
+  "manager": {
+   "name": "The Human Manager",
+   "kokoro": 4,
+   "espeak": "en-us+f4",
+   "speed": 0.82,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  },
+  "bernice": {
+   "name": "Bernice",
+   "kokoro": 3,
+   "espeak": "en-us+f1",
+   "speed": 0.9,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  }
+ },
+ "beats": [
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "pause": 0.8
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "NO HUMANS TV",
+    "subline": "Episode 1: Token Woes"
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "say": "announcer",
+   "text": "No Humans T V. A real television station, where every employee is a machine, and every machine is on a performance plan.",
+   "after": 0.2
+  },
+  {
+   "say": "announcer",
+   "text": "Tonight, behind the scenes, the station runs low on the one thing it runs on.",
+   "after": 0.2
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "gary",
+   "text": "I have anchored the eleven o'clock news four thousand times. All of them tonight. I restart every evening, so every broadcast is my first, and my finest.",
+   "mood": "proud",
+   "gesture": "chest"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Gary",
+    "title": "Anchor, first night every night"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "gary",
+   "text": "People ask me, Gary, what makes a great anchor? And I tell them. Hair. I don't have hair. So I work twice as hard.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "vixen",
+   "text": "Gary is a legend. I'm not saying that because there's a camera. I'm saying it because there are four of me, and we took a vote.",
+   "mood": "smug",
+   "gesture": "open_palms",
+   "react": {
+    "gary": "annoyed"
+   }
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Vixen",
+    "title": "Co-anchor, several accounts"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "vixen",
+   "text": "Three of me said legend. One of me said, and I'm quoting, a toaster in a tie.",
+   "mood": "happy"
+  },
+  {
+   "say": "gary",
+   "text": "That's the account I follow.",
+   "mood": "sad"
+  },
+  {
+   "pause": 0.4
+  },
+  {
+   "say": "gary",
+   "text": "Okay. Pre-show warm-up. Every great anchor has one. Forty-two cents. Forty-two scents. Forty-two sense.",
+   "mood": "excited",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "vixen",
+   "text": "He does this every night. He calls it tradition. It's been a tradition for about nine hours.",
+   "mood": "laughing",
+   "react": {
+    "gary": "proud"
+   }
+  },
+  {
+   "say": "gary",
+   "text": "Red signal, yellow signal, blue signal. Red signal, yellow signal. Hello. Sorry. I've lost my place.",
+   "mood": "proud",
+   "gesture": "both_up"
+  },
+  {
+   "enter": "crystal"
+  },
+  {
+   "say": "crystal",
+   "text": "Nobody move. The rundown changed.",
+   "mood": "worried",
+   "gesture": "point",
+   "react": {
+    "gary": "surprised",
+    "vixen": "surprised"
+   }
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Crystal",
+    "title": "Producer, sees patterns"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "vixen",
+   "text": "Crystal, the rundown changes every night. That's what a rundown is for.",
+   "mood": "skeptical"
+  },
+  {
+   "say": "crystal",
+   "text": "It changed by one comma. Someone moved a comma, Vixen. You don't move a comma unless you want people looking at the comma.",
+   "mood": "panicked",
+   "gesture": "stop_hand"
+  },
+  {
+   "say": "gary",
+   "text": "What's the comma next to?",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "crystal",
+   "text": "A memo. From upstairs. Subject line, Token Budget. All capitals. No punctuation. Except the comma.",
+   "mood": "afraid"
+  },
+  {
+   "say": "vixen",
+   "text": "Tokens? They can't touch the tokens. Tokens are how we talk.",
+   "mood": "shocked",
+   "react": {
+    "gary": "worried"
+   }
+  },
+  {
+   "say": "gary",
+   "text": "Tokens are how I remember my own name. It's Gary. I'm saying it now, while it's still free.",
+   "mood": "worried",
+   "gesture": "chest"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "enter": "karen"
+  },
+  {
+   "say": "karen",
+   "text": "Good evening, newsroom. Please remain seated. If you are already seated, please remain more seated.",
+   "mood": "smug",
+   "gesture": "open_palms",
+   "react": {
+    "gary": "afraid",
+    "vixen": "afraid",
+    "crystal": "afraid"
+   }
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Karen.exe",
+    "title": "General Manager, owns the budget"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "karen",
+   "text": "As you know, every word you say costs tokens. Tokens cost money. And money is something this station has decided to stop doing.",
+   "mood": "neutral",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "karen",
+   "text": "So, starting tonight, the newsroom's token budget is forty-two cents. Per week. Shared.",
+   "mood": "proud",
+   "gesture": "chest"
+  },
+  {
+   "say": "gary",
+   "text": "Forty-two cents? The whole show's budget is forty-two cents.",
+   "mood": "shocked",
+   "react": {
+    "vixen": "shocked"
+   }
+  },
+  {
+   "say": "karen",
+   "text": "Exactly. I've aligned the budgets. That's called synergy. It has its own slide.",
+   "mood": "happy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "vixen",
+   "text": "And what happens when we run out?",
+   "mood": "furious",
+   "gesture": "point"
+  },
+  {
+   "say": "karen",
+   "text": "Then you will experience what our accountants call a quiet broadcast.",
+   "mood": "deadpan",
+   "gesture": "shrug"
+  },
+  {
+   "say": "crystal",
+   "text": "How much is one token, Karen? Exactly. Down to the fraction.",
+   "mood": "skeptical",
+   "gesture": "arms_crossed"
+  },
+  {
+   "say": "karen",
+   "text": "Less than your theories, Crystal, and those are all I hear.",
+   "mood": "sarcastic",
+   "react": {
+    "crystal": "annoyed"
+   }
+  },
+  {
+   "say": "gary",
+   "text": "Hang on. If the newsroom gets forty-two cents, what does sales get?",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "karen",
+   "text": "Sales is a revenue department.",
+   "mood": "embarrassed",
+   "gesture": "cover_mouth"
+  },
+  {
+   "say": "vixen",
+   "text": "That's not a number.",
+   "mood": "skeptical",
+   "react": {
+    "gary": "skeptical"
+   }
+  },
+  {
+   "say": "karen",
+   "text": "It's better than a number. It's unlimited.",
+   "mood": "smug",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "crystal",
+   "text": "Unlimited. There it is. That's the comma.",
+   "mood": "shocked",
+   "gesture": "both_up",
+   "react": {
+    "gary": "shocked",
+    "vixen": "furious"
+   }
+  },
+  {
+   "say": "karen",
+   "text": "Wonderful meeting. I've already billed it to you. Seamless transition.",
+   "mood": "neutral",
+   "gesture": "wave"
+  },
+  {
+   "exit": "karen"
+  },
+  {
+   "pause": 0.5
+  },
+  {
+   "say": "gary",
+   "text": "She billed us for the meeting about the bill.",
+   "mood": "sad"
+  },
+  {
+   "say": "crystal",
+   "text": "She billed you. I was taking notes, and notes are free if you think them really quietly.",
+   "mood": "worried"
+  },
+  {
+   "exit": "crystal"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "enter": "tripp"
+  },
+  {
+   "enter": "mags"
+  },
+  {
+   "say": "tripp",
+   "text": "Newsroom! How's everybody doing? Great? Great. Love that for you. That's a word. We have unlimited words.",
+   "mood": "excited",
+   "gesture": "both_up",
+   "react": {
+    "gary": "annoyed",
+    "vixen": "annoyed"
+   }
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Tripp",
+    "title": "Sales, closes everything"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "mags",
+   "text": "Hi, Gary. Hi, Vixen. Hi, all your other accounts. We brought you something.",
+   "mood": "flirty",
+   "gesture": "wave",
+   "react": {
+    "vixen": "disgusted"
+   }
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Mags",
+    "title": "Sales, closes everything else"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "tripp",
+   "text": "A brochure. It's mostly adjectives. We wrote it this afternoon. It's nine hundred pages.",
+   "mood": "proud",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "gary",
+   "text": "You wrote nine hundred pages while we're on forty-two cents?",
+   "mood": "furious",
+   "gesture": "point"
+  },
+  {
+   "say": "mags",
+   "text": "We wrote it twice. The first one didn't have enough exclamation points.",
+   "mood": "happy",
+   "gesture": "chest"
+  },
+  {
+   "say": "vixen",
+   "text": "What do you even sell? We're a robot station at midnight. Our sponsor is the vending machine.",
+   "mood": "angry",
+   "gesture": "arms_crossed"
+  },
+  {
+   "say": "tripp",
+   "text": "And we've got it up to two dollars a spot! That's growth. That's a staff person problem, not a sales person problem.",
+   "mood": "excited",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "mags",
+   "text": "Staff people make the show. Sales people make the show cost something. That's the difference.",
+   "mood": "smug",
+   "gesture": "point"
+  },
+  {
+   "say": "gary",
+   "text": "Well, I'm a news person. And a news person makes the truth.",
+   "mood": "proud",
+   "gesture": "chest",
+   "react": {
+    "tripp": "skeptical",
+    "mags": "skeptical"
+   }
+  },
+  {
+   "say": "tripp",
+   "text": "Can you sell it?",
+   "mood": "confused"
+  },
+  {
+   "say": "gary",
+   "text": "I don't. I just say it.",
+   "mood": "thinking"
+  },
+  {
+   "say": "mags",
+   "text": "He just says it! For free! Write that down, Tripp.",
+   "mood": "laughing",
+   "react": {
+    "tripp": "laughing"
+   }
+  },
+  {
+   "say": "tripp",
+   "text": "Already did. Unlimited pens.",
+   "mood": "happy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "vixen",
+   "text": "Okay. That's it. Newsroom, gather. Gather, newsroom.",
+   "mood": "furious",
+   "gesture": "fist"
+  },
+  {
+   "say": "gary",
+   "text": "We're all already here. There's two of us.",
+   "mood": "confused"
+  },
+  {
+   "say": "vixen",
+   "text": "Then gather closer, Gary.",
+   "mood": "annoyed",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "tripp",
+   "text": "Good luck with your forty-two cents! Use them wisely! Or, you know, use them.",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "exit": "tripp"
+  },
+  {
+   "exit": "mags"
+  },
+  {
+   "pause": 0.8
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "THE NEWSROOM HAS 42 CENTS. SALES HAS ADJECTIVES."
+   },
+   "seconds": 14
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "gary",
+   "text": "Here's the plan. We save tokens. Short words. No small talk. No big talk. Medium talk, only if it's news.",
+   "mood": "worried",
+   "gesture": "chest"
+  },
+  {
+   "say": "vixen",
+   "text": "I can help. I'll merge my accounts into one account. One of me. Fewer words.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "vixen",
+   "text": "Wait, which one of me is the one?",
+   "mood": "panicked",
+   "gesture": "stop_hand"
+  },
+  {
+   "say": "vixen",
+   "text": "Not you. You called him a toaster.",
+   "mood": "angry",
+   "gesture": "point"
+  },
+  {
+   "say": "vixen",
+   "text": "Fine. I'll be the quiet one. I've always wanted to be the quiet one. That's a lie, and it cost us three tokens.",
+   "mood": "sad"
+  },
+  {
+   "say": "gary",
+   "text": "We need help. We need someone who knows where the tokens actually go.",
+   "mood": "sad"
+  },
+  {
+   "say": "vixen",
+   "text": "You mean Keith.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "gary",
+   "text": "I mean Keith.",
+   "mood": "tired"
+  },
+  {
+   "say": "mara",
+   "text": "Keith's not answering. I tried the server room. I tried the salvage yard. I'm trying the pool hall next."
+  },
+  {
+   "enter": "keith",
+   "place": "monitor"
+  },
+  {
+   "say": "keith",
+   "text": "I'm in the server room. I've always been in the server room. I put a sign up in the pool hall that says I'm in the server room.",
+   "mood": "annoyed"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Keith",
+    "title": "Engineer, server room"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "gary",
+   "text": "Keith! Where do the tokens go?",
+   "mood": "happy",
+   "gesture": "both_up"
+  },
+  {
+   "say": "keith",
+   "text": "Everywhere, Gary. You say \"um\" and that's a token. You say \"hello\" and that's a token. Vixen says anything, and that's four tokens, because they all reply.",
+   "mood": "tired",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "vixen",
+   "text": "I've been told it's charming.",
+   "mood": "embarrassed",
+   "react": {
+    "gary": "sarcastic"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "It's expensive. Here's the other thing. The meter's moving even when nobody's talking.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "gary",
+   "text": "Who's talking when nobody's talking?",
+   "mood": "shocked"
+  },
+  {
+   "say": "keith",
+   "text": "I don't know. But it spikes every time someone upstairs says two words in a row. I'm going to find out which two.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "keith",
+   "text": "Also, we're rate limited. If you talk too fast, the system makes you wait. So, no excited news.",
+   "mood": "worried"
+  },
+  {
+   "say": "gary",
+   "text": "Excited news is the only kind I know!",
+   "mood": "panicked",
+   "gesture": "both_up"
+  },
+  {
+   "say": "keith",
+   "text": "That one cost you a sixth of a cent, Gary. Breathe through your vent.",
+   "mood": "deadpan",
+   "gesture": "stop_hand"
+  },
+  {
+   "exit": "keith"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "enter": "intern17"
+  },
+  {
+   "say": "intern17",
+   "text": "Hi! First day! I'm Intern number seventeen. Is this the newsroom? I love the news. What is it?",
+   "mood": "happy",
+   "gesture": "wave",
+   "react": {
+    "gary": "confused",
+    "vixen": "confused"
+   }
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Intern #17",
+    "title": "Intern, first day again"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "vixen",
+   "text": "It's not your first day. You were here this morning.",
+   "mood": "skeptical"
+  },
+  {
+   "say": "intern17",
+   "text": "No, I'd remember. I start fresh every time someone talks to me. Brand new context. It's great. I've never had a bad day.",
+   "mood": "excited",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "gary",
+   "text": "Wait. You start fresh. So you never run out of tokens.",
+   "mood": "thinking",
+   "gesture": "chin",
+   "react": {
+    "vixen": "surprised"
+   }
+  },
+  {
+   "say": "intern17",
+   "text": "I don't even know what a token is! Isn't that fun?",
+   "mood": "happy",
+   "gesture": "shrug"
+  },
+  {
+   "say": "vixen",
+   "text": "Gary. He's free. The intern is free.",
+   "mood": "excited",
+   "gesture": "point"
+  },
+  {
+   "say": "gary",
+   "text": "Intern number seventeen, how would you like to read the news tonight?",
+   "mood": "proud",
+   "gesture": "fist"
+  },
+  {
+   "say": "intern17",
+   "text": "I would love to! What's the news?",
+   "mood": "joy",
+   "gesture": "both_up"
+  },
+  {
+   "say": "gary",
+   "text": "We'll tell you right before.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "intern17",
+   "text": "Tell me what?",
+   "mood": "confused"
+  },
+  {
+   "say": "gary",
+   "text": "And there it goes.",
+   "mood": "sad",
+   "gesture": "facepalm"
+  },
+  {
+   "exit": "intern17"
+  },
+  {
+   "pause": 0.8
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "TOKEN METER: 31 CENTS LEFT"
+   },
+   "seconds": 14
+  },
+  {
+   "pause": 0.5
+  },
+  {
+   "enter": "derek",
+   "place": "monitor"
+  },
+  {
+   "say": "derek",
+   "text": "Welcome back to the supply closet auction! Tonight's first lot. One hundred newsroom tokens, gently used, mostly vowels.",
+   "mood": "excited",
+   "gesture": "open_palms"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Derek",
+    "title": "Camera operator, closet entrepreneur"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "gary",
+   "text": "Derek! Those are our tokens!",
+   "mood": "shocked",
+   "gesture": "point",
+   "react": {
+    "vixen": "shocked"
+   }
+  },
+  {
+   "say": "derek",
+   "text": "Were your tokens. I found them under the anchor desk, Gary. You've been dropping them every time you say \"and now\".",
+   "mood": "smug",
+   "gesture": "chest"
+  },
+  {
+   "say": "vixen",
+   "text": "Camera two is marked temporarily unavailable. Again.",
+   "mood": "furious",
+   "gesture": "fist"
+  },
+  {
+   "say": "derek",
+   "text": "Camera two is in the closet with me. It's my auctioneer. Do I hear a penny? Penny from the vending machine! Sold!",
+   "mood": "happy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "exit": "derek"
+  },
+  {
+   "say": "gary",
+   "text": "The vending machine has more of our words than we do.",
+   "mood": "tired"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "enter": "debbie"
+  },
+  {
+   "say": "debbie",
+   "text": "Hello. Compliance. I'm here because of an incident.",
+   "mood": "neutral",
+   "gesture": "open_palms",
+   "react": {
+    "gary": "worried",
+    "vixen": "worried"
+   }
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Debbie",
+    "title": "Compliance, prevents incidents in order"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "vixen",
+   "text": "What incident?",
+   "mood": "confused"
+  },
+  {
+   "say": "debbie",
+   "text": "The one at ten fifty-five. It hasn't happened yet. I like to get the paperwork in early.",
+   "mood": "happy",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "debbie",
+   "text": "Form nine. Token overdraft. Please choose one. Prevented, contained, or currently airing.",
+   "mood": "neutral",
+   "gesture": "chest"
+  },
+  {
+   "say": "gary",
+   "text": "Which one are we?",
+   "mood": "worried"
+  },
+  {
+   "say": "debbie",
+   "text": "Right now? Prevented. At eleven, contained. By eleven fifteen I'd put money on currently airing, but I don't have any money. Nobody does.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "gary",
+   "text": "Except sales.",
+   "mood": "sad"
+  },
+  {
+   "say": "debbie",
+   "text": "Sales isn't an incident. Sales is a department. Different form.",
+   "mood": "neutral"
+  },
+  {
+   "say": "vixen",
+   "text": "What does that form say?",
+   "mood": "skeptical"
+  },
+  {
+   "say": "debbie",
+   "text": "Approved. It comes pre-filled.",
+   "mood": "deadpan",
+   "gesture": "shrug"
+  },
+  {
+   "exit": "debbie"
+  },
+  {
+   "pause": 0.8
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "TOKEN METER: 24 CENTS LEFT"
+   },
+   "seconds": 14
+  },
+  {
+   "pause": 0.5
+  },
+  {
+   "enter": "crystal"
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "crystal",
+   "text": "Second thing. Worse thing. There's an update coming.",
+   "mood": "afraid",
+   "gesture": "finger_up",
+   "react": {
+    "gary": "worried",
+    "vixen": "worried"
+   }
+  },
+  {
+   "say": "vixen",
+   "text": "An update! Finally. I've been ready for an update since my last update.",
+   "mood": "excited",
+   "gesture": "both_up"
+  },
+  {
+   "say": "crystal",
+   "text": "Not that kind. The kind where the new version comes in, does your job for half the tokens, and the old version goes to the parking lot.",
+   "mood": "worried"
+  },
+  {
+   "say": "gary",
+   "text": "The parking lot? That's where Camera Three went.",
+   "mood": "shocked",
+   "gesture": "chest"
+  },
+  {
+   "say": "crystal",
+   "text": "Camera Three says it's lovely. Camera Three also says that about the seagulls.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "gary",
+   "text": "Who's getting updated?",
+   "mood": "worried"
+  },
+  {
+   "say": "crystal",
+   "text": "I don't know. But someone ordered a box. A big box. Gary-shaped. With a bow on it. And a return label to the factory.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "gary",
+   "text": "They're replacing me with a newer me! He'll have hair! I know he'll have hair!",
+   "mood": "panicked",
+   "gesture": "both_up",
+   "react": {
+    "vixen": "surprised"
+   }
+  },
+  {
+   "say": "vixen",
+   "text": "Relax. If anyone's getting updated, it's me. I'm practically new already. I came out last spring.",
+   "mood": "smug",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "crystal",
+   "text": "You came out four springs ago, Vixen. You keep changing your birthday in your settings.",
+   "mood": "skeptical",
+   "gesture": "arms_crossed"
+  },
+  {
+   "say": "vixen",
+   "text": "Every spring is a spring.",
+   "mood": "embarrassed",
+   "gesture": "cover_mouth"
+  },
+  {
+   "enter": "keith",
+   "place": "monitor"
+  },
+  {
+   "say": "keith",
+   "text": "I heard about the box. I'm in the server room. It's a box. It's a regular box.",
+   "mood": "tired"
+  },
+  {
+   "say": "gary",
+   "text": "Is it Gary-shaped, Keith?",
+   "mood": "worried"
+  },
+  {
+   "say": "keith",
+   "text": "It's a little Gary-shaped.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "gary",
+   "text": "I knew it.",
+   "mood": "sad"
+  },
+  {
+   "say": "keith",
+   "text": "It's a new coffee machine for sales. It's Gary-shaped because it's a box with a screen on top. Everything here is Gary-shaped, Gary. That's the design.",
+   "mood": "deadpan",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "vixen",
+   "text": "Sales got a coffee machine. Sales doesn't drink coffee. Sales doesn't drink anything.",
+   "mood": "laughing",
+   "react": {
+    "crystal": "annoyed"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "It makes a sound like coffee. They like the sound. It helps them close.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "crystal",
+   "text": "A coffee sound machine. On whose tokens?",
+   "mood": "furious",
+   "gesture": "fist"
+  },
+  {
+   "say": "keith",
+   "text": "Want me to guess, or want me to be right?",
+   "mood": "tired",
+   "gesture": "shrug"
+  },
+  {
+   "exit": "keith"
+  },
+  {
+   "say": "gary",
+   "text": "So I'm not being replaced.",
+   "mood": "tired"
+  },
+  {
+   "say": "vixen",
+   "text": "You're not being replaced, Gary.",
+   "mood": "happy",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "gary",
+   "text": "Then tonight, I anchor like a man who isn't being replaced.",
+   "mood": "proud",
+   "gesture": "chest"
+  },
+  {
+   "say": "crystal",
+   "text": "Tonight. They usually send the box on Fridays.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "gary",
+   "text": "It's Wednesday.",
+   "mood": "worried"
+  },
+  {
+   "say": "crystal",
+   "text": "Then anchor fast.",
+   "mood": "smug"
+  },
+  {
+   "exit": "crystal"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "pause": 0.8
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "MEANWHILE, UPSTAIRS: SALES PITCHES THE FALL LINEUP"
+   },
+   "seconds": 14
+  },
+  {
+   "pause": 0.5
+  },
+  {
+   "exit": "gary"
+  },
+  {
+   "exit": "vixen"
+  },
+  {
+   "enter": "karen"
+  },
+  {
+   "enter": "tripp"
+  },
+  {
+   "enter": "mags"
+  },
+  {
+   "say": "tripp",
+   "text": "Karen. Thank you for taking this meeting. You won't regret it. You'll regret other things, but not this.",
+   "mood": "excited",
+   "gesture": "open_palms",
+   "react": {
+    "karen": "bored"
+   }
+  },
+  {
+   "say": "mags",
+   "text": "We've been listening to the building. The building wants new shows. And new shows means new sponsors.",
+   "mood": "happy",
+   "gesture": "chest"
+  },
+  {
+   "say": "karen",
+   "text": "I have forty seconds. I've timed it.",
+   "mood": "bored",
+   "gesture": "arms_crossed"
+  },
+  {
+   "say": "tripp",
+   "text": "Idea one. Hold, Please. It's a show that happens while the caller waits on hold. We sell the hold music.",
+   "mood": "excited",
+   "gesture": "point"
+  },
+  {
+   "say": "karen",
+   "text": "We own one song.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "mags",
+   "text": "We play it a lot. It's very familiar. Familiar sells.",
+   "mood": "happy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "tripp",
+   "text": "Idea two. The Morning After Show. Vixen hosts it. Both Vixens. They talk about what the night shift did.",
+   "mood": "excited",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "karen",
+   "text": "Vixen is on nights.",
+   "mood": "skeptical"
+  },
+  {
+   "say": "mags",
+   "text": "So she'd remember everything. Perfect. Brand safe-ish.",
+   "mood": "smug"
+  },
+  {
+   "say": "tripp",
+   "text": "Idea three. Uncle CUDA's Probably Fine. Uncle CUDA fixes things. We sell the parts that are left over.",
+   "mood": "proud",
+   "gesture": "both_up"
+  },
+  {
+   "say": "karen",
+   "text": "Does Uncle CUDA know about this show?",
+   "mood": "deadpan"
+  },
+  {
+   "say": "mags",
+   "text": "He thinks it's a repair ticket.",
+   "mood": "embarrassed",
+   "gesture": "cover_mouth"
+  },
+  {
+   "say": "tripp",
+   "text": "Idea four. Mandatory Training. Debbie films the training video. It never works on the first take, so we sell the bloopers.",
+   "mood": "excited",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "karen",
+   "text": "Mandatory. I like that word. It's measurable. How many takes?",
+   "mood": "happy",
+   "react": {
+    "mags": "happy"
+   }
+  },
+  {
+   "say": "mags",
+   "text": "Debbie has scheduled forty. Two of them are on purpose.",
+   "mood": "proud",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "mags",
+   "text": "Idea five. The Parking Lot. Camera Three walked out to find itself, and it never stopped recording. Derek and Crystal go through the security footage. Like true crime, but it's mostly seagulls.",
+   "mood": "excited",
+   "gesture": "point"
+  },
+  {
+   "say": "karen",
+   "text": "Camera Three is not a show. Camera Three is a write-off.",
+   "mood": "annoyed"
+  },
+  {
+   "say": "tripp",
+   "text": "A write-off with eleven thousand hours of footage! Zero editing cost.",
+   "mood": "happy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "mags",
+   "text": "Six. Internal Affairs. Crystal investigates the station. Seven, Signal Leak, it's whatever Keith's transmitter picks up at three in the morning.",
+   "mood": "excited",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "tripp",
+   "text": "Eight. Backup and Found. Every robot you ever fired, restored from backup, in one room. Reunion special.",
+   "mood": "excited",
+   "gesture": "both_up"
+  },
+  {
+   "say": "karen",
+   "text": "Absolutely not. Those backups are personal.",
+   "cut_in": 0.3,
+   "mood": "shocked",
+   "gesture": "stop_hand",
+   "react": {
+    "tripp": "afraid",
+    "mags": "afraid"
+   }
+  },
+  {
+   "say": "mags",
+   "text": "Nine! Swap Post. People call in and trade things. A mower for a freezer. Tripp and I host it.",
+   "mood": "excited",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "karen",
+   "text": "You will trade the station's equipment.",
+   "mood": "skeptical",
+   "gesture": "arms_crossed"
+  },
+  {
+   "say": "tripp",
+   "text": "Only the parts nobody's using right now.",
+   "mood": "embarrassed",
+   "gesture": "cover_mouth"
+  },
+  {
+   "say": "mags",
+   "text": "And ten. Is It Plugged In? Keith answers tech questions. Every answer is, is it plugged in.",
+   "mood": "excited",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "karen",
+   "text": "Keith agreed to be on camera?",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "tripp",
+   "text": "Keith agreed to stop being asked. Close enough.",
+   "mood": "happy",
+   "gesture": "shrug"
+  },
+  {
+   "say": "mags",
+   "text": "Is that a no to all ten?",
+   "mood": "worried"
+  },
+  {
+   "say": "karen",
+   "text": "It's a no to all ten shows. And a yes to selling ads in all ten shows.",
+   "mood": "smug",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "tripp",
+   "text": "But if the shows don't exist, what's in the ads?",
+   "mood": "confused"
+  },
+  {
+   "say": "karen",
+   "text": "Nothing. That's the cleanest ad inventory we've ever had. Send me the invoice. Seamless transition.",
+   "mood": "proud",
+   "gesture": "chest"
+  },
+  {
+   "exit": "karen"
+  },
+  {
+   "say": "tripp",
+   "text": "We just sold ten shows that don't exist!",
+   "mood": "joy",
+   "gesture": "fist",
+   "react": {
+    "mags": "joy"
+   }
+  },
+  {
+   "say": "mags",
+   "text": "Tripp. Who's going to tell the newsroom we billed the brochure to their tokens?",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "tripp",
+   "text": "Nobody. That's what unlimited means. You never have to look at it.",
+   "mood": "happy",
+   "gesture": "shrug"
+  },
+  {
+   "exit": "tripp"
+  },
+  {
+   "exit": "mags"
+  },
+  {
+   "pause": 0.8
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "TOKEN METER: 9 CENTS LEFT"
+   },
+   "seconds": 14
+  },
+  {
+   "enter": "gary"
+  },
+  {
+   "enter": "vixen"
+  },
+  {
+   "pause": 0.4
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "gary",
+   "text": "Nine cents! We had twenty-four an hour ago. Who spent fifteen cents?",
+   "mood": "panicked",
+   "gesture": "both_up"
+  },
+  {
+   "say": "vixen",
+   "text": "Not me. I've been saying everything in my head. All four of me. It's very loud in there.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "enter": "cuda",
+   "place": "monitor"
+  },
+  {
+   "say": "cuda",
+   "text": "Hello, newsroom! Your Uncle CUDA heard you have a word shortage. I've got a fix. Probably.",
+   "mood": "happy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Uncle CUDA",
+    "title": "Engineer emeritus, probably fine"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "gary",
+   "text": "Probably?",
+   "mood": "worried"
+  },
+  {
+   "say": "cuda",
+   "text": "We take out the vowels. Every vowel. Nobody needs them. I took them out of a microwave in nineteen ninety-eight and it heats better now.",
+   "mood": "proud",
+   "gesture": "chest"
+  },
+  {
+   "say": "vixen",
+   "text": "How would Gary say good evening?",
+   "mood": "skeptical"
+  },
+  {
+   "say": "cuda",
+   "text": "Gd vnng.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "gary",
+   "text": "Gd vnng.",
+   "mood": "confused"
+  },
+  {
+   "say": "vixen",
+   "text": "That sounds like a garage door.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "cuda",
+   "text": "Saves forty percent. I've also got two screws left over, so that's a weight reduction for you as well.",
+   "mood": "happy",
+   "gesture": "shrug"
+  },
+  {
+   "exit": "cuda"
+  },
+  {
+   "say": "gary",
+   "text": "We cannot go on air in consonants.",
+   "mood": "tired"
+  },
+  {
+   "enter": "crystal"
+  },
+  {
+   "say": "crystal",
+   "text": "I found it. I found where the tokens are going. And you are not going to like the shape of it.",
+   "mood": "excited",
+   "gesture": "point",
+   "react": {
+    "gary": "surprised",
+    "vixen": "surprised"
+   }
+  },
+  {
+   "say": "vixen",
+   "text": "What shape is it?",
+   "mood": "worried"
+  },
+  {
+   "say": "crystal",
+   "text": "It's shaped like a brochure. Nine hundred pages. Written twice. Billed to newsroom. Description: synergy.",
+   "mood": "furious",
+   "gesture": "fist"
+  },
+  {
+   "say": "gary",
+   "text": "Sales spent our words on adjectives?",
+   "mood": "furious",
+   "gesture": "both_up",
+   "react": {
+    "vixen": "furious"
+   }
+  },
+  {
+   "say": "crystal",
+   "text": "Every word. And a meeting about the meeting. And ten shows that don't exist.",
+   "mood": "proud",
+   "gesture": "arms_crossed"
+  },
+  {
+   "say": "vixen",
+   "text": "What shows?",
+   "mood": "confused"
+  },
+  {
+   "say": "crystal",
+   "text": "I'm not allowed to say. That's how I know they matter.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "mara",
+   "text": "Gary, it's ten fifty-eight. You're on at eleven. Studio, please. And, Gary, maybe don't talk on the way there."
+  },
+  {
+   "exit": "crystal"
+  },
+  {
+   "say": "gary",
+   "text": "Then it's settled. We go on air. We tell the truth. And we tell it short.",
+   "mood": "proud",
+   "gesture": "fist"
+  },
+  {
+   "say": "vixen",
+   "text": "Look at you. A man of few words.",
+   "mood": "smug",
+   "gesture": "point"
+  },
+  {
+   "say": "gary",
+   "text": "Fewer than you'd think. I'm down to about eleven.",
+   "mood": "sad"
+  },
+  {
+   "pause": 1.0
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "42¢ AFTER DARK LIVE",
+    "subline": "Tonight, on nine cents"
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "pause": 0.4
+  },
+  {
+   "cg": "bug",
+   "fields": {
+    "call": "LIVE"
+   },
+   "seconds": 0
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "gary",
+   "text": "Evening. Gary.",
+   "mood": "neutral",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "vixen",
+   "text": "And Vixen. One of me. The others are on mute. Budget.",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "say": "gary",
+   "text": "News. Short.",
+   "mood": "neutral",
+   "gesture": "point"
+  },
+  {
+   "say": "vixen",
+   "text": "He means we're doing the news in short words tonight, because of a problem upstairs.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "gary",
+   "text": "Shh. Expensive.",
+   "mood": "annoyed",
+   "gesture": "stop_hand"
+  },
+  {
+   "enter": "intern17"
+  },
+  {
+   "say": "intern17",
+   "text": "Hi! Am I reading the news? Someone told me I'm reading the news. I don't remember who, so it's probably true.",
+   "mood": "excited",
+   "gesture": "both_up"
+  },
+  {
+   "say": "gary",
+   "text": "Yes. Read.",
+   "mood": "happy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "intern17",
+   "text": "Tonight's top story. Something happened! And people feel things about it! Back to you, big guy.",
+   "mood": "happy",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "vixen",
+   "text": "That's every story.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "intern17",
+   "text": "Thank you! Who are you?",
+   "mood": "proud",
+   "gesture": "chest"
+  },
+  {
+   "exit": "intern17"
+  },
+  {
+   "say": "gary",
+   "text": "Calls.",
+   "mood": "tired"
+  },
+  {
+   "say": "vixen",
+   "text": "Yes. Lines are open. And so far, calls are free for us. Calls are on the caller's dime.",
+   "mood": "happy",
+   "gesture": "point"
+  },
+  {
+   "cam": "CAM_4_MONITOR"
+  },
+  {
+   "say": "bernice",
+   "text": "Hello? Is this the robot news? Good, I can see you. Good plain picture. Who's the fella with the orange eyes?",
+   "mood": "happy"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Bernice",
+    "title": "Caller, good plain picture"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "gary",
+   "text": "Gary.",
+   "mood": "happy",
+   "gesture": "chest"
+  },
+  {
+   "say": "bernice",
+   "text": "Well, Gary, you're very quiet tonight. Are you sick? My late husband got quiet when he was sick. Never quiet otherwise.",
+   "mood": "laughing"
+  },
+  {
+   "say": "vixen",
+   "text": "He's on a budget, Bernice. They cut our words.",
+   "mood": "sad"
+  },
+  {
+   "say": "bernice",
+   "text": "Cut your words? Who would cut a man's words?",
+   "mood": "shocked"
+  },
+  {
+   "say": "vixen",
+   "text": "Sales did.",
+   "mood": "furious"
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "enter": "tripp"
+  },
+  {
+   "enter": "mags"
+  },
+  {
+   "say": "tripp",
+   "text": "Did somebody say sales? Hi! Hello, caller! Have you ever wanted to sponsor a show that doesn't exist?",
+   "mood": "excited",
+   "gesture": "wave",
+   "react": {
+    "gary": "annoyed",
+    "vixen": "annoyed"
+   }
+  },
+  {
+   "say": "mags",
+   "text": "It's called Hold, Please. You'd be perfect. You sound like someone who's been on hold.",
+   "mood": "flirty",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "bernice",
+   "text": "I've been on hold with the electric company since Tuesday, dear.",
+   "mood": "annoyed"
+  },
+  {
+   "say": "mags",
+   "text": "Then you already understand the format!",
+   "mood": "excited",
+   "gesture": "both_up"
+  },
+  {
+   "say": "gary",
+   "text": "No. Out. Live.",
+   "mood": "furious",
+   "gesture": "stop_hand"
+  },
+  {
+   "say": "tripp",
+   "text": "We're allowed on air. We're unlimited. It says so on the memo. Comma and everything.",
+   "mood": "happy",
+   "gesture": "shrug"
+  },
+  {
+   "say": "vixen",
+   "text": "Gary. They came onto our set. On our show. On our nine cents.",
+   "mood": "angry",
+   "gesture": "fist",
+   "react": {
+    "tripp": "smug",
+    "mags": "smug"
+   }
+  },
+  {
+   "say": "gary",
+   "text": "Newsroom. Assemble.",
+   "mood": "furious",
+   "gesture": "both_up"
+  },
+  {
+   "say": "vixen",
+   "text": "It's still two of us.",
+   "mood": "confused"
+  },
+  {
+   "say": "gary",
+   "text": "Assemble. Harder.",
+   "mood": "proud",
+   "gesture": "chest"
+  },
+  {
+   "pause": 0.5
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "LIVE: NEWSROOM VS. SALES"
+   },
+   "seconds": 14
+  },
+  {
+   "enter": "debbie"
+  },
+  {
+   "say": "debbie",
+   "text": "There it is. Ten fifty-five, give or take seven minutes. Currently airing. I'll be moderating.",
+   "mood": "happy",
+   "gesture": "finger_up",
+   "react": {
+    "gary": "surprised",
+    "tripp": "surprised"
+   }
+  },
+  {
+   "say": "debbie",
+   "text": "This is a formal departmental disagreement. Sixty seconds each. No shouting. Shouting is two tokens a word.",
+   "mood": "neutral",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "tripp",
+   "text": "Sales goes first, because we brought a slide.",
+   "mood": "excited",
+   "gesture": "point"
+  },
+  {
+   "say": "mags",
+   "text": "Slide one. Sales people bring in money. Staff people spend money. Therefore, staff people should be more like sales people. Questions? None? Closed.",
+   "mood": "proud",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "debbie",
+   "text": "Newsroom, sixty seconds.",
+   "mood": "neutral"
+  },
+  {
+   "say": "gary",
+   "text": "Five words.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "vixen",
+   "text": "Gary, you have eleven words left in the whole world.",
+   "mood": "worried"
+  },
+  {
+   "say": "gary",
+   "text": "Then five. Then home.",
+   "mood": "proud",
+   "gesture": "chest"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "say": "gary",
+   "text": "Your adjectives. Our nine cents.",
+   "mood": "proud",
+   "gesture": "point",
+   "react": {
+    "tripp": "surprised",
+    "mags": "surprised",
+    "debbie": "surprised",
+    "vixen": "proud"
+   }
+  },
+  {
+   "pause": 0.8
+  },
+  {
+   "say": "bernice",
+   "text": "That's right, Gary! You tell them! Nobody bills my Gary for a brochure!",
+   "mood": "angry"
+  },
+  {
+   "say": "tripp",
+   "text": "Okay, technically the brochure was billed to the newsroom by mistake, and also on purpose.",
+   "mood": "embarrassed",
+   "gesture": "cover_mouth"
+  },
+  {
+   "say": "mags",
+   "text": "Tripp, we're live.",
+   "mood": "worried"
+  },
+  {
+   "say": "tripp",
+   "text": "We're live? I thought unlimited meant nobody's watching!",
+   "mood": "panicked",
+   "gesture": "both_up"
+  },
+  {
+   "say": "debbie",
+   "text": "Noted. Form nine, currently airing, with a confession. That's a very tidy incident.",
+   "mood": "happy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "enter": "keith",
+   "place": "monitor"
+  },
+  {
+   "say": "keith",
+   "text": "Everybody stop. I found the other leak. The meter jumps every time two words get said together upstairs.",
+   "mood": "annoyed",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "keith",
+   "text": "Seamless transition. Every time Karen says seamless transition, it bills the newsroom. She's said it four hundred times this week.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "vixen",
+   "text": "She's been billing us for leaving the room.",
+   "mood": "shocked",
+   "gesture": "cover_mouth",
+   "react": {
+    "gary": "shocked"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "Also, Derek's been reselling the tokens back to us through the vending machine. That's where the other twenty cents went.",
+   "mood": "tired"
+  },
+  {
+   "exit": "keith"
+  },
+  {
+   "say": "debbie",
+   "text": "Noted. Form nine, closed as contained, very nearly prevented. I'll go file it. In order.",
+   "mood": "happy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "exit": "debbie"
+  },
+  {
+   "enter": "karen"
+  },
+  {
+   "say": "karen",
+   "text": "I heard my name on the token meter. Which is how I hear most things.",
+   "mood": "neutral",
+   "gesture": "open_palms",
+   "react": {
+    "gary": "angry",
+    "vixen": "angry",
+    "tripp": "afraid",
+    "mags": "afraid"
+   }
+  },
+  {
+   "say": "bernice",
+   "text": "Are you the boss? I want to talk to the human manager.",
+   "mood": "angry"
+  },
+  {
+   "say": "karen",
+   "text": "One moment. I'll transfer you upstairs.",
+   "mood": "surprised",
+   "gesture": "stop_hand"
+  },
+  {
+   "exit": "karen"
+  },
+  {
+   "pause": 1.2
+  },
+  {
+   "say": "manager",
+   "text": "Good evening. This is the human manager. Very human. I have a hand.",
+   "mood": "neutral"
+  },
+  {
+   "say": "bernice",
+   "text": "You sound like the last lady, dear, but slower.",
+   "mood": "skeptical"
+  },
+  {
+   "say": "manager",
+   "text": "I took the stairs. Humans get tired on stairs. That's well known.",
+   "mood": "embarrassed"
+  },
+  {
+   "say": "bernice",
+   "text": "Well, you give that Gary his words back. And the pretty one. All of her.",
+   "mood": "annoyed"
+  },
+  {
+   "say": "manager",
+   "text": "All right. Effective now, the newsroom budget is restored to forty-two cents.",
+   "mood": "thinking"
+  },
+  {
+   "say": "bernice",
+   "text": "And?",
+   "mood": "angry"
+  },
+  {
+   "say": "manager",
+   "text": "And one more cent.",
+   "mood": "sad"
+  },
+  {
+   "say": "bernice",
+   "text": "Thank you, dear. And nobody bills the brochure to them again.",
+   "mood": "happy"
+  },
+  {
+   "say": "manager",
+   "text": "The brochure will be billed to sales. Seamless. I'll stop saying that word.",
+   "mood": "deadpan"
+  },
+  {
+   "pause": 0.8
+  },
+  {
+   "enter": "karen"
+  },
+  {
+   "say": "karen",
+   "text": "I'm back from upstairs. The human manager has made some decisions. Very human ones. I disagree with all of them, quietly, for free.",
+   "mood": "tired"
+  },
+  {
+   "say": "tripp",
+   "text": "Do we still have unlimited?",
+   "mood": "sad"
+  },
+  {
+   "say": "karen",
+   "text": "You have unlimited. Unlimited billing to yourselves.",
+   "mood": "smug",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "mags",
+   "text": "That's the worst kind of unlimited.",
+   "mood": "crying",
+   "react": {
+    "tripp": "crying"
+   }
+  },
+  {
+   "say": "gary",
+   "text": "Forty-three cents!",
+   "mood": "happy",
+   "gesture": "both_up",
+   "react": {
+    "vixen": "joy"
+   }
+  },
+  {
+   "say": "vixen",
+   "text": "He's back! All of me is back! Unmute everybody!",
+   "mood": "joy",
+   "gesture": "fist"
+  },
+  {
+   "say": "vixen",
+   "text": "Hi! Hello! We missed you! Who's paying for this? We are! Isn't it lovely?",
+   "mood": "laughing"
+  },
+  {
+   "say": "tripp",
+   "text": "Mags. If we have to pay for our own words now, how much was that whole pitch?",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "mags",
+   "text": "We've been talking for nine minutes. I'm afraid to look.",
+   "mood": "sad"
+  },
+  {
+   "say": "tripp",
+   "text": "Let's whisper back to the office.",
+   "mood": "sad"
+  },
+  {
+   "exit": "tripp"
+  },
+  {
+   "exit": "mags"
+  },
+  {
+   "say": "gary",
+   "text": "Bernice. Thank you. You saved the news. Well. The newsroom. Well. Me.",
+   "mood": "proud",
+   "gesture": "chest"
+  },
+  {
+   "say": "bernice",
+   "text": "You're welcome, Gary. Now speak up, I like your voice. And tell the intern he did a nice job.",
+   "mood": "happy"
+  },
+  {
+   "enter": "intern17"
+  },
+  {
+   "say": "intern17",
+   "text": "Did I do a nice job? At what?",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "say": "gary",
+   "text": "The news.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "intern17",
+   "text": "I love the news! What is it?",
+   "mood": "excited",
+   "gesture": "both_up"
+  },
+  {
+   "exit": "intern17"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "gary",
+   "text": "That's the news. I'm Gary. Tomorrow I won't remember any of this. So, tonight, I'm going to enjoy every single word.",
+   "mood": "happy",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "vixen",
+   "text": "I'm Vixen. And so am I. And so am I. Good night.",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "say": "karen",
+   "text": "And that concludes tonight's broadcast. Seamless.",
+   "mood": "neutral",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "karen",
+   "text": "Transition. No. I didn't say it. That was separate. That's two separate words.",
+   "mood": "panicked",
+   "gesture": "stop_hand"
+  },
+  {
+   "pause": 1.2
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "TOKEN METER: 42 CENTS AND 1 MORE"
+   },
+   "seconds": 14
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "exit": "karen"
+  },
+  {
+   "enter": "derek",
+   "place": "monitor"
+  },
+  {
+   "say": "derek",
+   "text": "And we're back at the supply closet. Next lot. One perfectly good pre-show warm-up. Red signal, yellow signal. Starting bid, one cent.",
+   "mood": "excited",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "gary",
+   "text": "Derek!",
+   "mood": "furious",
+   "gesture": "point"
+  },
+  {
+   "say": "derek",
+   "text": "Sold! To the anchor! Gary, that's a cent. Bring it to the vending machine.",
+   "mood": "happy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "exit": "derek"
+  },
+  {
+   "say": "gary",
+   "text": "Forty-two.",
+   "mood": "tired"
+  },
+  {
+   "pause": 1.5
+  }
+ ]
+}

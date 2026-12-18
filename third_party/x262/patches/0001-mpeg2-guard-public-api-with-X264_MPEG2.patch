@@ -1,0 +1,77 @@
+MPEG-2: guard public MPEG-2 API with exported X264_MPEG2
+
+x264.h tested HAVE_MPEG2, which only exists in the internal config.h.
+Programs building against the installed headers saw x264_param_t without
+vui.i_aspect_ratio_information, the MPEG-2 block and i_frame_rate_code
+(a different struct layout from the library) and no MPEG-2 prototypes.
+x264_config.h exports X264_MPEG2 from the same configure switch.
+
+diff --git a/x264.h b/x264.h
+index 2a268fc0..96018249 100644
+--- a/x264.h
++++ b/x264.h
+@@ -388,7 +388,7 @@ typedef struct x264_param_t
+         /* they will be reduced to be 0 < x <= 65535 and prime */
+         int         i_sar_height;
+         int         i_sar_width;
+-#if HAVE_MPEG2
++#if X264_MPEG2
+         int         i_aspect_ratio_information; /* MPEG-2 - overrides SAR */
+ #endif
+
+@@ -444,7 +444,7 @@ typedef struct x264_param_t
+     uint8_t     cqm_8ic[64];
+     uint8_t     cqm_8pc[64];
+
+-#if HAVE_MPEG2
++#if X264_MPEG2
+     /* MPEG-2 only */
+     int         i_intra_dc_precision;
+     int         b_nonlinear_quant;
+@@ -456,6 +456,10 @@ typedef struct x264_param_t
+     int         b_high_profile;     /* Force a higher MPEG-2 profile than required. */
+     int         b_422_profile;      /* Alternatively, use x264_param_apply_profile. */
+     int         b_main_profile;
++    int         i_mpeg2_peak_bitrate; /* kbit/s written to every sequence header; 0 = rc.i_vbv_max_bitrate
++                                       * at open. Fixed for the life of the encoder (ISO 13818-2 6.1.1.6:
++                                       * repeated sequence headers must match), so runtime VBV/bitrate
++                                       * reconfiguration (statistical multiplexing) never changes it. */
+ #endif
+
+     /* Log */
+@@ -600,7 +604,7 @@ typedef struct x264_param_t
+     uint32_t i_fps_den;
+     uint32_t i_timebase_num;    /* Timebase numerator */
+     uint32_t i_timebase_den;    /* Timebase denominator */
+-#if HAVE_MPEG2
++#if X264_MPEG2
+     int i_frame_rate_code;      /* MPEG-2: Explicitly sets the framerate in the sequence header.  Derived from
+                                  * i_fps_num/i_fps_den if not set. */
+ #endif
+@@ -717,7 +721,7 @@ typedef struct x264_level_t
+ /* all of the levels defined in the standard, terminated by .level_idc=0 */
+ X264_API extern const x264_level_t x264_levels[];
+
+-#if HAVE_MPEG2
++#if X264_MPEG2
+ /****************************************************************************
+  * MPEG-2 level restriction information
+  ****************************************************************************/
+@@ -739,7 +743,7 @@ typedef struct {
+
+ /* all of the levels defined in the standard, terminated by .level_idc=0 */
+ X264_API extern const x264_level_mpeg2_t x264_levels_mpeg2[];
+-#endif /* HAVE_MPEG2 */
++#endif /* X264_MPEG2 */
+
+ /****************************************************************************
+  * Basic parameter handling functions
+@@ -834,7 +838,7 @@ static const char * const x264_profile_names[] = { "simple", "baseline", "main",
+  *      returns 0 on success, negative on failure (e.g. invalid profile name). */
+ X264_API int x264_param_apply_profile( x264_param_t *, const char *profile );
+
+-#if HAVE_MPEG2
++#if X264_MPEG2
+ /* x264_param_default_mpeg2:
+  *      fill x264_param_t with MPEG-2 default values and do CPU detection */
+ X264_API void x264_param_default_mpeg2( x264_param_t * );

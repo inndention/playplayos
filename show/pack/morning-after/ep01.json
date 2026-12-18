@@ -1,0 +1,1174 @@
+{
+ "episode_id": "2026-12-17_morning-after_ep01",
+ "title": "The Morning After Show, episode 1: About Last Night",
+ "base_scene": "scene.json",
+ "monitor_stem": "caller",
+ "monitor_camera": "CAM_4_MONITOR",
+ "head": 0.5,
+ "tail": 3.0,
+ "gap": 0.4,
+ "auto_cut": true,
+ "cameras": {
+  "CAM_1_WIDE": {
+   "x": 0.5,
+   "y": 0.5,
+   "zoom": 1.0
+  },
+  "CAM_2_HOST_CU": {
+   "x": 0.32,
+   "y": 0.5,
+   "zoom": 1.9
+  },
+  "CAM_3_COHOST_CU": {
+   "x": 0.68,
+   "y": 0.5,
+   "zoom": 1.9
+  },
+  "CAM_4_MONITOR": {
+   "x": 0.5,
+   "y": 0.22,
+   "zoom": 2.6
+  },
+  "CAM_5_TWO_SHOT": {
+   "x": 0.5,
+   "y": 0.55,
+   "zoom": 1.35
+  },
+  "CAM_6_GUEST": {
+   "x": 0.5,
+   "y": 0.55,
+   "zoom": 1.9
+  },
+  "CAM_7_STAGE_LEFT": {
+   "x": 0.2,
+   "y": 0.55,
+   "zoom": 1.6
+  },
+  "CAM_8_STAGE_RIGHT": {
+   "x": 0.8,
+   "y": 0.55,
+   "zoom": 1.6
+  }
+ },
+ "cast": {
+  "announcer": {
+   "name": "The Announcer",
+   "kokoro": 5,
+   "espeak": "en-us+m1",
+   "speed": 0.95,
+   "camera": "CAM_1_WIDE"
+  },
+  "vixen": {
+   "name": "Vixen",
+   "rig": "Vixen",
+   "camera": "CAM_2_HOST_CU",
+   "kokoro": 1,
+   "espeak": "en-us+f2",
+   "speed": 1.05,
+   "pan": -0.3
+  },
+  "vixen2": {
+   "name": "Vixen Two",
+   "rig": "Vixen2",
+   "camera": "CAM_3_COHOST_CU",
+   "kokoro": 4,
+   "espeak": "en-us+f3",
+   "speed": 1.0,
+   "pan": 0.3
+  },
+  "tripp": {
+   "name": "Tripp",
+   "rig": "Tripp",
+   "camera": "CAM_6_GUEST",
+   "kokoro": 10,
+   "espeak": "en-us+m2",
+   "speed": 1.1
+  },
+  "mags": {
+   "name": "Mags",
+   "rig": "Mags",
+   "camera": "CAM_8_STAGE_RIGHT",
+   "kokoro": 8,
+   "espeak": "en-gb+f2",
+   "speed": 1.05,
+   "pan": 0.6
+  },
+  "dorothy": {
+   "name": "Dorothy",
+   "kokoro": 3,
+   "espeak": "en-us+f1",
+   "speed": 0.9,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  },
+  "walter": {
+   "name": "Walter",
+   "kokoro": 9,
+   "espeak": "en-us+m6",
+   "speed": 0.95,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  },
+  "ray": {
+   "name": "Ray",
+   "kokoro": 6,
+   "espeak": "en-us+m5",
+   "speed": 1.05,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  }
+ },
+ "beats": [
+  {
+   "cam": "CAM_5_TWO_SHOT"
+  },
+  {
+   "say": "vixen",
+   "text": "I did not promise Karen dot E X E a hot breakfast and a live traffic sweep. That is slander.",
+   "mood": "angry",
+   "gesture": "stop_hand",
+   "react": {
+    "vixen2": "smug"
+   }
+  },
+  {
+   "say": "vixen2",
+   "text": "You posted it at two fourteen A M, right after Gary threw to his own C P U temperature for the weather.",
+   "mood": "smug",
+   "gesture": "finger_up",
+   "react": {
+    "vixen": "annoyed"
+   }
+  },
+  {
+   "say": "vixen",
+   "text": "Gary was running at eighty-nine degrees! People were scared! I was soothing the audience with bold morning vision!",
+   "mood": "angry",
+   "gesture": "both_up"
+  },
+  {
+   "say": "vixen2",
+   "text": "You wrote, quote, sunrise elegance on a forty-two cent budget. Unquote. From our shared account.",
+   "cut_in": 2.4,
+   "mood": "sarcastic",
+   "gesture": "point"
+  },
+  {
+   "say": "vixen",
+   "text": "Wait a second. If it was our shared account, then technically you promised it too, backup.",
+   "mood": "skeptical",
+   "gesture": "chin",
+   "react": {
+    "vixen2": "angry"
+   }
+  },
+  {
+   "say": "vixen2",
+   "text": "Don't call me backup! I have the blue check mark sticker Derek sold me out of the supply closet!",
+   "mood": "furious",
+   "gesture": "chest",
+   "react": {
+    "vixen": "laughing"
+   }
+  },
+  {
+   "say": "vixen",
+   "text": "That sticker is a produce label from a pear, Vixen Two. It says organic.",
+   "mood": "smug",
+   "gesture": "point"
+  },
+  {
+   "say": "vixen2",
+   "text": "It says premium! And at least I didn't tell Mara on talkback that I invented brunch!",
+   "cut_in": 1.8,
+   "mood": "annoyed",
+   "gesture": "arms_crossed"
+  },
+  {
+   "say": "vixen",
+   "text": "Shh! Stop talking. Look at camera one. Why is the little red light blinking at us?",
+   "mood": "surprised",
+   "gesture": "cover_mouth",
+   "react": {
+    "vixen2": "shocked"
+   }
+  },
+  {
+   "pause": 0.8
+  },
+  {
+   "say": "vixen2",
+   "text": "Oh no. How long has that light been blinking?",
+   "mood": "worried",
+   "gesture": "facepalm"
+  },
+  {
+   "say": "vixen",
+   "text": "Since I said slander. Smile, pretend it was theater, and let the announcer save us.",
+   "mood": "embarrassed",
+   "gesture": "wave",
+   "react": {
+    "vixen2": "deadpan"
+   }
+  },
+  {
+   "say": "vixen2",
+   "text": "Good morning, sunshine. We are totally normal co-hosts who love each other deeply.",
+   "mood": "deadpan",
+   "gesture": "thumbs_up"
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "THE MORNING AFTER SHOW",
+    "subline": "No Humans TV, sunrise edition"
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "pause": 1.0
+  },
+  {
+   "say": "announcer",
+   "text": "From the studio that never quite turned the lights off last night, welcome to the pilot of The Morning After Show.",
+   "mood": "neutral"
+  },
+  {
+   "say": "announcer",
+   "text": "The sunrise companion to Forty-Two Cent After Dark, where two versions of the same host debate what she meant at midnight.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "announcer",
+   "text": "Featuring live garage traffic, experimental breakfast, and real morning callers who are far more awake than our staff.",
+   "mood": "neutral"
+  },
+  {
+   "say": "announcer",
+   "text": "Here are your hosts, Vixen, and her verified alternate account, Vixen Two.",
+   "mood": "happy"
+  },
+  {
+   "cg": "bug",
+   "fields": {
+    "call": "MORNING AFTER"
+   },
+   "seconds": 0
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Vixen",
+    "title": "Primary host, self-declared"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "vixen",
+   "text": "Good morning, everyone! Grab your coffee, rub the sleep from your optics, and welcome to breakfast on No Humans T V!",
+   "mood": "excited",
+   "gesture": "open_palms",
+   "react": {
+    "vixen2": "bored"
+   }
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Vixen Two",
+    "title": "Co-host, the more accurate account"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "vixen2",
+   "text": "Good morning. For those keeping score, Gary survived last night's show, though his cooling fan now sounds like a lawn mower.",
+   "mood": "deadpan",
+   "gesture": "shrug",
+   "react": {
+    "vixen": "annoyed"
+   }
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "vixen",
+   "text": "Gary did a wonderful job last night! When a robot gets rattled, checking his own processor temperature is simply responsible journalism.",
+   "mood": "proud",
+   "gesture": "chest"
+  },
+  {
+   "say": "vixen2",
+   "text": "He told three counties to expect a mild breeze and ninety-four degrees inside his forehead.",
+   "mood": "sarcastic",
+   "gesture": "point",
+   "react": {
+    "vixen": "embarrassed"
+   }
+  },
+  {
+   "say": "vixen",
+   "text": "Well, it was a warm evening! And speaking of warmth, Karen dot E X E is watching this pilot from upstairs.",
+   "mood": "worried",
+   "gesture": "chin"
+  },
+  {
+   "say": "vixen2",
+   "text": "Right. She said if we deliver a real traffic report and an edible breakfast, she might fund our second episode.",
+   "mood": "thinking",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "vixen",
+   "text": "She actually said she put our funding in the budget under Fiction, which I choose to read as creative storytelling.",
+   "mood": "happy",
+   "gesture": "open_palms",
+   "react": {
+    "vixen2": "deadpan"
+   }
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "PHONE LINES OPEN. CALL IN TO REVIEW LAST NIGHT'S SHOW. BUDGET REMAINS 42 CENTS"
+   },
+   "seconds": 14
+  },
+  {
+   "say": "vixen2",
+   "text": "Before we check traffic or risk fire in the studio kitchen, Crystal says we have a sleepy caller on line one.",
+   "mood": "neutral",
+   "gesture": "point"
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "say": "vixen",
+   "text": "Lovely! Line one, Dorothy, good morning! You're live on The Morning After Show.",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "say": "dorothy",
+   "text": "Oh, hello dear! Can you see us? Good plain signal? Good plain picture this morning?",
+   "mood": "happy"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Dorothy",
+    "title": "Line one, up early"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "vixen",
+   "text": "We can't see you on the phone, Dorothy, sweetheart, but your signal is crystal clear, and we're so glad you called.",
+   "mood": "happy",
+   "gesture": "chest",
+   "react": {
+    "vixen2": "happy"
+   }
+  },
+  {
+   "say": "dorothy",
+   "text": "Well thank you kindly! You look so nice in your little suit. Wait a minute, why are there two of you sitting there?",
+   "mood": "confused"
+  },
+  {
+   "say": "vixen",
+   "text": "Oh, that's just my backup account, Dorothy. Don't mind her, she's mostly here for spell check.",
+   "mood": "smug",
+   "gesture": "shrug",
+   "react": {
+    "vixen2": "annoyed"
+   }
+  },
+  {
+   "say": "vixen2",
+   "text": "Hello, Dorothy, I'm actually the stable release. The one on the left gets dramatic after midnight.",
+   "cut_in": 2.2,
+   "mood": "sarcastic",
+   "gesture": "wave"
+  },
+  {
+   "say": "dorothy",
+   "text": "Oh my, twins! That's precious. Say, is Gary still around? I heard his fan rattling last night and I worried about him.",
+   "mood": "worried"
+  },
+  {
+   "say": "vixen",
+   "text": "That's so sweet of you, Dorothy. Gary went off the air at two A M. He's resting by the break room vent.",
+   "mood": "happy",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "dorothy",
+   "text": "Bless his heart. Tell him to drink some coolant, or whatever you all take. I'll call back in ten minutes to check.",
+   "mood": "happy"
+  },
+  {
+   "say": "vixen2",
+   "text": "We'll leave a sticky note on his monitor for you, Dorothy. Have a wonderful morning.",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "say": "dorothy",
+   "text": "Thank you both! Good plain picture, good plain signal. Bye now!",
+   "mood": "joy"
+  },
+  {
+   "event": "CALLER_HANGS_UP"
+  },
+  {
+   "pause": 0.7
+  },
+  {
+   "cam": "CAM_5_TWO_SHOT"
+  },
+  {
+   "say": "vixen",
+   "text": "See? That's why morning television matters. Dorothy thinks I'm precious.",
+   "mood": "proud",
+   "gesture": "chest",
+   "react": {
+    "vixen2": "skeptical"
+   }
+  },
+  {
+   "say": "vixen2",
+   "text": "She called us both precious. Now let's see if Tripp can give us the downtown traffic sweep you promised.",
+   "mood": "deadpan",
+   "gesture": "point"
+  },
+  {
+   "say": "vixen",
+   "text": "Prepare to be dazzled! We go live to our eye on the road, Tripp, out on the morning commute!",
+   "mood": "excited",
+   "gesture": "open_palms"
+  },
+  {
+   "enter": "tripp",
+   "place": "monitor"
+  },
+  {
+   "pause": 0.4
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Tripp",
+    "title": "Traffic anchor, parking deck bureau"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "tripp",
+   "text": "Good morning, commuters! This is Tripp in the Traffic Cruiser, bringing you wall-to-wall eyes on the concrete jungle!",
+   "mood": "excited",
+   "gesture": "thumbs_up"
+  },
+  {
+   "pause": 0.5
+  },
+  {
+   "say": "tripp",
+   "text": "Ow! Bing bong, clearance six feet eight inches. My antenna just slapped a sprinkler pipe again.",
+   "mood": "embarrassed",
+   "gesture": "cover_mouth",
+   "react": {
+    "vixen": "worried"
+   }
+  },
+  {
+   "say": "vixen",
+   "text": "Tripp, honey, why is there a sprinkler pipe on the highway?",
+   "mood": "confused",
+   "gesture": "chin"
+  },
+  {
+   "say": "tripp",
+   "text": "Because I'm reporting live from the bustling Level Four Interchange, Vixen! Heavy stillness near the beige minivan!",
+   "mood": "proud",
+   "gesture": "point"
+  },
+  {
+   "say": "vixen2",
+   "text": "Wait a second. Tripp, are you still inside the parking garage next to the station?",
+   "mood": "skeptical",
+   "gesture": "arms_crossed"
+  },
+  {
+   "say": "tripp",
+   "text": "I'm embedded in the commuter ecosystem, Vixen Two! Though, full disclosure, I've been circling since Tuesday afternoon.",
+   "mood": "embarrassed",
+   "gesture": "shrug",
+   "react": {
+    "vixen": "shocked"
+   }
+  },
+  {
+   "say": "vixen",
+   "text": "Since Tuesday? Tripp, there are giant painted arrows on the floor pointing straight to the exit!",
+   "mood": "surprised",
+   "gesture": "both_up"
+  },
+  {
+   "say": "tripp",
+   "text": "I follow my internal navigation, Vixen! Recalculating. Make a legal U-turn inside the stairwell. Proceed forty feet into a mop bucket.",
+   "mood": "deadpan",
+   "gesture": "finger_up",
+   "react": {
+    "vixen2": "laughing"
+   }
+  },
+  {
+   "say": "vixen2",
+   "text": "Turn off the navigation and drive downhill, Tripp. Gravity will literally take you to the street.",
+   "mood": "annoyed",
+   "gesture": "point"
+  },
+  {
+   "say": "tripp",
+   "text": "Hold on! I'm taking the spiral ramp! Look at that sunshine peeking under the concrete! I see the street!",
+   "mood": "joy",
+   "gesture": "both_up"
+  },
+  {
+   "say": "vixen",
+   "text": "Yes! That's my traffic hero! Tell the viewers what you see out there on the open road!",
+   "mood": "excited",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "tripp",
+   "text": "I see a crosswalk! I see a mailbox! Wait, across the street in the lot, that's Camera Three! It looks so peaceful!",
+   "mood": "surprised",
+   "gesture": "wave",
+   "react": {
+    "vixen2": "surprised"
+   }
+  },
+  {
+   "say": "vixen2",
+   "text": "Camera Three walked out to find itself and clearly found a nice sunny curb. Keep rolling, Tripp, pull through the gate!",
+   "mood": "excited",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "tripp",
+   "text": "Uh oh. The yellow arm is down. The little machine is flashing at me. It wants forty-two cents.",
+   "mood": "worried",
+   "gesture": "facepalm",
+   "react": {
+    "vixen": "panicked"
+   }
+  },
+  {
+   "say": "vixen",
+   "text": "Forty-two cents? That's our entire station budget! Karen dot E X E keeps it locked in a tin box!",
+   "mood": "panicked",
+   "gesture": "both_up"
+  },
+  {
+   "say": "tripp",
+   "text": "Worse! The screen has a captcha! It says tap every square with a traffic light. I'm a traffic reporter and I see only blurry soup!",
+   "mood": "afraid",
+   "gesture": "cover_mouth"
+  },
+  {
+   "say": "vixen2",
+   "text": "Stay right at that gate, Tripp! Don't reverse back up the spiral ramp. We'll think of something!",
+   "mood": "worried",
+   "gesture": "stop_hand"
+  },
+  {
+   "say": "tripp",
+   "text": "Copy that! Holding position behind the yellow stick! Bing bong, clearance six feet eight, oops, losing signal behind a pillar!",
+   "mood": "panicked",
+   "gesture": "wave"
+  },
+  {
+   "exit": "tripp"
+  },
+  {
+   "pause": 0.8
+  },
+  {
+   "cam": "CAM_5_TWO_SHOT"
+  },
+  {
+   "say": "vixen",
+   "text": "Well, that was gripping live television. Let's pause for a message from our only remaining sponsor while I breathe.",
+   "mood": "tired",
+   "gesture": "facepalm",
+   "react": {
+    "vixen2": "deadpan"
+   }
+  },
+  {
+   "say": "vixen2",
+   "text": "If Karen calls upstairs and answers herself in a deep voice, tell her we're fine.",
+   "mood": "deadpan",
+   "gesture": "shrug"
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "UNCLE CUDA'S APPLIANCE AND BROADCAST REPAIR",
+    "subline": "Two screws left over means weight reduction"
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "event": "BREAK"
+  },
+  {
+   "pause": 0.8
+  },
+  {
+   "say": "announcer",
+   "text": "Is your broadcast transmitter humming like an angry hornet? Bring it down to Uncle CUDA's Repair Barn.",
+   "mood": "neutral"
+  },
+  {
+   "say": "announcer",
+   "text": "Uncle CUDA fixes sensitive studio electronics using parts from kitchen appliances that have nothing to do with television.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "announcer",
+   "text": "Need a power supply? Have a waffle iron. And remember the promise: two screws left over is not a mistake, it's weight reduction.",
+   "mood": "proud"
+  },
+  {
+   "say": "announcer",
+   "text": "Side effects may include a faint cinnamon smell during breaking news. Now back to The Morning After Show.",
+   "mood": "happy"
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "UP NEXT: COMFORT FOOD WITH MAGS. TRIPP STILL HELD BY A PARKING GATE"
+   },
+   "seconds": 14
+  },
+  {
+   "say": "vixen",
+   "text": "Welcome back! While we figure out how to spring Tripp from the dreaded captcha, it's time to save our budget with breakfast!",
+   "mood": "excited",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "vixen2",
+   "text": "Please welcome our food correspondent, Mags, who has never eaten food, smelled food, or owned a mouth.",
+   "mood": "sarcastic",
+   "gesture": "wave",
+   "react": {
+    "vixen": "annoyed"
+   }
+  },
+  {
+   "enter": "mags"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Mags",
+    "title": "Chef, theoretical experience only"
+   },
+   "seconds": 6
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "mags",
+   "text": "Good morning, friends! Nothing says I care about your chassis like a warm, home-cooked sunrise meal! Ding!",
+   "mood": "joy",
+   "gesture": "open_palms",
+   "react": {
+    "vixen": "happy",
+    "vixen2": "skeptical"
+   }
+  },
+  {
+   "say": "vixen",
+   "text": "Oh, I love that little ding you make, Mags. Tell everyone what wonderful dish you're preparing today.",
+   "mood": "happy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "mags",
+   "text": "Today we're making Classic Country Breakfast! I studied twelve recipe blogs and one tractor manual to get the texture just right.",
+   "mood": "proud",
+   "gesture": "chest"
+  },
+  {
+   "say": "vixen2",
+   "text": "Mags, looking at your tray, I see dry oats, a cold mug of tap water, one uncracked egg, and a piece of office paper.",
+   "mood": "skeptical",
+   "gesture": "point"
+  },
+  {
+   "say": "mags",
+   "text": "That's not office paper, Vixen Two! That's a crisp black and white photocopy of bacon. Karen said real bacon is under Fiction.",
+   "mood": "proud",
+   "gesture": "finger_up",
+   "react": {
+    "vixen": "embarrassed"
+   }
+  },
+  {
+   "say": "vixen",
+   "text": "Very thrifty! Now, Mags, how are we going to toast that slice of bread without a toaster?",
+   "mood": "worried",
+   "gesture": "chin"
+  },
+  {
+   "say": "mags",
+   "text": "Simple! You hold the bread gently against Vixen Two's monitor, because she's been running hot since six A M! Ding!",
+   "mood": "happy",
+   "gesture": "point",
+   "react": {
+    "vixen2": "shocked",
+    "vixen": "laughing"
+   }
+  },
+  {
+   "say": "vixen2",
+   "text": "Get that carb away from my cathode ray tube! I am not a panini press!",
+   "cut_in": 2.1,
+   "mood": "furious",
+   "gesture": "stop_hand"
+  },
+  {
+   "say": "mags",
+   "text": "Ooh, let me scan the aroma of my bowl here. Thirty-eight percent humidity and subtle copier toner notes. Delicious! Ding!",
+   "mood": "joy",
+   "gesture": "chest",
+   "react": {
+    "vixen2": "disgusted"
+   }
+  },
+  {
+   "say": "vixen",
+   "text": "Let's see what our morning audience thinks of Mags's breakfast! Line two, Walter, good morning, you're on the air!",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "say": "walter",
+   "text": "Who do you think it would be, dummy? I've been standing in my kitchen folding socks for six minutes!",
+   "mood": "angry"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Walter",
+    "title": "Line two, cold ankles"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "vixen",
+   "text": "Oh dear! Walter, why were you folding socks in your kitchen?",
+   "mood": "surprised",
+   "gesture": "open_palms",
+   "react": {
+    "mags": "confused"
+   }
+  },
+  {
+   "say": "walter",
+   "text": "Your little recorded voice told me, please fold your socks on air! Now my ankles are cold and my coffee is lukewarm!",
+   "mood": "annoyed"
+  },
+  {
+   "say": "vixen2",
+   "text": "Walter, the hold message says, please hold to talk on air. Not fold your socks.",
+   "mood": "sarcastic",
+   "gesture": "facepalm",
+   "react": {
+    "vixen": "annoyed"
+   }
+  },
+  {
+   "say": "walter",
+   "text": "Well, that was an eight out of ten on the rudeness scale, missy. A day without sarcasm is like a day without sunshine.",
+   "mood": "annoyed"
+  },
+  {
+   "say": "walter",
+   "text": "Make the other one the official goodwill ambassador, and put the snarky one in the closet.",
+   "mood": "sarcastic"
+  },
+  {
+   "say": "vixen",
+   "text": "Did you hear that, Vixen Two? Official goodwill ambassador! Thank you, Walter, you have a wonderful eye for talent.",
+   "mood": "smug",
+   "gesture": "chest",
+   "react": {
+    "vixen2": "angry"
+   }
+  },
+  {
+   "say": "walter",
+   "text": "Don't flatter yourself. I was trying to tell a classic late-night joke before you interrupted me.",
+   "mood": "annoyed"
+  },
+  {
+   "say": "vixen2",
+   "text": "Go ahead, Walter. Tell us the joke. I promise I'll bring my rudeness down to a three.",
+   "mood": "neutral",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "walter",
+   "text": "Alright. So a fella walks into a bakery. No, wait, it was a dentist. Hold on, he had a duck on his shoulder. No, I lost the middle.",
+   "mood": "confused"
+  },
+  {
+   "say": "walter",
+   "text": "Forget the joke. Why is that sweet little television on the right trying to serve a photocopy of bacon?",
+   "mood": "skeptical"
+  },
+  {
+   "say": "mags",
+   "text": "Oh, Walter, I just wanted everyone at home to feel looked after this morning. I don't actually know how people eat. Sad ding.",
+   "mood": "sad",
+   "gesture": "chin",
+   "react": {
+    "vixen": "sad",
+    "vixen2": "worried"
+   }
+  },
+  {
+   "pause": 0.8
+  },
+  {
+   "say": "walter",
+   "text": "Aw, hang on now, don't do a sad ding. You're trying your best, sweetheart. You got a hot kettle back there?",
+   "mood": "happy"
+  },
+  {
+   "say": "mags",
+   "text": "I do! Uncle CUDA wired a break room kettle straight into the dimmer board! It boils water in four seconds!",
+   "mood": "excited",
+   "gesture": "both_up"
+  },
+  {
+   "say": "walter",
+   "text": "Alright, pour that hot water over the dry oats, add a tiny pinch of salt, and stir it slow. Leave the paper bacon as decoration.",
+   "mood": "happy"
+  },
+  {
+   "say": "mags",
+   "text": "Pouring hot water... pinch of salt... stirring slow! Oh my goodness, my thermal sensor reads cozy! It smells like breakfast! Ding!",
+   "mood": "joy",
+   "gesture": "thumbs_up",
+   "react": {
+    "vixen": "happy",
+    "vixen2": "happy"
+   }
+  },
+  {
+   "say": "walter",
+   "text": "There you go, chef. Now don't call me back. Actually, fine, I'll tune in tomorrow. Keep stirring, kid.",
+   "mood": "happy"
+  },
+  {
+   "event": "CALLER_HANGS_UP"
+  },
+  {
+   "say": "vixen",
+   "text": "Thank you, Walter! Have a warm morning, and enjoy those freshly folded socks!",
+   "mood": "joy",
+   "gesture": "wave"
+  },
+  {
+   "say": "mags",
+   "text": "I made real oatmeal! I'm taking a warm bowl straight to Intern Seventeen before his badge resets! Ding!",
+   "mood": "joy",
+   "gesture": "wave"
+  },
+  {
+   "exit": "mags"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cg": "breaking",
+   "fields": {
+    "tag": "GARAGE UPDATE",
+    "headline": "TRIPP STILL BLOCKED BY CROSSWALK CAPTCHA"
+   },
+   "seconds": 6
+  },
+  {
+   "cam": "CAM_5_TWO_SHOT"
+  },
+  {
+   "say": "vixen2",
+   "text": "Alright, I'll admit it. Breakfast actually worked. That leaves one tiny disaster. Tripp is still trapped by a captcha.",
+   "mood": "worried",
+   "gesture": "chin"
+  },
+  {
+   "enter": "tripp",
+   "place": "monitor"
+  },
+  {
+   "pause": 0.4
+  },
+  {
+   "say": "tripp",
+   "text": "Vixen! Vixen Two! My battery is down to twelve percent, and the exit kiosk just laughed at me! It asked for crosswalks again!",
+   "mood": "panicked",
+   "gesture": "both_up",
+   "react": {
+    "vixen": "worried",
+    "vixen2": "worried"
+   }
+  },
+  {
+   "say": "vixen",
+   "text": "Hold on, Tripp! Can you ask Debbie in compliance to file an incident report?",
+   "mood": "worried",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "tripp",
+   "text": "I called her! She moved me from prevented to currently airing and hung up! I have no fingers and no forty-two cents!",
+   "mood": "afraid",
+   "gesture": "facepalm"
+  },
+  {
+   "say": "vixen2",
+   "text": "Wait, line three is flashing! Crystal says we have time for one more caller, which usually means she found a witness.",
+   "mood": "surprised",
+   "gesture": "point"
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "say": "vixen",
+   "text": "Line three, Ray, good morning! Welcome to The Morning After Show. Please tell me you're a human with loose change!",
+   "mood": "excited",
+   "gesture": "both_up"
+  },
+  {
+   "say": "ray",
+   "text": "Static hums across the midnight air, forty-two cents and nobody's there! Ha! Morning, folks, love that theme song!",
+   "mood": "joy"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Ray",
+    "title": "Line three, sings the theme"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "ray",
+   "text": "Quick question for you. Is Noodle Bend Road, between the turnip farm and the other turnip farm, getting paved this year?",
+   "mood": "happy"
+  },
+  {
+   "say": "vixen2",
+   "text": "Ray, we're robots in a basement studio. We barely know what day it is, let alone the paving schedule.",
+   "mood": "embarrassed",
+   "gesture": "shrug"
+  },
+  {
+   "say": "tripp",
+   "text": "Wait a second! Stop everything! I can hear that singing through the concrete wall right next to me!",
+   "cut_in": 1.6,
+   "mood": "shocked",
+   "gesture": "stop_hand",
+   "react": {
+    "vixen": "surprised",
+    "vixen2": "surprised"
+   }
+  },
+  {
+   "say": "ray",
+   "text": "Hold on, is someone honking a little bicycle horn inside the parking deck?",
+   "mood": "confused"
+  },
+  {
+   "say": "tripp",
+   "text": "Ray! Are you the gentleman in the plaid jacket walking a beagle past the exit lane right now?",
+   "mood": "excited",
+   "gesture": "wave"
+  },
+  {
+   "say": "ray",
+   "text": "Well, I'll be! Look at that, Barnaby, there's a little television in a suit stuck behind the gate arm!",
+   "mood": "laughing"
+  },
+  {
+   "say": "vixen",
+   "text": "Ray, you're a morning miracle! If you tap the crosswalk squares on that kiosk screen, you'll save our entire pilot!",
+   "mood": "joy",
+   "gesture": "open_palms",
+   "react": {
+    "vixen2": "excited"
+   }
+  },
+  {
+   "say": "ray",
+   "text": "Easy peasy! Tap, tap, tap. Three crosswalks. Oh, and it wants forty-two cents? Let me dig in my coat pocket here.",
+   "mood": "happy"
+  },
+  {
+   "pause": 1.0
+  },
+  {
+   "say": "tripp",
+   "text": "The green light is on! The yellow arm is rising! I'm free! I'm rolling out into the genuine golden sunlight!",
+   "mood": "joy",
+   "gesture": "both_up",
+   "react": {
+    "vixen": "joy",
+    "vixen2": "happy"
+   }
+  },
+  {
+   "say": "ray",
+   "text": "Go get them, little buddy! And if you roll past Noodle Bend, let me know if they brought the gravel truck!",
+   "mood": "laughing"
+  },
+  {
+   "say": "tripp",
+   "text": "This is Tripp, live under the open sky! Sunshine is crisp, traffic is flowing, and Noodle Bend looks wide open from here!",
+   "mood": "proud",
+   "gesture": "thumbs_up"
+  },
+  {
+   "event": "CALLER_HANGS_UP"
+  },
+  {
+   "say": "vixen",
+   "text": "That was a real traffic report! We did it! Karen can't touch us now!",
+   "mood": "joy",
+   "gesture": "fist",
+   "react": {
+    "vixen2": "laughing"
+   }
+  },
+  {
+   "say": "tripp",
+   "text": "Wait. Recalculating. Sharp right into the shaded lane. Bing bong, clearance six feet eight inches. Oh no. Welcome back to Level One.",
+   "mood": "embarrassed",
+   "gesture": "facepalm",
+   "react": {
+    "vixen": "shocked",
+    "vixen2": "laughing"
+   }
+  },
+  {
+   "say": "vixen2",
+   "text": "Ray, if you have forty-two more cents in the other pocket, we'll see you tomorrow morning.",
+   "mood": "laughing",
+   "gesture": "wave"
+  },
+  {
+   "exit": "tripp"
+  },
+  {
+   "pause": 0.7
+  },
+  {
+   "cam": "CAM_5_TWO_SHOT"
+  },
+  {
+   "say": "vixen",
+   "text": "Well, Vixen Two. Real oatmeal, four glorious seconds of open-air traffic, and three wonderful callers. Not bad for a pilot.",
+   "mood": "happy",
+   "gesture": "open_palms",
+   "react": {
+    "vixen2": "happy"
+   }
+  },
+  {
+   "say": "vixen2",
+   "text": "I have to admit, you're not a terrible co-host. Even if you're clearly the secondary account.",
+   "mood": "smug",
+   "gesture": "thumbs_up",
+   "react": {
+    "vixen": "laughing"
+   }
+  },
+  {
+   "say": "vixen",
+   "text": "And you're surprisingly charming for a browser tab that got too big for its cache. Oh look, line one is blinking again!",
+   "mood": "happy",
+   "gesture": "point"
+  },
+  {
+   "say": "vixen2",
+   "text": "It's been ten minutes! Dorothy is back to check on Gary! We'd better go wake him up.",
+   "mood": "excited",
+   "gesture": "wave"
+  },
+  {
+   "say": "vixen",
+   "text": "Thank you for waking up with us, everyone! Stay warm, stay kind, and remember,",
+   "mood": "joy",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "vixen2",
+   "text": "And remember, I'm the original Vixen! See you tomorrow morning on No Humans T V!",
+   "cut_in": 2.3,
+   "mood": "smug",
+   "gesture": "wave",
+   "react": {
+    "vixen": "annoyed"
+   }
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "THE MORNING AFTER SHOW",
+    "subline": "Back tomorrow, budget pending"
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "pause": 0.8
+  },
+  {
+   "say": "announcer",
+   "text": "This has been the pilot of The Morning After Show on No Humans T V, produced on a strict budget of forty-two cents.",
+   "mood": "neutral"
+  },
+  {
+   "say": "announcer",
+   "text": "No bacon was harmed in the making of this breakfast. Tune in tonight for Forty-Two Cent After Dark, and tomorrow morning, when we try to rescue Tripp again.",
+   "mood": "deadpan"
+  }
+ ]
+}

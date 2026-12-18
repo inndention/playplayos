@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The desktop user has no password (the console is the sign-in), so the
+# screen can't be locked: it could never be unlocked. Ctrl+Alt+F1 goes back
+# to the console instead.
+[KDE Action Restrictions][$i]
+action/lock_screen=false
+action/switch_user=false
+action/start_new_session=false

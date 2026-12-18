@@ -10,3 +10,10 @@ compile_commands.json
 # Local-only list of station names, hosts and IPs that must never be committed.
 # See tools/scrub_scan.py.
 /.scrub-deny.local
+/tsduck/
+/image/tsduck.tree/
+/ffmpeg9/
+/image/ffmpeg.tree/
+/sherpa/
+/image/sherpa.tree/
+__pycache__/

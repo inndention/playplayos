@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Starts the mesh service the moment Settings first writes
+# /var/lib/playplay/mesh.conf, so joining a mesh needs no restart. After
+# that the service itself notices when the file changes and starts again
+# with the new settings.
+[Unit]
+Description=Start the PlayPlay mesh peer once it has a config
+
+[Path]
+PathExists=/var/lib/playplay/mesh.conf
+Unit=playplay-meshd.service
+
+[Install]
+WantedBy=multi-user.target

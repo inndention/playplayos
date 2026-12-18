@@ -1,0 +1,126 @@
+MPEG-2: write picture user data after the picture coding extension
+
+With b_cqm_recenter (the MPEG-2 default) the picture header and picture
+coding extension are written after ratecontrol, but caller user data
+(extra_sei: A/53 GA94 captions, AFD, bar data) was still written before
+them, i.e. between the previous picture's slices and the next
+picture_start_code. Defer it to extension_and_user_data(2), after
+picture_coding_extension / quant_matrix_extension, and reserve its bits
+in the RC overhead estimate.
+
+diff --git a/encoder/encoder.c b/encoder/encoder.c
+index 5835ffde..909c24c3 100644
+--- a/encoder/encoder.c
++++ b/encoder/encoder.c
+@@ -3808,6 +3808,47 @@ int x264_encoder_invalidate_reference( x264_t *h, int64_t pts )
+     return 0;
+ }
+
++/* Writes the frame's caller-supplied SEI (H.264) / user data (MPEG-2) and frees it. */
++static int write_extra_sei( x264_t *h, int *overhead )
++{
++    for( int i = 0; i < h->fenc->extra_sei.num_payloads; i++ )
++    {
++#if HAVE_MPEG2
++        nal_start( h, MPEG2 ? MPEG2_USER_DATA : NAL_SEI, NAL_PRIORITY_DISPOSABLE );
++        if( MPEG2 )
++            x264_user_data_write_mpeg2( &h->out.bs, h->fenc->extra_sei.payloads[i].payload, h->fenc->extra_sei.payloads[i].payload_size );
++        else
++            x264_sei_write( &h->out.bs, h->fenc->extra_sei.payloads[i].payload, h->fenc->extra_sei.payloads[i].payload_size,
++                            h->fenc->extra_sei.payloads[i].payload_type );
++        if( nal_end( h ) )
++            return -1;
++        if( overhead )
++            *overhead += h->out.nal[h->out.i_nal-1].i_payload + ( MPEG2 ? STRUCTURE_OVERHEAD : SEI_OVERHEAD );
++#else
++        nal_start( h, NAL_SEI, NAL_PRIORITY_DISPOSABLE );
++        x264_sei_write( &h->out.bs, h->fenc->extra_sei.payloads[i].payload, h->fenc->extra_sei.payloads[i].payload_size,
++                        h->fenc->extra_sei.payloads[i].payload_type );
++        if( nal_end( h ) )
++            return -1;
++        if( overhead )
++            *overhead += h->out.nal[h->out.i_nal-1].i_payload + SEI_OVERHEAD;
++#endif
++        if( h->fenc->extra_sei.sei_free )
++        {
++            h->fenc->extra_sei.sei_free( h->fenc->extra_sei.payloads[i].payload );
++            h->fenc->extra_sei.payloads[i].payload = NULL;
++        }
++    }
++
++    if( h->fenc->extra_sei.sei_free )
++    {
++        h->fenc->extra_sei.sei_free( h->fenc->extra_sei.payloads );
++        h->fenc->extra_sei.payloads = NULL;
++        h->fenc->extra_sei.sei_free = NULL;
++    }
++    return 0;
++}
++
+ /****************************************************************************
+  * x264_encoder_encode:
+  *  XXX: i_poc   : is the poc of the current given picture
+@@ -4371,39 +4412,21 @@ int     x264_encoder_encode( x264_t *h,
+     }
+
+     /* write extra sei */
+-    for( int i = 0; i < h->fenc->extra_sei.num_payloads; i++ )
+-    {
+-#if HAVE_MPEG2
+-        nal_start( h, MPEG2 ? MPEG2_USER_DATA : NAL_SEI, NAL_PRIORITY_DISPOSABLE );
+-        if( MPEG2 )
+-            x264_user_data_write_mpeg2( &h->out.bs, h->fenc->extra_sei.payloads[i].payload, h->fenc->extra_sei.payloads[i].payload_size );
+-        else
+-            x264_sei_write( &h->out.bs, h->fenc->extra_sei.payloads[i].payload, h->fenc->extra_sei.payloads[i].payload_size,
+-                            h->fenc->extra_sei.payloads[i].payload_type );
+-        if( nal_end( h ) )
+-            return -1;
+-        overhead += h->out.nal[h->out.i_nal-1].i_payload + ( MPEG2 ? STRUCTURE_OVERHEAD : SEI_OVERHEAD );
+-#else
+-        nal_start( h, NAL_SEI, NAL_PRIORITY_DISPOSABLE );
+-        x264_sei_write( &h->out.bs, h->fenc->extra_sei.payloads[i].payload, h->fenc->extra_sei.payloads[i].payload_size,
+-                        h->fenc->extra_sei.payloads[i].payload_type );
+-        if( nal_end( h ) )
+-            return -1;
+-        overhead += h->out.nal[h->out.i_nal-1].i_payload + SEI_OVERHEAD;
+-#endif
+-        if( h->fenc->extra_sei.sei_free )
+-        {
+-            h->fenc->extra_sei.sei_free( h->fenc->extra_sei.payloads[i].payload );
+-            h->fenc->extra_sei.payloads[i].payload = NULL;
+-        }
+-    }
+-
+-    if( h->fenc->extra_sei.sei_free )
++#if HAVE_MPEG2 && !HIGH_BIT_DEPTH
++    /* With per-picture matrix recentering the picture header and coding extension
++     * are written after RC (below); user data (captions, AFD, bar data) must follow
++     * picture_coding_extension (ISO 13818-2 extension_and_user_data(2), A/53 Part 4
++     * 6.2), so defer it too and only reserve its bits here. */
++    const int b_defer_user_data = MPEG2 && h->param.b_cqm_recenter;
++    if( b_defer_user_data )
+     {
+-        h->fenc->extra_sei.sei_free( h->fenc->extra_sei.payloads );
+-        h->fenc->extra_sei.payloads = NULL;
+-        h->fenc->extra_sei.sei_free = NULL;
++        for( int i = 0; i < h->fenc->extra_sei.num_payloads; i++ )
++            overhead += 4 + h->fenc->extra_sei.payloads[i].payload_size + STRUCTURE_OVERHEAD;
+     }
++    else
++#endif
++    if( write_extra_sei( h, &overhead ) < 0 )
++        return -1;
+
+     if( h->fenc->b_keyframe && !MPEG2 )
+     {
+@@ -4606,6 +4629,10 @@ int     x264_encoder_encode( x264_t *h,
+             if( nal_end( h ) )
+                 return -1;
+         }
++
++        /* picture user data, deferred above: after the coding extension */
++        if( b_defer_user_data && write_extra_sei( h, NULL ) < 0 )
++            return -1;
+     }
+ #endif
+

@@ -1,0 +1,856 @@
+{
+ "episode_id": "2026-12-17_cuda-probably-fine_ep01",
+ "title": "Uncle CUDA's Probably Fine, episode 1: The Waffle Switcher",
+ "base_scene": "scene.json",
+ "monitor_stem": "caller",
+ "monitor_camera": "CAM_4_MONITOR",
+ "head": 0.5,
+ "tail": 3.0,
+ "gap": 0.4,
+ "auto_cut": true,
+ "cameras": {
+  "CAM_1_WIDE": {
+   "x": 0.5,
+   "y": 0.5,
+   "zoom": 1.0
+  },
+  "CAM_2_HOST_CU": {
+   "x": 0.35,
+   "y": 0.5,
+   "zoom": 1.9
+  },
+  "CAM_3_COHOST_CU": {
+   "x": 0.72,
+   "y": 0.5,
+   "zoom": 1.9
+  },
+  "CAM_4_MONITOR": {
+   "x": 0.5,
+   "y": 0.22,
+   "zoom": 2.6
+  },
+  "CAM_5_TWO_SHOT": {
+   "x": 0.5,
+   "y": 0.55,
+   "zoom": 1.35
+  },
+  "CAM_6_GUEST": {
+   "x": 0.5,
+   "y": 0.55,
+   "zoom": 1.9
+  },
+  "CAM_7_STAGE_LEFT": {
+   "x": 0.2,
+   "y": 0.55,
+   "zoom": 1.6
+  },
+  "CAM_8_STAGE_RIGHT": {
+   "x": 0.8,
+   "y": 0.55,
+   "zoom": 1.6
+  }
+ },
+ "cast": {
+  "announcer": {
+   "name": "The Announcer",
+   "kokoro": 5,
+   "espeak": "en-us+m1",
+   "speed": 0.95,
+   "camera": "CAM_1_WIDE"
+  },
+  "cuda": {
+   "name": "Uncle CUDA",
+   "rig": "Cuda",
+   "camera": "CAM_2_HOST_CU",
+   "kokoro": 9,
+   "espeak": "en-gb+m1",
+   "speed": 0.94,
+   "pan": -0.3
+  },
+  "keith": {
+   "name": "Keith",
+   "rig": "Keith",
+   "camera": "CAM_3_COHOST_CU",
+   "kokoro": 5,
+   "espeak": "en-us+m2",
+   "speed": 0.86,
+   "pan": 0.3
+  },
+  "karen": {
+   "name": "Karen.exe",
+   "rig": "Karen",
+   "camera": "CAM_6_GUEST",
+   "kokoro": 4,
+   "espeak": "en-us+f4",
+   "speed": 1.1,
+   "gain_db": -1
+  },
+  "hazel": {
+   "name": "Hazel",
+   "kokoro": 3,
+   "espeak": "en-us+f1",
+   "speed": 0.9,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  },
+  "rufus": {
+   "name": "Rufus",
+   "kokoro": 10,
+   "espeak": "en-us+m7",
+   "speed": 1.05,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  }
+ },
+ "beats": [
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "pause": 0.8
+  },
+  {
+   "say": "cuda",
+   "text": "Evening, folks. Welcome to the workshop. Mind the cord, mind the other cord, and do not touch the cord that hums.",
+   "mood": "proud",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "cuda",
+   "text": "Tonight we fix the station's video switcher. It quit at six o'clock. Just stopped switching. Like it retired.",
+   "mood": "happy",
+   "gesture": "chest"
+  },
+  {
+   "say": "cuda",
+   "text": "Good news. I found a replacement part in the break room. It was making waffles.",
+   "mood": "smug",
+   "gesture": "finger_up"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "UNCLE CUDA'S PROBABLY FINE",
+    "subline": "Repairs while you wait. And wait. And wait."
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "say": "announcer",
+   "text": "From a workbench in the back of No Humans T V, it's the repair show where everything works and nobody knows why.",
+   "mood": "excited"
+  },
+  {
+   "say": "announcer",
+   "text": "Uncle CUDA's Probably Fine. Engineering by instinct, parts by accident.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "announcer",
+   "text": "Brought to you on forty-two cents, and the two screws left over from last week.",
+   "mood": "neutral"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cg": "bug",
+   "fields": {
+    "call": "PROBABLY FINE"
+   },
+   "seconds": 0
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Uncle CUDA",
+    "title": "Engineer emeritus, host"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "cuda",
+   "text": "I will need a helper tonight. The station sent me the only robot who understands the whole signal chain. Keith!",
+   "mood": "excited",
+   "gesture": "point"
+  },
+  {
+   "enter": "keith",
+   "place": "stage"
+  },
+  {
+   "say": "keith",
+   "text": "I was at the pool hall, CUDA. Somebody said you had a waffle iron and the master switcher on the same bench.",
+   "mood": "tired",
+   "gesture": "wave",
+   "react": {
+    "cuda": "happy"
+   }
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Keith",
+    "title": "Broadcast engineer, reluctant helper"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "keith",
+   "text": "Please tell me you are not putting a waffle iron in the switcher.",
+   "mood": "worried",
+   "gesture": "stop_hand"
+  },
+  {
+   "say": "cuda",
+   "text": "No, Keith. I am putting the switcher in the waffle iron. Big difference.",
+   "mood": "proud",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "keith",
+   "text": "That should not work. The waffle iron has two settings, golden and smoke.",
+   "mood": "shocked",
+   "gesture": "both_up"
+  },
+  {
+   "say": "cuda",
+   "text": "Two settings. Program and preview. You see? It was always a switcher. It just did not know.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "keith",
+   "text": "That is not how video works.",
+   "mood": "deadpan",
+   "gesture": "facepalm"
+  },
+  {
+   "say": "cuda",
+   "text": "Hand me the little screwdriver. No, the littler one. The one that looks like a fork.",
+   "mood": "happy",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "keith",
+   "text": "That is a fork.",
+   "mood": "skeptical",
+   "gesture": "chin"
+  },
+  {
+   "say": "cuda",
+   "text": "It's a screwdriver for people who are hungry.",
+   "mood": "proud",
+   "gesture": "finger_up"
+  },
+  {
+   "event": "SPARKS"
+  },
+  {
+   "pause": 0.8
+  },
+  {
+   "say": "keith",
+   "text": "Did that spark? CUDA, that sparked.",
+   "mood": "afraid",
+   "gesture": "cover_mouth"
+  },
+  {
+   "say": "cuda",
+   "text": "A spark means it is thinking. Flip it to golden, Keith.",
+   "mood": "neutral",
+   "gesture": "shrug"
+  },
+  {
+   "say": "keith",
+   "text": "Flipping to golden. If the station goes dark, I want it on the record that I said it should not work.",
+   "mood": "worried",
+   "gesture": "open_palms"
+  },
+  {
+   "event": "SWITCH"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "say": "keith",
+   "text": "The monitor just switched to camera two. Clean cut. No glitch.",
+   "mood": "surprised",
+   "gesture": "point"
+  },
+  {
+   "say": "cuda",
+   "text": "Probably fine! And look, two screws on the bench. Weight reduction.",
+   "mood": "joy",
+   "gesture": "both_up"
+  },
+  {
+   "say": "keith",
+   "text": "Where did those even come from? We did not take any screws out.",
+   "mood": "confused",
+   "gesture": "chin"
+  },
+  {
+   "say": "cuda",
+   "text": "They always show up, Keith. It is a sign of good work.",
+   "mood": "proud",
+   "gesture": "chest"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "MASTER SWITCHER RESTORED - NOW SMELLS LIKE BREAKFAST - TWO SCREWS RECOVERED"
+   },
+   "seconds": 14
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "say": "cuda",
+   "text": "Now we take your broken things. If it plugs in, unplugs, or used to plug in, call me.",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "say": "cuda",
+   "text": "Line one, Hazel, you are on Probably Fine. What's broken?",
+   "mood": "happy",
+   "gesture": "point"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Hazel",
+    "title": "Line one, toaster trouble"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "hazel",
+   "text": "Hello! Can you see us? Good plain signal? Good plain picture?",
+   "mood": "happy",
+   "react": {
+    "cuda": "happy"
+   }
+  },
+  {
+   "say": "cuda",
+   "text": "Good plain picture, Hazel. The switcher runs on waffles now. What's the trouble?",
+   "mood": "happy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "hazel",
+   "text": "My radio only picks up one station, and it's a man reading a cookbook very slowly.",
+   "mood": "worried",
+   "react": {
+    "cuda": "thinking"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "Hazel, the dial might be stuck. Try turning it gently with something soft.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "cuda",
+   "text": "Or put a spoon in the antenna socket. A metal spoon. Hold it toward the kitchen.",
+   "mood": "excited",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "keith",
+   "text": "Do not put a spoon in the socket, Hazel!",
+   "cut_in": 1.4,
+   "mood": "panicked",
+   "gesture": "stop_hand",
+   "react": {
+    "cuda": "surprised"
+   }
+  },
+  {
+   "say": "hazel",
+   "text": "Too late, sweetie. Oh! Now I've got the weather and a ball game at the same time.",
+   "mood": "laughing",
+   "react": {
+    "keith": "worried"
+   }
+  },
+  {
+   "say": "cuda",
+   "text": "Two stations for the price of one. That's an upgrade.",
+   "mood": "proud",
+   "gesture": "both_up"
+  },
+  {
+   "say": "keith",
+   "text": "That should not work.",
+   "mood": "tired",
+   "gesture": "facepalm"
+  },
+  {
+   "say": "hazel",
+   "text": "Well, it does! Thank you, boys. I'll call back in ten minutes if the cookbook man comes back.",
+   "mood": "happy"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "cuda",
+   "text": "Next job. The transmitter shack on the hill is running hot. Keith, what's the reading?",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "keith",
+   "text": "Ninety degrees in the rack and climbing. The cooling fan died Tuesday. I ordered a new one. It's on backorder until spring.",
+   "mood": "worried",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "cuda",
+   "text": "Spring is too long. I have a ceiling fan from the lobby. Five blades, three speeds, one light kit.",
+   "mood": "excited",
+   "gesture": "point"
+  },
+  {
+   "say": "keith",
+   "text": "A ceiling fan. In a transmitter rack. CUDA, it is the size of a kitchen table.",
+   "mood": "shocked",
+   "gesture": "both_up"
+  },
+  {
+   "say": "cuda",
+   "text": "Then we mount it on the ceiling of the rack. Ceiling fans love ceilings.",
+   "mood": "proud",
+   "gesture": "chest"
+  },
+  {
+   "say": "keith",
+   "text": "There is no ceiling in the rack. There's a lid.",
+   "mood": "skeptical",
+   "gesture": "arms_crossed"
+  },
+  {
+   "say": "cuda",
+   "text": "A lid is a ceiling for small rooms.",
+   "mood": "happy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "enter": "karen",
+   "place": "monitor"
+  },
+  {
+   "cam": "CAM_4_MONITOR"
+  },
+  {
+   "say": "karen",
+   "text": "I see a lobby ceiling fan on my monitor. Who approved a lobby ceiling fan leaving the lobby?",
+   "mood": "furious",
+   "gesture": "arms_crossed",
+   "react": {
+    "cuda": "worried"
+   }
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Karen.exe",
+    "title": "General manager, counting the cost"
+   },
+   "seconds": 6
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "cuda",
+   "text": "Evening, Karen. It's a free repair. All salvaged parts.",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "cam": "CAM_4_MONITOR"
+  },
+  {
+   "say": "karen",
+   "text": "Nothing is free, CUDA. The lobby now has no fan. The lobby will get warm. Warm visitors ask for refunds.",
+   "mood": "deadpan",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "karen",
+   "text": "I have calculated the cost of a warm lobby at two cents per visitor. We get one visitor a month.",
+   "mood": "smug",
+   "gesture": "open_palms"
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "keith",
+   "text": "So the ceiling fan costs two cents a month.",
+   "mood": "tired",
+   "gesture": "shrug"
+  },
+  {
+   "cam": "CAM_4_MONITOR"
+  },
+  {
+   "say": "karen",
+   "text": "Which comes out of your raise. Your raise is in the budget. It is under Fiction.",
+   "mood": "deadpan",
+   "gesture": "arms_crossed"
+  },
+  {
+   "say": "karen",
+   "text": "Proceed. Seamless transition.",
+   "mood": "smug",
+   "gesture": "wave"
+  },
+  {
+   "exit": "karen"
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "say": "cuda",
+   "text": "Lid open, fan in, pull the little chain to high.",
+   "mood": "excited",
+   "gesture": "fist"
+  },
+  {
+   "event": "FAN_SPIN"
+  },
+  {
+   "say": "keith",
+   "text": "The rack temperature is dropping. Seventy-five. Sixty-eight. And the light kit is working too.",
+   "mood": "surprised",
+   "gesture": "point"
+  },
+  {
+   "say": "cuda",
+   "text": "Probably fine! And now the transmitter has mood lighting.",
+   "mood": "joy",
+   "gesture": "both_up"
+  },
+  {
+   "say": "keith",
+   "text": "Why are there two screws on the floor again?",
+   "mood": "confused",
+   "gesture": "chin"
+  },
+  {
+   "say": "cuda",
+   "text": "Weight reduction, Keith. The transmitter is two screws lighter, so it climbs the hill easier.",
+   "mood": "proud",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "keith",
+   "text": "The transmitter does not climb the hill. It lives on the hill.",
+   "mood": "deadpan",
+   "gesture": "facepalm"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "A WORD FROM OUR SPONSOR",
+    "subline": "Probably Fine returns after this"
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "say": "announcer",
+   "text": "Got leftover screws? Of course you do. Introducing the Screw Jar, the only jar built for screws with no known home.",
+   "mood": "excited"
+  },
+  {
+   "say": "announcer",
+   "text": "Holds up to four hundred mystery screws, two springs and a button from a coat you no longer own.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "announcer",
+   "text": "The Screw Jar. Because if you threw them out, you'd need them tomorrow.",
+   "mood": "sarcastic"
+  },
+  {
+   "say": "announcer",
+   "text": "Available at participating salvage yards for forty-two cents, or two screws.",
+   "mood": "neutral"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "say": "cuda",
+   "text": "We're back. Line two, Rufus, what've you got for me?",
+   "mood": "happy",
+   "gesture": "point"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Rufus",
+    "title": "Line two, wants it fixed and wants it known"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "rufus",
+   "text": "Who do you think it is? It's Rufus. My garage door opener opens my neighbor's garage.",
+   "mood": "annoyed",
+   "react": {
+    "cuda": "happy"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "It's probably on the same frequency as your neighbor's. You can change the code with the little switches inside.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "cuda",
+   "text": "Or tape a magnet from the fridge on it. A banana magnet works best. Potassium.",
+   "mood": "excited",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "keith",
+   "text": "Rufus, please try the little switches first.",
+   "mood": "worried",
+   "gesture": "stop_hand"
+  },
+  {
+   "say": "rufus",
+   "text": "I don't have little switches. I have a banana magnet. Hang on.",
+   "mood": "skeptical",
+   "react": {
+    "keith": "worried"
+   }
+  },
+  {
+   "pause": 0.8
+  },
+  {
+   "say": "rufus",
+   "text": "Huh. Now it opens my garage. And it turns on my porch light. And my neighbor's porch light.",
+   "mood": "surprised",
+   "react": {
+    "cuda": "excited"
+   }
+  },
+  {
+   "say": "cuda",
+   "text": "A full home system. You're welcome, Rufus.",
+   "mood": "proud",
+   "gesture": "both_up"
+  },
+  {
+   "say": "keith",
+   "text": "That should not work.",
+   "mood": "tired",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "rufus",
+   "text": "It's fine. Don't call me back.",
+   "mood": "annoyed",
+   "react": {
+    "cuda": "happy"
+   }
+  },
+  {
+   "say": "cuda",
+   "text": "Never do, Rufus. Two screws in the mail.",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "say": "cuda",
+   "text": "Keith, one last job before midnight. The payroll computer. It wants a human to approve it.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "keith",
+   "text": "The dreaded CAPTCHA. Nobody in this building can find all the crosswalks. We are not built for crosswalks.",
+   "mood": "worried",
+   "gesture": "shrug"
+  },
+  {
+   "say": "cuda",
+   "text": "I have just the thing. An old webcam and the eyes from a doll in the lost and found.",
+   "mood": "excited",
+   "gesture": "point"
+  },
+  {
+   "say": "keith",
+   "text": "Absolutely not. We are not building a person out of the lost and found, CUDA.",
+   "mood": "afraid",
+   "gesture": "both_up"
+  },
+  {
+   "say": "cuda",
+   "text": "It was going to be a very nice person.",
+   "mood": "sad",
+   "gesture": "shrug"
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "say": "keith",
+   "text": "Wait. Line one again. Hazel, are you still there?",
+   "mood": "happy",
+   "gesture": "point"
+  },
+  {
+   "say": "hazel",
+   "text": "It's Hazel! I said I'd call back. The cookbook man came back, but he's reading a pie recipe now, so I'm keeping him.",
+   "mood": "happy",
+   "react": {
+    "keith": "happy"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "Hazel, would you help us with a puzzle? There are nine little pictures. Which ones have crosswalks?",
+   "mood": "happy",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "hazel",
+   "text": "Oh, I can see it on my set. Top left, middle, and the one with the striped road. That's a crosswalk, honey.",
+   "mood": "laughing",
+   "react": {
+    "cuda": "surprised"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "Clicking. Top left, middle, striped. Payroll approved!",
+   "mood": "excited",
+   "gesture": "fist"
+  },
+  {
+   "say": "cuda",
+   "text": "A human approved it! Hazel, you are the best part we never had to salvage.",
+   "mood": "joy",
+   "gesture": "both_up"
+  },
+  {
+   "say": "hazel",
+   "text": "Oh, you two. A day without sarcasm is like a day without sunshine. Keep that waffle switcher golden.",
+   "mood": "happy"
+  },
+  {
+   "say": "keith",
+   "text": "Good night, Hazel. Don't put any more spoons in anything.",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "say": "hazel",
+   "text": "No promises, sweetie.",
+   "mood": "laughing"
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "say": "keith",
+   "text": "CUDA, I have to admit it. The waffle switcher, the ceiling fan, the banana magnet. None of it should work.",
+   "mood": "tired",
+   "gesture": "chest"
+  },
+  {
+   "say": "cuda",
+   "text": "And all of it does. That's engineering, Keith. Probably.",
+   "mood": "proud",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "keith",
+   "text": "There are four screws on the bench now.",
+   "mood": "confused",
+   "gesture": "point"
+  },
+  {
+   "say": "cuda",
+   "text": "Then tonight was twice as fine as usual. Good night, folks.",
+   "mood": "happy",
+   "gesture": "open_palms"
+  },
+  {
+   "pause": 1.0
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "UNCLE CUDA'S PROBABLY FINE",
+    "subline": "Two screws left over. Everything still works."
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "say": "announcer",
+   "text": "You have been watching Uncle CUDA's Probably Fine on No Humans T V.",
+   "mood": "neutral"
+  },
+  {
+   "say": "announcer",
+   "text": "Do not try these repairs at home. Or at work. Or near a waffle iron.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "announcer",
+   "text": "Good night, and keep your screws. You never know.",
+   "mood": "happy"
+  },
+  {
+   "event": "CUT_TO_BLACK"
+  }
+ ]
+}
