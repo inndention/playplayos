@@ -1,0 +1,281 @@
+# Shader animation: the high-return tricks
+
+PlayPlay OS draws its code-based animation (music videos, spots, station
+idents, No Humans TV backgrounds) in GLSL shaders, with no diffusion and no
+photos. The biggest jumps in how real a frame looks rarely come from more
+polygons or more samples. They come from faking optics, letting shaders
+stand in for geometry, taking light away, and getting the colour maths
+right. This guide covers the tricks the engine ships as libraries, when to
+reach for each one, and what each one gives away.
+
+The libraries are in [`anim/glsl`](../anim/glsl), with one example scene for
+each in [`anim/examples`](../anim/examples) and a renderer, `anim/pp_anim.py`.
+
+## Quick start
+
+```
+pip install moderngl numpy                 # once; any OpenGL 3.3 driver works
+xvfb-run -a anim/pp_anim.py check          # compile every library and example
+xvfb-run -a anim/pp_anim.py still pom_wall out.png --size 1920x1080 --aa 2 --time 3
+xvfb-run -a anim/pp_anim.py video city_dusk out.mp4 --seconds 10 --param 0.7,0,0,0
+```
+
+`xvfb-run` is only needed on a box with no display. Mesa's software driver
+(llvmpipe) renders everything here without a GPU, slowly; a real GPU is a
+few hundred times faster.
+
+A scene is one file that defines `vec3 ppScene(vec2 uv)` and returns
+**linear** light for a pixel (`uv.x` runs -aspect..aspect, `uv.y` -1..1).
+The renderer puts every library in front of it, and `pp_main` does the
+supersampling, the exposure, the filmic tone map and the sRGB encode. Scenes
+can read `uTime` (seconds), `uRes`, `uExposure` and `uParam` (four free
+values for the scene).
+
+## Which trick first
+
+| You want | Reach for | Cost per pixel | Its catch |
+| --- | --- | --- | --- |
+| Depth in brick, cobbles, panels, grates | POM (`pp_pom`) | 10 to 50 height reads | Flat silhouette at grazing angles |
+| Lit buildings, a skyline, a train full of rooms | Interior mapping (`pp_interior`) | One box intersection | Camera can't go inside; same box shape |
+| Objects that read as solid, not CG | Rounded edges (`pp_bevel`) | One or two extra normals | Only the shading is rounded |
+| Surfaces that don't look like plastic | Layered roughness, wear, decals (`pp_surface`) | A few noise calls | Needs restraint; wear in the wrong place reads fake |
+| Texture on rock, terrain, kitbash with no UVs | Triplanar (`pp_triplanar`) | Three samples | Smears on 45-degree slopes |
+| Vast skies, valleys, space, weather | Parallax cards (`pp_cards`) | One plane hit per card | Big camera rotations reveal the planes |
+
+Order of impact, most to least, in our tests: colour maths (below), then
+rounded edges, then layered roughness, then parallax cards for anything far
+away, then POM and interior mapping for anything that would otherwise need
+thousands of small parts.
+
+## Colour maths (pp_core)
+
+Most "it looks CG" problems are colour problems, and fixing them costs
+nothing.
+
+- Shade in **linear** light. Convert any colour you pick by eye with
+  `ppSrgbToLinear` before you light it.
+- Tone map **once**, at the very end (`pp_main` does it with `ppFinish`):
+  `ppAces` rolls highlights off like film instead of clipping them, so a sun
+  or a lamp can be 10 to 30 times brighter than a wall and still look right.
+- Light values can and should exceed 1. A lamp at 1 looks like paint.
+- Subtract light as much as you add it: contact shadows, ambient occlusion
+  and the dark gap in a crease carry more realism than another light.
+- Distance should fade **toward the air's colour**, not toward grey:
+  `ppAerial(col, fogCol, dist, density)`.
+- Never blur, mix or average colours that are still sRGB-encoded.
+
+## Lens finish (pp_main)
+
+`pp_main` adds a vignette (`uVignette`, 0.25 by default in `pp_anim.py`) and
+film grain scaled by brightness (`uGrain`, 0.03) before the tone map. Both
+take light away or break it up rather than add it; together they hide
+banding in skies and make the frame read as photographed. Set both to 0 for
+graphics that must stay clean, such as a lower third.
+
+Bloom above a brightness threshold and chromatic aberration need a second
+pass over the frame; the music-video renderer has them, and they are next
+for the engine.
+
+## Parallax occlusion mapping (pp_pom)
+
+A flat surface gets real-looking depth. The view ray is marched through a
+height map in texture space, and the texture coordinates move to where the
+ray hits. Bricks hide the mortar behind them as the camera moves, and a
+second short march toward the light gives a soft self-shadow.
+
+**Use it** on walls, pavements, floors, hull panels, grates and anything
+seen mostly face-on that would otherwise need thousands of small parts.
+
+**The catch:** the outline of the surface stays flat. At grazing angles the
+edge gives it away. Hide edges behind trim, a corner, a kerb or fog, or keep
+the camera from skimming the surface. It also adds nothing to collisions or
+to how other objects sit on it.
+
+**Cost:** 10 to 50 height reads per pixel (fewer when seen face-on: the
+step count adapts to the angle). Steep parallax is the same march without
+the final interpolation; it shows stair-steps but is cheaper, so use fewer
+steps for things far away.
+
+```glsl
+PP_DECLARE_POM(pomBricks, ppHeightBricks)            // your own height function works too
+PP_DECLARE_POM_SHADOW(pomBricksShadow, ppHeightBricks)
+
+vec3 v = ppToTangent(-rd, n, t), l = ppToTangent(sunDir, n, t);
+vec3 hit = pomBricks(uv, v, 0.07, 48);               // .xy shifted uv, .z height there
+vec3 nt = PP_HEIGHT_NORMAL(ppHeightBricks, hit.xy, 0.07, 0.004);
+float shadow = pomBricksShadow(hit.xy, hit.z, l, 0.07, 16);
+```
+
+Height is 1 at the top of the surface and 0 at the bottom. `depth` is how
+deep the relief goes in texture units: 0.02 to 0.1. For a height texture use
+`ppPomTex`. Ready-made height fields: `ppHeightBricks`, `ppHeightCobbles`,
+`ppHeightPanels`. Use `hit.z` as ambient occlusion (`mix(0.35, 1., hit.z)`);
+the bottoms of joints should be darker.
+
+Example: `anim/examples/pom_wall.glsl` (`--param 0` shows the steep look,
+`1` the full POM).
+
+## Fake rooms behind windows (pp_interior)
+
+One flat window quad shows a furnished room with true parallax. The view ray
+is intersected with an imaginary box behind the glass, and the wall, floor
+or ceiling it hits is shaded. A whole skyline costs one quad per facade.
+
+**Use it** on office towers, apartment blocks, shop fronts, train and plane
+windows, the station building behind a shot.
+
+**The catch:** nothing is really inside. The camera can't go in or get so
+close that the room's flatness shows, and every room is the same box. Vary
+each window's depth, colours, exposure, furniture and blinds (the helpers do
+this from the window's id) so the repetition doesn't show.
+
+**Cost:** one ray-box intersection and a little shading per window pixel.
+
+```glsl
+vec3 viewTS = ppToTangent(-rd, wallNormal, wallTangent);
+float lit = ppWindowLit(windowId, night, 0.7);       // 70% of rooms occupied
+vec3 room = ppRoomProcedural(windowUV, viewTS, depth, windowId, lit, exposure);
+room *= 1. - 0.85 * ppBlinds(windowUV, windowId, night);
+vec3 glass = mix(room, skyReflection, fresnel);
+```
+
+`ppWindowLit` gives each window its own time to switch on, so a facade
+lights up gradually through dusk and a few rooms go dark late at night: day
+to night across a whole city with one number. With baked room art, put one
+room per layer of a `sampler2DArray` and use `ppRoomAtlas`: each layer is a
+straight-on render of a room whose back wall fills the middle half of the
+frame. Pick the layer, tint and exposure per window from its id.
+
+Example: `anim/examples/interior_skyline.glsl` (`--param 0.1` day, `0.55`
+dusk, `0.9` night; `--param 0,1,0,0` cycles).
+
+## Rounded edges (pp_bevel)
+
+Nothing in the real world has a razor-sharp edge. A rounded edge catches a
+thin line of light, and that line is what tells the eye the object is solid.
+These helpers round edges in the shading only: the geometry stays the same.
+
+**Use it** on everything hard-surfaced: boxes, panels, machined parts,
+furniture, window frames, docking rings, latches, buildings.
+
+**The catch:** the silhouette stays sharp, so very large radii look odd in
+profile. Keep the radius small: a few millimetres on objects you could
+hold, a few centimetres on building parts. For a big visible radius, round
+the geometry itself (`ppSdRoundBox`).
+
+**Cost:** one or two extra normal evaluations.
+
+- Raymarched SDF scenes: `PP_BEVEL_NORMAL(map, p, radius)` in place of the
+  plain normal. It works on any SDF, including booleans, without touching
+  the shape.
+- Boxes and flat faces drawn any other way: `ppBevelBoxNormal` and
+  `ppBevelFace`.
+- `PP_CURVATURE(map, p, eps)` measures how convex a point is. Feed it to
+  `ppWear` so paint wears off edges first, and use its negative for dirt in
+  creases. `ppEdgeMask` does the same for boxes.
+
+Example: `anim/examples/bevel_blocks.glsl`. The back row is sharp, the front
+row bevelled; it's the same geometry.
+
+## Surfaces: roughness, metalness, wear, decals (pp_surface)
+
+A flat roughness value says "plastic" faster than a low-resolution texture.
+
+- **Metalness is binary.** A surface is metal (1) or it isn't (0). In-between
+  values belong only where two materials meet, such as chipped paint over
+  steel. `ppWorn` does that blend for you.
+- **Roughness in three scales.** `ppRoughness(base, p, scale, amount)` adds
+  large smudges, medium streaks and fine grain to the base value. Grazing
+  highlights then break up the way real ones do.
+- **Wear where things touch.** `ppWear(curvature, touch, p, amount)` takes
+  convex edges and your own touch mask (handles, steps, the floor line). Worn
+  places lose paint, show metal and get polished; a dirty rim forms next to
+  them.
+- **Decals kill tiling.** `ppDecalBox` projects a decal onto any surface,
+  fading with depth so it doesn't smear down the sides. `ppDecalStripe` is a
+  ready hazard plate and `ppStreaks` adds stains running down from an edge.
+  Stamping a few decals costs far less than another material.
+- **Lighting.** `ppLight` is GGX specular with Lambert diffuse and Schlick
+  Fresnel, for one light; add one call per light. `ppAmbient` is a cheap
+  sky and ground fill.
+
+**The catch:** restraint. Wear in places nothing would touch, or roughness
+noise larger than the object, reads as fake faster than none at all.
+
+Example: `anim/examples/surface_wear.glsl` (`--param` 0 to 1 for how worn).
+
+## Triplanar projection (pp_triplanar)
+
+The texture is projected along the world X, Y and Z axes and the three are
+blended by the surface normal, so anything can be textured with no UVs.
+
+**Use it** for rock, cliffs, terrain, concrete, kitbashed greebles,
+procedural SDF shapes and quick look development.
+
+**The catch:** in the blend zone (slopes near 45 degrees) the three
+projections overlap and can smear or ghost. Keep `sharpness` high (4 to 8)
+and the pattern busy. It also costs three texture samples, and the texture
+slides if the object moves unless you project in the object's own space.
+
+```glsl
+vec4 albedo = ppTriplanar(rockTex, p, n, 0.5, 6.);
+float strata = PP_TRIPLANAR_FN(myPattern, p, n, 0.6, 6.);
+n = PP_TRIPLANAR_BUMP(myPattern, p, n, 0.6, 6., 0.35);    // the pattern catches light too
+```
+
+Example: `anim/examples/triplanar_rocks.glsl` (`--param 0` soft blend, `1`
+crisp).
+
+## 2.5D parallax cards (pp_cards)
+
+Flat cards (distant ridges, cloud banks, a far city, haze and dust sheets,
+light shafts, nebula wisps, stars) stand at staggered depths and drift at
+their own speeds. The eye reads the different motion as huge volume, at a
+tiny fraction of the cost of real volumetrics.
+
+**Use it** for skies, valleys, space, weather, crowds of distant things,
+and anything far enough away that its depth can't be judged directly.
+
+**The catch:** each card is flat. Keep camera rotation small and its motion
+mostly sideways or forward; a big orbit shows the planes. Several thin cards
+beat one thick one, and every layer should drift a little (wind, orbit,
+time) so nothing sits frozen.
+
+**Cost:** one plane intersection and one pattern per card per pixel.
+
+```glsl
+PPCard c = ppCard(PP_CARD_RIDGE, 1500., 500., 120., vec2(0), ridgeColour, 1., seed);
+float hitT; vec4 s = ppCardTrace(c, ro, rd, vec3(0, 0, 1), vec3(0, 1, 0), uTime, night, hitT);
+col = ppCardOver(col, s, hitT, fogColour, 0.0002);       // farthest card first
+```
+
+Card kinds: `PP_CARD_RIDGE`, `PP_CARD_CLOUDS`, `PP_CARD_DUST`,
+`PP_CARD_SHAFTS`, `PP_CARD_WISPS`, `PP_CARD_STARS`, `PP_CARD_CITY`. Lay them
+far to near; `ppCardOver` fades each one into the air by its distance.
+
+Example: `anim/examples/parallax_cards.glsl`.
+
+## All together
+
+`anim/examples/city_dusk.glsl` uses every trick in one shot: a street at
+dusk where the near facade is interior mapping with rounded concrete bays,
+the pavement is POM with a self-shadow and damp patches that turn glossy at
+night, the materials use layered roughness, streaks and wear, and the
+valley, clouds, far city and haze are parallax cards. It is all flat planes
+and cards.
+
+## For the AI production team
+
+When an agent writes a scene:
+
+1. Start from `pp_main`'s contract: return linear light, never tone map or
+   encode yourself.
+2. Bevel every hard edge, and give every surface multi-scale roughness. These
+   two cost almost nothing and do the most.
+3. Put anything farther than about 200 metres on parallax cards.
+4. Use POM for repeating relief and interior mapping for windows instead of
+   modelling them.
+5. Keep metalness binary, keep lights brighter than 1, and add contact
+   shadows and occlusion where things meet.
+6. Run `pp_anim.py check`, then render stills at a few times before a whole
+   video.

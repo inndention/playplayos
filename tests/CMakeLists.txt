@@ -186,6 +186,10 @@ if(Python3_Interpreter_FOUND)
   # Every test the image's self-test runs is installed into the image.
   add_test(NAME test_selftest_list
            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/test_selftest_list.py ${PROJECT_SOURCE_DIR})
+  # Shader animation libraries and examples: compile, render small, check.
+  # Passes with a skip where there's no OpenGL 3.3; the anim CI job requires it.
+  add_test(NAME test_anim
+           COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_anim.py ${PROJECT_SOURCE_DIR})
 endif()
 
 add_executable(test_buses test_buses.cpp)

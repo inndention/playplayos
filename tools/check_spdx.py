@@ -10,7 +10,7 @@ import pathlib
 import subprocess
 import sys
 
-EXTS = {".c", ".h", ".cpp", ".hpp", ".cc", ".py", ".sh", ".cmake"}
+EXTS = {".c", ".h", ".cpp", ".hpp", ".cc", ".py", ".sh", ".cmake", ".glsl"}
 NAMES = {"CMakeLists.txt"}
 TAG = "SPDX-License-Identifier: GPL-3.0-or-later"
 

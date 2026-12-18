@@ -16,3 +16,4 @@ compile_commands.json
 /image/ffmpeg.tree/
 /sherpa/
 /image/sherpa.tree/
+__pycache__/

@@ -158,6 +158,32 @@ jobs:
       - name: TSDuck checks the statmux stream
         run: tools/check-atsc-ts.sh "$PWD/tsduck/bin" statmux.ts 30.3 DETAIL
 
+  anim-shaders:
+    name: shader animation libraries (software OpenGL)
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    steps:
+      - name: Install Mesa, a virtual display and moderngl
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends python3 python3-venv python3-numpy xvfb xauth libgl1 libgl1-mesa-dri ca-certificates
+          python3 -m venv --system-site-packages /opt/anim
+          /opt/anim/bin/pip install --quiet moderngl
+      - uses: actions/checkout@v4
+      - name: Compile every library and example, render each, check the pictures
+        run: xvfb-run -a /opt/anim/bin/python tests/test_anim.py --require .
+      - name: Render a still of every example
+        run: |
+          mkdir -p anim-stills
+          for s in anim/examples/*.glsl; do
+            n=$(basename "$s" .glsl)
+            xvfb-run -a /opt/anim/bin/python anim/pp_anim.py still "$s" "anim-stills/$n.png" --size 1280x720 --aa 2 --time 3 --param 0.7,0,0,0
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anim-stills
+          path: anim-stills
+
   licence-and-secrets:
     name: licence headers and secrets scan
     runs-on: ubuntu-24.04
