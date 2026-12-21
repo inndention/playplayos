@@ -71,11 +71,13 @@ vec3 ppScene(vec2 uv) {
     float tg = rd.y < 0. ? -ro.y / rd.y : 1e9;
     if (tg < best) {
         vec3 p = ro + rd * tg;
+        ppDepth = tg;
         vec3 g = vec3(.12) * (.8 + .2 * ppNoise2(p.xz * .3));
         col = g * (skyCol(vec3(0, 1, 0), night) * .5 + vec3(1., .85, .6) * clamp(1. - night * 1.4, 0., 1.));
         col = ppAerial(col, skyCol(rd, night), tg, .0022);
     } else if (bi >= 0) {
         vec3 p = ro + rd * best;
+        ppDepth = best;
         if (bn.y > .5) col = vec3(.2, .2, .21) * skyCol(vec3(0, 1, 0), night);   // roof
         else col = facade(p, bn, rd, cs[bi], float(bi), night);
         col = ppAerial(col, skyCol(rd, night), best, .0022);

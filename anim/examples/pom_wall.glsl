@@ -51,6 +51,7 @@ vec3 ppScene(vec2 uv) {
     float tw = rd.x < 0. ? -ro.x / rd.x : 1e9;        // wall: plane x = 0
     float tf = rd.y < 0. ? -ro.y / rd.y : 1e9;        // street: plane y = 0
     if (min(tw, tf) > 200.) return sky(rd);
+    ppDepth = min(tw, tf);
     vec3 col;
     if (tw < tf) col = shadePlane(ro + rd * tw, rd, vec3(1, 0, 0), vec3(0, 0, -1), .45, true, sunDir, sunCol);
     else         col = shadePlane(ro + rd * tf, rd, vec3(0, 1, 0), vec3(1, 0, 0), .5, false, sunDir, sunCol);

@@ -25,6 +25,7 @@ vec3 ppScene(vec2 uv) {
     vec3 sky = vec3(.32, .35, .4);
     if (t > 20.) return sky * .4;
     vec3 p = ro + rd * t;
+    ppDepth = t;
     vec3 n = PP_BEVEL_NORMAL(scene, p, .006);
     vec3 key = normalize(vec3(.5, .9, -.4));
     PPMaterial m;

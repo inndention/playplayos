@@ -27,6 +27,7 @@ vec3 ppScene(vec2 uv) {
     vec3 sky = mix(vec3(.7, .75, .8), vec3(.35, .5, .75), clamp(rd.y * 2., 0., 1.));
     if (t > 60.) return sky;
     vec3 p = ro + rd * t;
+    ppDepth = t;
     vec3 n = PP_SDF_NORMAL(scene, p, 2e-3);
     float sharp = mix(1.5, 8., uParam.x);
     PPMaterial m;

@@ -71,6 +71,21 @@ vec3 ppCameraRay(vec3 ro, vec3 target, float fovDeg, float roll, vec2 uv) {
     return normalize(uv.x * r + uv.y * u + z * f);
 }
 
+// Where a world direction lands on screen for the camera above: .xy in
+// 0..1 screen uv, .z visibility (1 in front and on screen, fading off it).
+vec3 ppSunScreen(vec3 ro, vec3 target, float fovDeg, float roll, vec3 dir, float aspect) {
+    vec3 f = normalize(target - ro);
+    vec3 r = normalize(cross(f, vec3(sin(roll), cos(roll), 0.)));
+    vec3 u = cross(r, f);
+    float z = 1. / tan(radians(fovDeg) * .5);
+    float d = dot(dir, f);
+    if (d <= 0.) return vec3(0);
+    vec2 s = vec2(dot(dir, r), dot(dir, u)) * z / d;     // -aspect..aspect, -1..1
+    vec2 uv = vec2(s.x / aspect, s.y) * .5 + .5;
+    float vis = smoothstep(.0, .25, d) * (1. - smoothstep(.6, 1.1, max(abs(uv.x - .5), abs(uv.y - .5)) * 2. - .4));
+    return vec3(uv, vis);
+}
+
 // ---------- colour maths ----------
 // Shade in linear light, tone map once at the end, then encode sRGB.
 // Never mix, light or blur colours that are still sRGB-encoded.
@@ -84,5 +99,44 @@ vec3 ppFinish(vec3 linear, float exposureStops) { return ppLinearToSrgb(ppAces(l
 // Distance fog that subtracts contrast instead of adding grey: blends toward
 // the sky colour with optical depth, so far things sit in the air.
 vec3 ppAerial(vec3 col, vec3 fogCol, float dist, float density) { return mix(fogCol, col, exp(-dist * density)); }
+
+// ---------- easing (Blender F-curve style) ----------
+// Keyframed motion should start and stop like a camera operator would:
+// slow in, slow out. t is 0..1.
+float ppEaseInOut(float t) { t = clamp(t, 0., 1.); return t * t * t * (t * (t * 6. - 15.) + 10.); }  // smootherstep
+float ppEaseOut(float t) { t = clamp(t, 0., 1.); return 1. - pow(1. - t, 3.); }
+float ppEaseIn(float t) { t = clamp(t, 0., 1.); return t * t * t; }
+// Cubic bezier ease with handles (x1, y1, x2, y2), like a Blender F-curve
+// or CSS cubic-bezier: solves x(s) = t by Newton steps, returns y(s).
+float ppBezierEase(float t, vec4 h) {
+    t = clamp(t, 0., 1.);
+    float s = t;
+    for (int i = 0; i < 6; i++) {
+        float x = 3. * (1. - s) * (1. - s) * s * h.x + 3. * (1. - s) * s * s * h.z + s * s * s - t;
+        float dx = 3. * (1. - s) * (1. - s) * h.x + 6. * (1. - s) * s * (h.z - h.x) + 3. * s * s * (1. - h.z);
+        s = clamp(s - x / max(dx, 1e-4), 0., 1.);
+    }
+    return 3. * (1. - s) * (1. - s) * s * h.y + 3. * (1. - s) * s * s * h.w + s * s * s;
+}
+// Damped spring settling from 0 to 1: overshoot then settle (camera stops, pops).
+float ppSpring(float t, float freq, float damping) { return 1. - exp(-damping * t) * cos(freq * t); }
+
+// ---------- distance-field lighting (as in UE5's distance field shadows/AO) ----------
+// Soft shadow by marching the SDF toward the light: the closest miss along
+// the way sets the penumbra. k larger = harder shadow (8 to 32).
+#define PP_SOFT_SHADOW(MAPFN, RO, RD, TMIN, TMAX, K, RESULT) { \
+    float res_ = 1., t_ = (TMIN), ph_ = 1e10; \
+    for (int i_ = 0; i_ < 64; i_++) { \
+        float h_ = MAPFN((RO) + (RD) * t_); \
+        float y_ = h_ * h_ / (2. * ph_); float d_ = sqrt(max(h_ * h_ - y_ * y_, 0.)); \
+        res_ = min(res_, (K) * d_ / max(1e-4, t_ - y_)); ph_ = h_; t_ += clamp(h_, .01, .5); \
+        if (res_ < 1e-3 || t_ > (TMAX)) break; } \
+    RESULT = clamp(res_, 0., 1.); }
+// Ambient occlusion from five SDF samples along the normal.
+#define PP_AO(MAPFN, P, N, RESULT) { \
+    float occ_ = 0., sca_ = 1.; \
+    for (int i_ = 0; i_ < 5; i_++) { float h_ = .01 + .12 * float(i_) / 4.; \
+        occ_ += (h_ - MAPFN((P) + (N) * h_)) * sca_; sca_ *= .95; } \
+    RESULT = clamp(1. - 3. * occ_, 0., 1.); }
 
 #endif

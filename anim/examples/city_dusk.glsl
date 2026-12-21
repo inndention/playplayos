@@ -79,6 +79,7 @@ vec3 ppScene(vec2 uv) {
     float tt = min(tw, tg);
     if (tt < 150.) {
         vec3 p = ro + rd * tt;
+        ppDepth = tt;
         vec3 c = tw < tg ? facade(p, rd, night) : pavement(p, rd, night);
         col = ppAerial(c, skyAt(vec3(0, .05, 0), night), tt, .012);
     }

@@ -31,6 +31,7 @@ vec3 ppScene(vec2 uv) {
     vec3 bg = mix(vec3(.02), vec3(.06, .065, .07), uv.y * .5 + .5);
     if (t > 30.) return bg;
     vec3 p = ro + rd * t;
+    ppDepth = t;
     float r = mix(.002, .02, uParam.x);
     bool front = p.z < .7 && p.y > 1e-3;
     vec3 n = front ? PP_BEVEL_NORMAL(scene, p, r) : PP_SDF_NORMAL(scene, p, 1e-3);

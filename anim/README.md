@@ -13,7 +13,21 @@ gives away, is [docs/animation.md](../docs/animation.md).
 | `glsl/pp_pom.glsl` | Parallax occlusion mapping and steep parallax, self-shadow, ready height fields |
 | `glsl/pp_interior.glsl` | Fake rooms behind windows: procedural rooms, room atlases, lights coming on through dusk |
 | `glsl/pp_cards.glsl` | 2.5D parallax cards: ridges, clouds, dust, light shafts, nebula wisps, stars, a far city |
-| `glsl/pp_main.glsl` | The entry point: supersampling, exposure, tone map, sRGB |
+| `glsl/pp_sky.glsl` | Physical sky (Rayleigh and Mie), sun disc and colour, exponential height fog |
+| `glsl/pp_fx.glsl` | Moving elements: fire, sparks, embers, smoke, rain, snow, lightning, flicker, glow |
+| `glsl/pp_film.glsl` | The film pass: depth of field, bloom, streaks, light shafts, lens, eye adaptation, AgX, grading |
+| `glsl/pp_parallax.glsl`, `pp_parallax_layer.glsl`, `pp_fx_overlay.glsl` | The parallax engine's passes |
+| `glsl/pp_comic.glsl` | Comic pages through a camera, halftone and ink, and the page curl |
+| `glsl/pp_main.glsl` | The entry point: supersampling, exposure, tone map, sRGB, or colour and depth for the film pass |
+
+| Tool | Does |
+| --- | --- |
+| `pp_anim.py` | Compile, render stills, depth maps and videos, with or without the film pass |
+| `parallax.py` | Animate a picture (with a depth map, or a scene still) or cut-out layers |
+| `comic.py` | Render a motion comic from a book JSON |
+| `curves.py` | Keyframes with Blender-style easing |
+| `demo/book.json` | A two-page demo comic using every panel kind (`demo/make_layers.py` paints its layers) |
 
 `pp_anim.py check` compiles every example; `still` and `video` render one.
-`tests/test_anim.py` renders each example small and checks the pictures.
+`tests/test_anim.py` renders each example small and checks the pictures, then
+checks the film pass, both parallax modes and a two-page comic.

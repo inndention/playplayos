@@ -166,7 +166,7 @@ jobs:
       - name: Install Mesa, a virtual display and moderngl
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends python3 python3-venv python3-numpy xvfb xauth libgl1 libgl1-mesa-dri ca-certificates
+          apt-get install -y --no-install-recommends python3 python3-venv python3-numpy xvfb xauth libgl1 libgl1-mesa-dri ffmpeg ca-certificates
           python3 -m venv --system-site-packages /opt/anim
           /opt/anim/bin/pip install --quiet moderngl
       - uses: actions/checkout@v4
@@ -178,6 +178,11 @@ jobs:
           for s in anim/examples/*.glsl; do
             n=$(basename "$s" .glsl)
             xvfb-run -a /opt/anim/bin/python anim/pp_anim.py still "$s" "anim-stills/$n.png" --size 1280x720 --aa 2 --time 3 --param 0.7,0,0,0
+          done
+          xvfb-run -a /opt/anim/bin/python anim/pp_anim.py still film_shot anim-stills/film_shot-film.png --size 1280x720 --time 3 --param 0.3,0,0,0 --film anim/examples/film_shot.json
+          /opt/anim/bin/python anim/demo/make_layers.py anim/demo/valley --size 1600x900
+          for t in 1 6 17.2 18; do
+            xvfb-run -a /opt/anim/bin/python anim/comic.py still anim/demo/book.json "anim-stills/comic-$t.png" --time $t --size 1280x720
           done
       - uses: actions/upload-artifact@v4
         with:

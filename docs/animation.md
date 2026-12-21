@@ -10,6 +10,10 @@ reach for each one, and what each one gives away.
 
 The libraries are in [`anim/glsl`](../anim/glsl), with one example scene for
 each in [`anim/examples`](../anim/examples) and a renderer, `anim/pp_anim.py`.
+On top of them sit the film pass (camera and film tricks from Blender and
+Unreal Engine 5.5), the parallax engine for animating images
+(`anim/parallax.py`) and motion comics (`anim/comic.py`), each covered
+below.
 
 ## Quick start
 
@@ -264,6 +268,92 @@ night, the materials use layered roughness, streaks and wear, and the
 valley, clouds, far city and haze are parallax cards. It is all flat planes
 and cards.
 
+## Film tricks from Blender and Unreal Engine 5.5 (pp_film, pp_sky)
+
+Both tools make renders read as cinema with the same handful of camera and
+film effects. PlayPlay does them as a second pass over the frame, driven by
+a small JSON of settings (`--film FILM.json`, or `"film"` in a parallax shot
+or a comic panel). The scene only has to report how far away each pixel is
+(`ppDepth = t;` after its hit) and, if it has a sun, where that is on screen
+(`ppSunUV = ppSunScreen(...)`).
+
+| Effect | Where it comes from | Settings | Its catch |
+| --- | --- | --- | --- |
+| Depth of field from a real lens | UE CineCamera, Blender camera DoF | `focal_mm`, `fstop`, `focus_m` | Gathered, not scattered: thin out-of-focus edges can ghost; keep `fstop` at 2 or above for wide shots |
+| Bloom with a threshold | Blender Glare (Bloom), UE Bloom | `bloom`, `bloom_threshold` | Glow on everything (threshold too low) looks like a soft-focus filter |
+| Anamorphic glare streaks | Blender Glare (Streaks) | `streaks` | Use on night scenes and bright points only |
+| Light shafts / god rays | UE Light Shafts | `god_rays` | Needs sky behind gaps (arches, trees, windows); a clear view of the sun just looks hazy |
+| Lens distortion, chromatic aberration | Blender Lens Distortion, UE post | `distort`, `ca` | A little goes a long way; strong values look broken |
+| Motion blur | Blender shutter, UE motion blur | `shutter` (0.5 = 180 degrees), `motion_samples` | Each sample is a whole render: 4 samples cost 4 frames |
+| Eye adaptation | UE Auto Exposure | `auto_exposure` 0..1, `exposure` | Full adaptation flattens a deliberate dark shot; 0.5 keeps the mood |
+| AgX tone mapping | Blender 4's default view | `tonemap`: `agx`, `agx-punchy`, `aces`, `none` | Use `none` for photos and drawings, which are already finished |
+| Grading | Blender Color Balance, UE color grading | `lift`, `gamma`, `gain`, `saturation`, `contrast` | Grade after the look is lit, not to fix lighting |
+| Physical sky | UE Sky Atmosphere | `ppSkyAtmosphere`, `ppSunDisk`, `ppSunColour` | Single scattering: deep twilight runs dark; add clouds with cards |
+| Exponential height fog | UE Exponential Height Fog | `ppHeightFog` | Too dense and every distance looks the same; it's for valleys and depth cues |
+| Distance-field shadows and AO | UE5 distance field shadows and AO | `PP_SOFT_SHADOW`, `PP_AO` | Only for SDF scenes; cost grows with steps |
+| Eased keyframes | Blender F-curves | `ppEaseInOut`, `ppBezierEase`, `ppSpring`; `curves.py` in Python | Linear moves look robotic; ease every camera move |
+
+`anim/examples/film_shot.glsl` with `film_shot.json` uses all of it:
+
+```
+xvfb-run -a anim/pp_anim.py video film_shot shot.mp4 --seconds 8 --film anim/examples/film_shot.json
+```
+
+## The parallax engine (anim/parallax.py)
+
+Still pictures brought to life by a moving camera, two ways:
+
+- **One picture and a depth map** (white near, black far). Each pixel
+  marches through depth from near to far, so near things slide over far
+  ones and hide them correctly. With no depth map a rough one is made (the
+  bottom of the frame near, the top far). A shader scene can be the picture:
+  `"scene": "city_dusk"` renders a still and its exact depth, then animates
+  it. `pp_anim.py depth SCENE still.png depth.png` saves the pair.
+- **Cut-out layers** with alpha at set distances (the multiplane camera):
+  sky at 2000 m, ridges, hills, trees, grass at 9 m. The camera moves in
+  three dimensions and each layer moves by its own distance.
+
+Camera keys are eased like Blender F-curves (`"ease"`, `"linear"`, `"in"`,
+`"out"`, `"hold"`, `"spring"` or bezier handles). Moving elements can be laid
+on top in their own boxes: fire, sparks, embers, smoke, rain, snow,
+lightning, glow (`pp_fx`). The result goes through the film pass, so
+parallax shots get real depth of field and bloom on the fire.
+
+**The catch:** whatever was hidden behind a near object was never in the
+picture. Small moves stretch the background into the gap; big moves show
+it. Keep sideways travel to a few percent of the frame in depth mode, or use
+layers whose back plates are painted all the way across.
+
+## Motion comics (anim/comic.py)
+
+Comic-book pages that move. A book is JSON: page size and paper, a style
+(halftone dots, ink lines, paper grain), timing, and pages of panels. Each
+panel is one of four kinds:
+
+| Kind | What it does |
+| --- | --- |
+| `animated` | A shader scene that plays (optionally through the film pass) |
+| `parallax` | A parallax engine shot: a picture and depth, a scene still, or layers |
+| `still` | A picture or a scene frozen at a time |
+| `element` | A still with one thing alive on it: fire, sparks, embers, smoke, rain, snow, lightning, glow |
+
+The camera reads the book: it shows the whole page, glides to each panel in
+turn (eased centre, zoom in log space and a slight pull-back on long moves),
+holds while the panel plays, pulls back, and turns the page with a page
+curl (or a slide or a cut). Halftone dots are printed in page space, so they
+grow as the camera moves in, like a real page. Panels off screen keep their
+last picture and cost nothing.
+
+```
+python3 anim/demo/make_layers.py anim/demo/valley
+xvfb-run -a anim/comic.py render anim/demo/book.json comic.mp4 --size 1920x1080
+```
+
+**The catch:** every visible animated panel renders each frame at its
+on-screen size, so a page of six animated panels costs six renders a frame
+while the whole page is in view. Mix in stills and elements; they're nearly
+free.
+
 ## For the AI production team
 
 When an agent writes a scene:
@@ -277,5 +367,9 @@ When an agent writes a scene:
    modelling them.
 5. Keep metalness binary, keep lights brighter than 1, and add contact
    shadows and occlusion where things meet.
-6. Run `pp_anim.py check`, then render stills at a few times before a whole
+6. Set `ppDepth` (and `ppSunUV` when there's a sun) so the film pass can do
+   depth of field and light shafts, and ease every camera move.
+7. For a still you want to move, use the parallax engine before modelling
+   anything; for a story in pictures, a motion comic.
+8. Run `pp_anim.py check`, then render stills at a few times before a whole
    video.
