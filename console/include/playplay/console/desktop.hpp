@@ -121,6 +121,9 @@ struct DesktopConfig {
     /// The mesh service's config (for the token, the bridge and the named
     /// nodes); empty = /var/lib/playplay/mesh.conf.
     std::string mesh_config;
+    /// The studio fabric master's registry (host/pp_fabric.py); empty =
+    /// $PLAYPLAY_STUDIO_REGISTRY or ~/.local/state/playplay-studio/registry.json.
+    std::string studio_registry;
     /// The CG editor's graphics library; empty = <state_dir>/graphics, or
     /// ~/PlayPlay/Graphics without a state folder.
     std::string graphics_folder;
@@ -478,6 +481,14 @@ class Desktop {
     Healer* heal_ = nullptr;                     // null: no self-healing (snapshots)
     core::AirLink* air_ = nullptr;               // null: no standby engine link
     std::string aircheck_line_ = "off";          // System health, refreshed every 5 s
+    // The studio fabric (desktop_studio.cpp): the master's live count.
+    json::Value studio_;
+    std::string studio_line_, studio_can_;
+    double studio_seen_at_ = -1;  // newest event already told
+    std::int64_t next_studio_ms_ = 0;
+    void studio_tick(std::int64_t now_ms);
+    void register_studio_actions();
+    std::vector<std::pair<std::string, std::string>> studio_rows() const;
     std::int64_t next_aircheck_ms_ = 0;
     std::unique_ptr<sched::MediaCache> cache_;   // null: no cache
     std::int64_t next_cache_ms_ = 0, next_cache_report_ms_ = 0;

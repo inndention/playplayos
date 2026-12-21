@@ -107,6 +107,32 @@ It needs a Whisper model: Settings, Speech and rendering, downloads one
 (`models.get` does the same). `edit.captions` makes captions for a clip and
 `edit.import_captions` puts any .srt on the Captions track.
 
+## Studio clips
+
+Clips rendered by PlayPlay Studio (`anim/studio.py render --edit`, see
+[animation](animation.md#studio-projects-animstudiopy)) remember the studio
+file, shot and version they came from, in the clip's `scene` key. Pick one
+and the Clip panel shows its shot and version and a row of scene buttons:
+Day, Night, Warmer, Cooler, Punchy, Push in, Pull out, Sparks, Rain, Clear
+FX, Undo and Redo. A press saves the project, changes the shot in the studio
+file (a new version in its history), re-renders that shot on its own thread
+and opens the project again: every clip of that shot shows the new picture
+with its trims kept, and a marker notes the re-render. Undo and Redo step the
+studio's history and re-render whatever changed (unchanged shots come from
+the render cache).
+
+The same from the shell:
+
+```sh
+playplay-staredit scene cut.starproj 4                    # its shot, version and the changes on offer
+playplay-staredit scene cut.starproj 4 regrade warmer
+playplay-staredit scene cut.starproj 4 undo
+```
+
+The engine is found in `$PLAYPLAY_ANIM` (default
+`/usr/share/playplay/anim`) and run with `$PLAYPLAY_PYTHON` (default
+`python3`, which needs moderngl and numpy).
+
 ## The .starproj file
 
 A ZIP holding `project.json` (and room for a poster picture and media later).
@@ -174,7 +200,7 @@ playplay-staredit ask news.starproj "Suggest a 30 second cut-down"
 ```
 
 `move`, `delete [--ripple]` and `razor` work the same way. Each command saves
-the project.
+the project. `scene` changes a Studio clip (see "Studio clips").
 
 ## Not yet built
 

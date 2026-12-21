@@ -228,6 +228,36 @@ std::optional<Project> from_json(const json::Value& v, std::string* error = null
 bool save_project(const Project& p, const std::string& path, std::string* error = nullptr);
 std::optional<Project> load_project(const std::string& path, std::string* error = nullptr);
 
+/// Where a clip came from when PlayPlay Studio (anim/studio.py) rendered it:
+/// the studio file, the shot, and the version of the studio's history.
+struct SceneLink {
+    std::string studio; ///< the .ppstudio file
+    std::string shot;   ///< shot id, e.g. "s9"
+    std::string name;   ///< shot name
+    std::string state;  ///< history version the render came from
+    std::string key;    ///< render cache key
+};
+/// The clip's scene link, or nothing for a clip that wasn't rendered by Studio.
+std::optional<SceneLink> scene_link(const Clip& c);
+
+/// The scene tools a timeline offers on a Studio clip, as studio.py changes:
+/// {label, args} where args follow `studio.py mod STUDIO SHOT`.
+struct SceneTool {
+    const char* label;
+    std::vector<std::string> args;
+};
+const std::vector<SceneTool>& scene_tools();
+
+/// The commands (argv lists) that change a scene clip's shot and re-render it
+/// into `project_path`: the change ("relight 0.2", "regrade warmer"...; "undo"
+/// and "redo" step the studio's history), then `rerender`, which points every
+/// clip of that shot at the new render and keeps their trims. `anim_dir` holds
+/// studio.py ($PLAYPLAY_ANIM, or /usr/share/playplay/anim when empty); Python is
+/// $PLAYPLAY_PYTHON, or python3.
+std::vector<std::vector<std::string>> scene_commands(const SceneLink& link, const std::string& project_path,
+                                                     const std::vector<std::string>& change,
+                                                     std::string anim_dir = {});
+
 std::string timecode(Us t, const Format& f); ///< HH:MM:SS:FF (non-drop)
 
 } // namespace playplay::edit

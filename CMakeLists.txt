@@ -64,6 +64,12 @@ install(PROGRAMS tools/check-atsc-ts.sh DESTINATION ${PLAYPLAY_LIBEXEC} RENAME c
 install(PROGRAMS tools/playplay-window-share DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES tools/playplay-window-share.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES bench/budgets.json DESTINATION ${CMAKE_INSTALL_DATADIR}/playplay)
+# The animation engine and PlayPlay Studio (Python + GLSL), run by Star Edit's scene tools.
+install(DIRECTORY anim/ DESTINATION ${CMAKE_INSTALL_DATADIR}/playplay/anim
+        PATTERN "__pycache__" EXCLUDE PATTERN "demo/valley" EXCLUDE)
+# The hypervisor host tools and the studio fabric (survey, live count, guest plan, join).
+install(DIRECTORY host/ DESTINATION ${CMAKE_INSTALL_DATADIR}/playplay/host PATTERN "__pycache__" EXCLUDE)
+install(PROGRAMS tools/playplay-studio DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(PROGRAMS tools/check_bench.py DESTINATION ${CMAKE_INSTALL_DATADIR}/playplay)
 install(TARGETS pp_null_output LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}/playplay/plugins)
 install(TARGETS playplay-browser-host RUNTIME DESTINATION ${PLAYPLAY_LIBEXEC})

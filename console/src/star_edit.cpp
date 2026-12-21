@@ -9,8 +9,14 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <cerrno>
+#include <fcntl.h>
+#include <spawn.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <thread>
+
+extern char** environ;
 
 namespace playplay::console::detail {
 
@@ -21,6 +27,9 @@ struct StarEdit::Job {
     mutable std::mutex m;
     bool running = false;
     std::string answer;
+    bool scene_running = false;
+    bool scene_done = false; ///< finished, not yet picked up by scene_poll()
+    std::string scene_status;
 };
 
 namespace {
@@ -545,6 +554,105 @@ void StarEdit::refresh_harness() {
                                                          : ed::ai::to_string(step.provider);
     }
     ready_ = "Models: " + out;
+}
+
+// ---- PlayPlay Studio scene clips ----
+
+namespace {
+
+/// Runs argv quietly (no shell); true when it exits 0.
+bool run_quiet(const std::vector<std::string>& argv) {
+    std::vector<char*> a;
+    for (const std::string& x : argv)
+        a.push_back(const_cast<char*>(x.c_str()));
+    a.push_back(nullptr);
+    posix_spawn_file_actions_t fa;
+    posix_spawn_file_actions_init(&fa);
+    posix_spawn_file_actions_addopen(&fa, 0, "/dev/null", O_RDONLY, 0);
+    posix_spawn_file_actions_addopen(&fa, 1, "/dev/null", O_WRONLY, 0);
+    posix_spawn_file_actions_addopen(&fa, 2, "/dev/null", O_WRONLY, 0);
+    pid_t pid = 0;
+    const int rc = posix_spawnp(&pid, a[0], &fa, nullptr, a.data(), environ);
+    posix_spawn_file_actions_destroy(&fa);
+    if (rc != 0)
+        return false;
+    int st = 0;
+    while (::waitpid(pid, &st, 0) < 0 && errno == EINTR) {
+    }
+    return WIFEXITED(st) && WEXITSTATUS(st) == 0;
+}
+
+} // namespace
+
+std::optional<ed::SceneLink> StarEdit::picked_scene() const {
+    if (const ed::Clip* c = editor.project().find(selected))
+        return ed::scene_link(*c);
+    return std::nullopt;
+}
+
+bool StarEdit::scene_busy() const {
+    std::lock_guard<std::mutex> l(job_->m);
+    return job_->scene_running;
+}
+
+void StarEdit::scene_change(const std::vector<std::string>& change) {
+    const auto link = picked_scene();
+    if (!link) {
+        status = "Pick a clip that PlayPlay Studio rendered";
+        return;
+    }
+    {
+        std::lock_guard<std::mutex> l(job_->m);
+        if (job_->scene_running) {
+            status = "Still re-rendering the last change";
+            return;
+        }
+    }
+    if (!save()) // the re-render rewrites the project file, so our edits go in first
+        return;
+    {
+        std::lock_guard<std::mutex> l(job_->m);
+        job_->scene_running = true;
+        job_->scene_done = false;
+    }
+    std::string what;
+    for (const std::string& w : change)
+        what += (what.empty() ? "" : " ") + w;
+    status = "Re-rendering " + link->name + " (" + what + ")...";
+    auto cmds = ed::scene_commands(*link, path, change);
+    std::thread([job = job_, cmds = std::move(cmds), name = link->name, what]() {
+        bool ok = true;
+        for (const auto& c : cmds)
+            if (!(ok = run_quiet(c)))
+                break;
+        std::lock_guard<std::mutex> l(job->m);
+        job->scene_running = false;
+        job->scene_done = true;
+        job->scene_status = ok ? "Re-rendered " + name + " (" + what + ")"
+                               : "Couldn't change " + name + ": is the animation engine installed?";
+    }).detach();
+}
+
+void StarEdit::scene_poll() {
+    std::string done;
+    {
+        std::lock_guard<std::mutex> l(job_->m);
+        if (!job_->scene_done)
+            return;
+        job_->scene_done = false;
+        done = job_->scene_status;
+    }
+    std::string why;
+    if (auto proj = ed::load_project(path, &why)) {
+        const ed::Us at = playhead;
+        const std::uint64_t pick = selected;
+        editor.reset(std::move(*proj));
+        playhead = at;
+        selected = pick;
+        status = done;
+    } else {
+        status = done + "; couldn't open the project again: " + why;
+    }
 }
 
 } // namespace playplay::console::detail

@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 The PlayPlay OS authors
+"""PlayPlay Studio: one command for the whole studio.
+
+  playplay-studio project ...   studio projects: asset bucket, worlds, shots, changes, history,
+                                renders handed to Star Edit            (anim/studio.py)
+  playplay-studio library ...   the master library: identities, styles, references, lore, export
+                                                                        (anim/library.py)
+  playplay-studio render ...    render a scene: check, still, depth, video, --film  (anim/pp_anim.py)
+  playplay-studio parallax ...  animate a picture or cut-out layers    (anim/parallax.py)
+  playplay-studio comic ...     motion comics                          (anim/comic.py)
+  playplay-studio host ...      this machine: survey, inventory, capacity, guest plan  (host/pp_host.py)
+  playplay-studio fabric ...    join the studio, run its master, see its live count  (host/pp_fabric.py)
+
+Each part's own help comes with no further arguments (playplay-studio library).
+The engine needs moderngl and numpy: set PLAYPLAY_PYTHON to a Python that has
+them if the system one doesn't.
+"""
+import os, sys
+
+here = os.path.dirname(os.path.realpath(__file__))
+SHARE = [os.path.join(here, ".."), "/usr/local/share/playplay", "/usr/share/playplay"]
+PARTS = {"project": ("anim", "studio.py"), "library": ("anim", "library.py"), "render": ("anim", "pp_anim.py"),
+         "parallax": ("anim", "parallax.py"), "comic": ("anim", "comic.py"),
+         "host": ("host", "pp_host.py"), "fabric": ("host", "pp_fabric.py")}
+
+if len(sys.argv) < 2 or sys.argv[1] not in PARTS:
+    sys.exit(__doc__)
+sub, script = PARTS[sys.argv[1]]
+dirs = [os.environ.get("PLAYPLAY_ANIM") if sub == "anim" else None] + [os.path.join(s, sub) for s in SHARE]
+path = next((os.path.join(d, script) for d in dirs if d and os.path.exists(os.path.join(d, script))), None)
+if not path:
+    sys.exit(f"playplay-studio: can't find {sub}/{script}; is PlayPlay installed?")
+python = os.environ.get("PLAYPLAY_PYTHON") or sys.executable
+os.execv(python, [python, path] + sys.argv[2:])

@@ -13,7 +13,9 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
+#include <vector>
 
 namespace playplay::console::detail {
 
@@ -79,6 +81,15 @@ class StarEdit {
     /// Which models have keys, for the window (read again on each question).
     const std::string& harness_state() const noexcept { return ready_; }
     void refresh_harness();
+
+    // PlayPlay Studio clips (rendered by anim/studio.py). scene_change()
+    // saves the project, then changes the clip's shot and re-renders it on
+    // its own thread; scene_poll(), called once a frame, opens the project
+    // again when that is done, keeping the playhead and the picked clip.
+    std::optional<ed::SceneLink> picked_scene() const;
+    void scene_change(const std::vector<std::string>& change);
+    bool scene_busy() const;
+    void scene_poll();
 
     /// The clip under the playhead on the highest video track (what the
     /// preview shows), or null.

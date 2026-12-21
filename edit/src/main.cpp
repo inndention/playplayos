@@ -11,10 +11,15 @@
 #include <iostream>
 #include <iterator>
 #include <string>
+#include <cerrno>
+#include <spawn.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <vector>
 
 using namespace playplay::edit;
+
+extern char** environ;
 
 namespace {
 
@@ -30,6 +35,7 @@ int usage() {
         "       playplay-staredit delete PROJECT CLIP_ID [--ripple]\n"
         "       playplay-staredit move PROJECT CLIP_ID TRACK AT_SECONDS\n"
         "       playplay-staredit marker PROJECT AT_SECONDS [LABEL]\n"
+        "       playplay-staredit scene PROJECT CLIP_ID [CHANGE...] [--anim DIR]   (a PlayPlay Studio clip: change it, re-render)\n"
         "       playplay-staredit ask PROJECT QUESTION [--route haiku|sonnet|plan]\n"
         "       playplay-staredit models [--keys PATH]\n"
         "       playplay-staredit set-key openrouter|anthropic|gemini [--keys PATH]   (reads the key from stdin)\n"
@@ -110,13 +116,32 @@ void info(const Project& p) {
     for (std::size_t t = 0; t < p.tracks.size(); ++t) {
         const Track& tr = p.tracks[t];
         std::printf("  %zu %-6s%s%s\n", t, tr.name.c_str(), tr.mute ? " muted" : "", tr.locked ? " locked" : "");
-        for (const Clip& c : tr.clips)
+        for (const Clip& c : tr.clips) {
             std::printf("      clip %-4llu %s - %s  %s%s\n", (unsigned long long)c.id, timecode(c.start, p.format).c_str(),
                         timecode(c.end(), p.format).c_str(), c.card ? ("[" + c.card->style + "] " + c.card->text).c_str() : c.media.c_str(),
                         c.transition.kind != TransitionKind::Cut ? (std::string(" in by ") + to_string(c.transition.kind)).c_str() : "");
+            if (auto l = scene_link(c))
+                std::printf("           scene %s \"%s\" from %s, version %s\n", l->shot.c_str(), l->name.c_str(),
+                            l->studio.c_str(), l->state.c_str());
+        }
     }
     for (const Marker& m : p.markers)
         std::printf("  marker %s %s\n", timecode(m.at, p.format).c_str(), m.label.c_str());
+}
+
+/// Runs argv (no shell), output to ours; true when it exits 0.
+bool run(const std::vector<std::string>& argv) {
+    std::vector<char*> a;
+    for (const std::string& s : argv)
+        a.push_back(const_cast<char*>(s.c_str()));
+    a.push_back(nullptr);
+    pid_t pid = 0;
+    if (posix_spawnp(&pid, a[0], nullptr, nullptr, a.data(), environ) != 0)
+        return false;
+    int st = 0;
+    while (::waitpid(pid, &st, 0) < 0 && errno == EINTR) {
+    }
+    return WIFEXITED(st) && WEXITSTATUS(st) == 0;
 }
 
 } // namespace
@@ -263,6 +288,40 @@ int main(int argc, char** argv) {
     if (cmd == "marker" && a.size() >= 3) {
         e.add_marker(seconds(a[2]), a.size() > 3 ? a[3] : "");
         return save(e, path);
+    }
+    if (cmd == "scene" && a.size() >= 3) {
+        const std::uint64_t id = std::strtoull(a[2].c_str(), nullptr, 10);
+        const std::string anim = flag("--anim", "");
+        for (const Track& t : P.tracks)
+            for (const Clip& c : t.clips) {
+                if (c.id != id)
+                    continue;
+                const auto l = scene_link(c);
+                if (!l) {
+                    std::fprintf(stderr, "clip %s wasn't rendered by PlayPlay Studio\n", a[2].c_str());
+                    return 1;
+                }
+                if (a.size() == 3) {
+                    std::printf("shot %s \"%s\" in %s, version %s\nchanges:", l->shot.c_str(), l->name.c_str(),
+                                l->studio.c_str(), l->state.c_str());
+                    for (const SceneTool& st : scene_tools()) {
+                        std::printf(" |");
+                        for (const std::string& w : st.args)
+                            std::printf(" %s", w.c_str());
+                    }
+                    std::printf("\n");
+                    return 0;
+                }
+                const std::vector<std::string> change(a.begin() + 3, a.end());
+                for (const auto& cmdline : scene_commands(*l, path, change, anim))
+                    if (!run(cmdline)) {
+                        std::fprintf(stderr, "%s %s failed\n", cmdline[0].c_str(), cmdline.size() > 2 ? cmdline[2].c_str() : "");
+                        return 1;
+                    }
+                return 0;
+            }
+        std::fprintf(stderr, "no clip %s\n", a[2].c_str());
+        return 1;
     }
     if (cmd == "ask" && a.size() >= 3) {
         const std::string keys = flag("--keys", default_keys());

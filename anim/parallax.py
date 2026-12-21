@@ -16,9 +16,12 @@ SPEC.json, depth mode (one picture, depth map optional):
 
 Layers mode (cut-outs with alpha, the multiplane camera):
   {"layers": [{"image": "sky.png", "distance": 400}, {"image": "hills.png", "distance": 80},
-              {"image": "tree.png", "distance": 12, "offset": [2, -1], "scale": 0.6}],
+              {"image": "tree.png", "distance": 12, "offset": [2, -1], "scale": 0.6, "sprite": true}],
    "fov": 40, "overscan": 0.12,
    "camera": [{"t": 0, "pos": [0, 0, 0]}, {"t": 8, "pos": [3, 0.5, 6]}]}
+
+A layer narrower than the frame is stretched to cover it, unless it is a
+"sprite" (a character or prop cut-out), which keeps its own size.
 
 Instead of "image" (and "depth"), depth mode can take "scene" (an example
 name or .glsl path), with "scene_time" and "scene_param": the scene is
@@ -104,7 +107,7 @@ class Parallax:
                              "uRoll": self.cam["roll"](t), "uDist": float(L["distance"]),
                              "uTanHalf": __import__("math").tan(__import__("math").radians(self.spec.get("fov", 40)) / 2),
                              "uOffset": L.get("offset", [0, 0]), "uScale": L.get("scale", 1.0),
-                             "uOverscan": self.spec.get("overscan", 0.12)})
+                             "uOverscan": self.spec.get("overscan", 0.12), "uSprite": 1 if L.get("sprite") else 0})
                 vao.render()
             r.ctx.disable(r.mgl.BLEND)
         else:

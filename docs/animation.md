@@ -354,6 +354,123 @@ on-screen size, so a page of six animated panels costs six renders a frame
 while the whole page is in view. Mix in stills and elements; they're nearly
 free.
 
+## Studio projects (anim/studio.py)
+
+A studio project holds everything a production uses and every change made to
+it, and hands its renders to Star Edit as a timeline you can keep cutting.
+
+**The file.** `NAME.ppstudio` is a ZIP: `studio.json` (the project as it
+stands), `history.json` (every version) and `assets/` (the bucket's files).
+Renders go next to it in `NAME.renders/`, named by shot and a hash of
+everything that changes the picture, so an unchanged shot is never drawn
+twice. `render` saves the project, tagged "before render", before it draws a
+frame.
+
+**The asset bucket.** Every asset has a role (world, character, hero,
+background, effect, sound, music, prop), tags, and the worlds it belongs to.
+Worlds are assets too: a shader scene or a background picture. Membership is
+many-to-many, so a character, an effect or a sound can belong to any number
+of worlds, and a world lists everything in it:
+
+```sh
+S="python3 anim/studio.py"
+$S new robots.ppstudio "Robot Valley" --size 1280x720 --fps 24
+$S asset add robots.ppstudio --scene city_dusk --role world --name "Neon City"      # a1
+$S asset add robots.ppstudio valley.png --role world --name "Pine Valley"           # a2
+$S asset add robots.ppstudio gary.png --role character --name Gary --world a1 --world a2 --tag host
+$S asset add robots.ppstudio zap.wav --role sound --name Zap --world a1 --world a2 --tag electric
+$S asset add robots.ppstudio --fx sparks --role effect --world a1
+$S asset list robots.ppstudio --world a1          # everything in Neon City
+$S asset tag robots.ppstudio a3 --tag hero --leave a2
+```
+
+**Shots and scene changes.** A shot is a world, a cast (only members of that
+world), a length and a look. A scene world with no cast renders through the
+film pass; anything with a cast renders as layered parallax (the world as the
+back plate, the cast as cut-out sprites standing in it):
+
+```sh
+$S shot add robots.ppstudio --world a2 --name "Gary in the valley" --seconds 4 --with a3
+$S mod robots.ppstudio s6 relight 0.2           # night (param 0 of the world)
+$S mod robots.ppstudio s6 regrade warmer        # warmer, cooler, punchy, flat, mono
+$S mod robots.ppstudio s6 push                  # push, pull, pan left|right: a camera move on the frame
+$S mod robots.ppstudio s6 fx sparks 0.3 0 0.4 0.5
+$S mod robots.ppstudio s6 swap a3 a4            # recast, or swap the world
+$S mod robots.ppstudio s6 set seconds 6         # any value; `patch` takes raw set/del ops
+```
+
+**The history tree.** Every change is a version. Undo and redo step through
+them; a change made after an undo starts a new branch and the old one stays,
+so nothing is ever thrown away. `checkout N` jumps to any version, and every
+version records a hash of the state it leads to, so a damaged history is
+caught instead of replayed wrong:
+
+```sh
+$S undo robots.ppstudio
+$S mod robots.ppstudio s6 regrade cooler         # a branch: the warmer version is still there
+$S log robots.ppstudio                           # the tree; * is where you are, +- where a branch splits
+$S checkout robots.ppstudio 9
+```
+
+**Into Star Edit.** `render --edit cut.starproj` renders every shot and, the
+first time, lays them on V1 in order with a marker naming the version. Each
+clip remembers its studio file, shot and version. After that, renders only
+re-point those clips at the new pictures and keep every trim, move and split
+the editor made; a shot added later goes on the end of V1:
+
+```sh
+$S render robots.ppstudio --edit robots.starproj
+$S rerender robots.ppstudio s6 --edit robots.starproj
+```
+
+In Star Edit a Studio clip shows its shot and version, with scene buttons
+(Day, Night, Warmer, Cooler, Punchy, Push in, Pull out, Sparks, Rain, Clear
+FX, Undo, Redo) that save the cut, change the shot and re-render it in place
+(see [Star Edit](star-edit.md)).
+
+## The master library (anim/library.py)
+
+One library, shared by every studio project, holds who and what exists across
+all the shows. An entry is an identity, not a file:
+
+- **styles**: the same likeness drawn many ways (puppet, comic, pixel,
+  photoreal, logo...), each a picture, a shader scene, an effect or a sound;
+- **references**: real-world pictures, sounds and clips it is based on or must
+  match, with where they came from;
+- **lore**: dated notes on who it is and what has happened to it, in order;
+- **tags, shows and aliases** for finding it, and the projects that use it.
+
+It lives in `$PLAYPLAY_LIBRARY` (or `~/PlayPlay/Library`): `library.json`,
+`history.json` (every change is a version, with undo) and `files/`, where
+each file is kept once, by its hash.
+
+```sh
+L="python3 anim/library.py"
+$L add Gary --role character --show "No Humans TV" --lore "Hosts the late block"
+$L style Gary puppet gary.png
+$L style Gary comic gary-ink.png --note "ink lines, halftone"
+$L ref Gary crt-set.jpg --note "the set his head is based on" --source "prop shelf"
+$L ref Gary voice-take.wav
+$L lore Gary "Hates being called a TV"
+$L tag Gary --alias G-Bot
+$L find --show "No Humans TV"
+$L sheet Gary                 # a reference sheet for writers, artists and the AI team
+$L browse                     # every asset of every studio project, with its worlds and links
+$L export Gary out/gary       # files + manifest.json for a game engine or any other tool
+```
+
+Studio projects take an identity in one of its styles and keep the link, or
+send a new style back:
+
+```sh
+$S asset add comic.ppstudio --from Gary --style comic --world a1
+$S asset publish robots.ppstudio a3 --style puppet --show "No Humans TV"
+```
+
+Each time a studio project is saved it registers with the library (set
+`PLAYPLAY_LIBRARY=off` to stop that), so `browse` and `sheet` always show
+where everything is used.
+
 ## For the AI production team
 
 When an agent writes a scene:
@@ -373,3 +490,7 @@ When an agent writes a scene:
    anything; for a story in pictures, a motion comic.
 8. Run `pp_anim.py check`, then render stills at a few times before a whole
    video.
+9. Read the character's `library.py sheet` before writing them, keep to its
+   lore and styles, and add what the episode changes with `library.py lore`.
+10. Build episodes as studio projects so every shot can be changed and
+   re-rendered from the edit, and every change can be undone.

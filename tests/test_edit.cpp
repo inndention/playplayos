@@ -283,6 +283,43 @@ void files() {
         CHECK_STR(back->tracks[0].clips[0].extra["look"].as_string(), std::string("warm"));
         CHECK_EQ(back->tracks[2].clips[0].card->colour, 0x0A1B2Cu);
         CHECK_EQ(back->next_id, p.next_id);
+        CHECK(!scene_link(back->tracks[0].clips[0]).has_value());
+    }
+    // A clip PlayPlay Studio rendered keeps its scene link through a save,
+    // and its scene tools become studio.py commands.
+    {
+        Project q = p;
+        json::Value sc = json::Value::object();
+        sc["studio"] = "/w/show.ppstudio";
+        sc["shot"] = "s9";
+        sc["name"] = "Valley";
+        sc["state"] = 12;
+        sc["key"] = "abc";
+        q.tracks[0].clips[0].extra["scene"] = sc;
+        std::string spath = std::string(dir) + "/scene.starproj";
+        CHECK(save_project(q, spath, &why));
+        auto sb = load_project(spath, &why);
+        CHECK(sb.has_value());
+        if (sb) {
+            auto l = scene_link(sb->tracks[0].clips[0]);
+            CHECK(l.has_value());
+            if (l) {
+                CHECK_STR(l->shot, std::string("s9"));
+                CHECK_STR(l->state, std::string("12"));
+                auto cmds = scene_commands(*l, spath, {"regrade", "warmer"}, "/a");
+                CHECK_EQ(cmds.size(), std::size_t(2));
+                if (cmds.size() == 2) {
+                    CHECK_STR(cmds[0][1], std::string("/a/studio.py"));
+                    CHECK_STR(cmds[0][2] + " " + cmds[0][4] + " " + cmds[0][5], std::string("mod s9 regrade"));
+                    CHECK_STR(cmds[1][2], std::string("rerender"));
+                    CHECK_STR(cmds[1].back(), spath);
+                }
+                auto undo = scene_commands(*l, spath, {"undo"}, "/a");
+                CHECK(undo.size() == 2 && undo[0][2] == "undo" && undo[1][2] == "render");
+            }
+        }
+        CHECK(!scene_tools().empty());
+        std::remove(spath.c_str());
     }
     // a bare project.json opens too
     std::string bare = std::string(dir) + "/project.json";

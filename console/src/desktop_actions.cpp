@@ -669,6 +669,46 @@ void Desktop::register_actions() {
               se_->track = t;
               return R::done();
           });
+    A.add({"edit.scene",
+           "Change the picked clip's scene in PlayPlay Studio and re-render it in place (the clip must come from a "
+           "studio render). Saves the project first; the re-render runs in the background and the project reopens "
+           "when it is done, with every trim kept. Changes: relight 0-1 (0 night, 1 day), regrade "
+           "warmer|cooler|punchy|flat|mono, push, pull, pan left|right, fx fire|sparks|embers|smoke|rain|snow|"
+           "lightning|glow [x y w h], nofx, retime SECONDS, speed X, swap OLD_ASSET NEW_ASSET, undo, redo.",
+           Risk::Change,
+           {P("change", "string", "the change, as words: \"regrade warmer\", \"relight 0.2\", \"undo\"", true),
+            P("id", "integer", "the clip; the picked clip when left out")}},
+          [this](const json::Value& a) {
+              if (const auto id = std::uint64_t(a["id"].as_int(0))) {
+                  int t = 0;
+                  if (!se_->editor.project().find(id, &t))
+                      return R::fail("no clip " + std::to_string(id));
+                  se_->selected = id;
+                  se_->track = t;
+              }
+              const auto link = se_->picked_scene();
+              if (!link)
+                  return R::fail("that clip wasn't rendered by PlayPlay Studio");
+              std::vector<std::string> words;
+              std::string w;
+              for (char ch : a["change"].str() + " ") {
+                  if (ch == ' ') {
+                      if (!w.empty())
+                          words.push_back(std::move(w));
+                      w.clear();
+                  } else {
+                      w.push_back(ch);
+                  }
+              }
+              if (words.empty())
+                  return R::fail("say what to change");
+              se_->scene_change(words);
+              json::Value o = json::Value::object();
+              o["status"] = se_->status;
+              o["shot"] = link->shot;
+              o["studio"] = link->studio;
+              return R::done(std::move(o));
+          });
     // Precise building, for the assistant and pp: put a piece of media or a
     // card at a time on a track, and mark the part to render.
     auto track_of = [this](const json::Value& v, bool audio) -> int {

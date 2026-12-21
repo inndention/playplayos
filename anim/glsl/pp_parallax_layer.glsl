@@ -19,6 +19,7 @@ uniform float uDist;          // layer distance from the starting camera, metres
 uniform vec2  uOffset;        // layer position, metres (x, y)
 uniform float uScale;         // extra size on top of "just fills the frame"
 uniform float uOverscan;      // 0.1 = 10% bigger than the frame
+uniform int   uSprite;        // 1 = a cut-out (character, prop): keep its size, don't stretch to the frame width
 layout(location = 0) out vec4 ppOut;
 layout(location = 1) out vec4 ppOutDepth;
 
@@ -31,7 +32,7 @@ void main() {
     vec2 world = uCam.xy + q * uTanHalf * z;
     float halfH = uDist * uTanHalf * (1. + uOverscan) * uScale;
     vec2 half_ = vec2(halfH * uImgSize.x / uImgSize.y, halfH);
-    if (uImgSize.x / uImgSize.y < uRes.x / uRes.y) half_ *= (uRes.x / uRes.y) / (uImgSize.x / uImgSize.y);
+    if (uSprite == 0 && uImgSize.x / uImgSize.y < uRes.x / uRes.y) half_ *= (uRes.x / uRes.y) / (uImgSize.x / uImgSize.y);
     vec2 uv = (world - uOffset) / (2. * half_) + .5;
     if (any(lessThan(uv, vec2(0))) || any(greaterThan(uv, vec2(1)))) discard;
     vec4 c = texture(uLayer, uv);

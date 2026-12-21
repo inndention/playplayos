@@ -581,6 +581,7 @@ Desktop::Desktop(DesktopConfig cfg)
     register_render_actions();
     register_model_actions();
     register_cache_actions();
+    register_studio_actions();
     register_heal_actions();
     register_aircheck_actions();
     register_plasma_actions();
@@ -627,6 +628,7 @@ void Desktop::tick(const State& st) {
     auto_->tick(now_ms);
     watch_load(now_ms);
     cache_tick(now_ms);
+    studio_tick(now_ms);
     heal_tick();
     aircheck_tick(now_ms);
     io_tick();
@@ -1298,7 +1300,10 @@ void Desktop::click_hot(const Hot& h) {
         case 30: submit_field(EditAsk); break;
         case 31: submit_field(EditPath); break;
         case 32: E.add_picked_media(); break;
-        default: break;
+        default:
+            if (h.value >= 40 && h.value < 40 + edit::scene_tools().size())
+                E.scene_change(edit::scene_tools()[h.value - 40].args);
+            break;
         }
         break;
     }
@@ -2961,6 +2966,7 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
         }
 
         // The picked clip, and the model.
+        E.scene_poll();
         {
             const std::uint32_t rx = VW > right_w ? VW - right_w : 0;
             const std::uint32_t rw = right_w - m;
@@ -2995,6 +3001,21 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
                 for (std::uint32_t i = 0; i < 4; ++i)
                     button({rx + i * (q + m / 3), y, q, bh}, more[i], Act::EditBtn, 24 + i, std::string("btn.") + mkeys[i]);
                 y += bh + m;
+                // A clip PlayPlay Studio rendered: change the scene itself, then it re-renders in place.
+                if (const auto link = edit::scene_link(*c)) {
+                    put(sf, rx, y, clip_text(sf, "Scene: " + link->name + ", version " + link->state +
+                                                     (E.scene_busy() ? " (re-rendering...)" : ""), rw),
+                        E.scene_busy() ? kAccent : kDim);
+                    y += lh + m / 3;
+                    const auto& scn = edit::scene_tools();
+                    for (std::uint32_t i = 0; i < scn.size(); ++i) {
+                        button({rx + (i % 4) * (q + m / 3), y, q, bh}, scn[i].label, Act::EditBtn, 40 + i,
+                               "btn.scene." + lower(scn[i].label));
+                        if (i % 4 == 3 || i + 1 == scn.size())
+                            y += bh + m / 3;
+                    }
+                    y += m / 2;
+                }
             } else {
                 put(sf, rx, y, "Click a clip on the timeline", kFaint);
                 y += lh + m;
@@ -5183,7 +5204,7 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
         }
         char tick[32];
         std::snprintf(tick, sizeof tick, "%.1f ms", double(st.tick_us) / 1000.0);
-        const std::pair<std::string, std::string> rows[] = {
+        std::vector<std::pair<std::string, std::string>> rows = {
             {"Self-test", st.selftest.empty() ? "not run" : st.selftest},
             {"Picture", st.format},
             {"Frames run", std::to_string(st.frames)},
@@ -5201,6 +5222,9 @@ void Desktop::draw_app(Frame& v, Win& w, core::Rect at, const Switcher& sw, cons
             {"Aircheck", aircheck_line_},
             {"Kernel", kernel},
         };
+        // The studio comes right after the self-test: what this box belongs to, and what it adds up to.
+        const auto srows = studio_rows();
+        rows.insert(rows.begin() + 1, srows.begin(), srows.end());
         std::uint32_t y = m;
         const std::uint32_t rh = (text ? uf.line_height() : 14) + m;
         const std::uint32_t col = std::min(VW / 2, std::max(160u, VW * 9 / 20));

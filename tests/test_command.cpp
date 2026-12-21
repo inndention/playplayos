@@ -658,6 +658,38 @@ int main() {
         CHECK(!dk.actions().call("cache.status", obj("{}"), "test").value["enabled"].as_bool());
     }
 
+    // The studio fabric: the desktop reads the master's registry and reports
+    // the live count of engines and ports.
+    {
+        const std::string reg = dir + "/registry.json";
+        if (FILE* f = std::fopen(reg.c_str(), "w")) {
+            std::fputs("{\"nodes\": [{\"name\": \"studio-a\", \"online\": true, \"seen\": 1, \"counts\": {}},"
+                       " {\"name\": \"render-b\", \"online\": false, \"seen\": 400, \"counts\": {}}],"
+                       " \"count\": {\"encoder\": {\"nvidia\": 2, \"software\": 1}, \"port\": {\"professional\": 4}},"
+                       " \"capacity\": {\"can_run\": {\"channels\": 4, \"render_workers\": 2, \"vmx_streams\": 18}},"
+                       " \"events\": [{\"at\": 10, \"node\": \"studio-a\", \"what\": [\"studio-a joined\"]}]}", f);
+            std::fclose(f);
+        }
+        DesktopConfig dc;
+        dc.web = false;
+        dc.ai_key_file = dir + "/no-keys";
+        dc.studio_registry = reg;
+        Desktop dk(dc);
+        State st;
+        dk.tick(st);
+        const json::Value sv = dk.actions().call("studio.status", obj("{}"), "test").value;
+        CHECK_EQ(sv["count"]["encoder"]["nvidia"].as_int(), 2);
+        CHECK_EQ(sv["capacity"]["can_run"]["channels"].as_int(), 4);
+        CHECK_EQ(sv["nodes"].size(), std::size_t(2));
+        DesktopConfig none;
+        none.web = false;
+        none.ai_key_file = dir + "/no-keys";
+        none.studio_registry = dir + "/no-registry.json";
+        Desktop d2(none);
+        d2.tick(st);
+        CHECK(!d2.actions().call("studio.status", obj("{}"), "test").ok);
+    }
+
     (void)!std::system(("rm -rf '" + dir + "'").c_str());
     CHECK_DONE();
 }

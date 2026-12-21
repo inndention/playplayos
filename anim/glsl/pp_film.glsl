@@ -43,6 +43,7 @@ uniform float uVignette;
 uniform float uGrain;
 uniform int   uTonemap;       // 0 = ACES, 1 = AgX, 2 = AgX punchy, 3 = none (images: sRGB with a soft shoulder)
 uniform vec3  uLift, uGamma, uGain;
+uniform vec3  uCrop;          // 2D camera over the frame: centre (uv) and zoom (1 = whole frame)
 uniform float uSaturation, uContrast;
 out vec4 ppFilmOut;
 
@@ -116,6 +117,9 @@ vec3 srgbF(vec3 c) { c = max(c, 0.); return mix(c * 12.92, 1.055 * pow(c, vec3(1
 
 void main() {
     vec2 uv0 = gl_FragCoord.xy / uRes;
+    // A 2D camera on the finished frame (push in, pan): moves added in the edit.
+    float cz = max(uCrop.z, 1e-3);
+    uv0 = clamp(uCrop.xy, vec2(.5 / cz), vec2(1. - .5 / cz)) + (uv0 - .5) / cz;
     // Lens distortion (barrel) about the centre.
     vec2 c = uv0 - .5;
     float r2 = dot(c * vec2(uRes.x / uRes.y, 1.), c * vec2(uRes.x / uRes.y, 1.));

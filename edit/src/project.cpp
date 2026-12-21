@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <sstream>
 
@@ -997,6 +998,65 @@ std::string timecode(Us t, const Format& f) {
     std::snprintf(b, sizeof b, "%02lld:%02lld:%02lld:%02lld", static_cast<long long>(s / 3600),
                   static_cast<long long>(s / 60 % 60), static_cast<long long>(s % 60), static_cast<long long>(ff));
     return b;
+}
+
+// ---- PlayPlay Studio scene clips ----
+
+std::optional<SceneLink> scene_link(const Clip& c) {
+    const json::Value* sc = c.extra.find("scene");
+    if (!sc || !sc->is_object())
+        return std::nullopt;
+    SceneLink l;
+    l.studio = (*sc)["studio"].str();
+    l.shot = (*sc)["shot"].str();
+    l.name = (*sc)["name"].str();
+    const json::Value& st = (*sc)["state"];
+    l.state = st.is_number() ? std::to_string(st.as_int()) : st.str();
+    l.key = (*sc)["key"].str();
+    if (l.studio.empty() || l.shot.empty())
+        return std::nullopt;
+    return l;
+}
+
+const std::vector<SceneTool>& scene_tools() {
+    static const std::vector<SceneTool> tools = {
+        {"Day", {"relight", "0.85"}},       {"Night", {"relight", "0.1"}},
+        {"Warmer", {"regrade", "warmer"}},  {"Cooler", {"regrade", "cooler"}},
+        {"Punchy", {"regrade", "punchy"}},  {"Push in", {"push"}},
+        {"Pull out", {"pull"}},             {"Sparks", {"fx", "sparks", "0.3", "0", "0.4", "0.5"}},
+        {"Rain", {"fx", "rain"}},           {"Clear FX", {"nofx"}},
+        {"Undo", {"undo"}},                 {"Redo", {"redo"}},
+    };
+    return tools;
+}
+
+std::vector<std::vector<std::string>> scene_commands(const SceneLink& link, const std::string& project_path,
+                                                     const std::vector<std::string>& change, std::string anim_dir) {
+    if (anim_dir.empty()) {
+        const char* env = std::getenv("PLAYPLAY_ANIM");
+        anim_dir = env && *env ? env : "/usr/share/playplay/anim";
+    }
+    const std::string studio_py = anim_dir + "/studio.py";
+    const char* py_env = std::getenv("PLAYPLAY_PYTHON"); // a venv with moderngl, if not the system one
+    const std::string py = py_env && *py_env ? py_env : "python3";
+    std::vector<std::vector<std::string>> out;
+    if (!change.empty()) {
+        std::vector<std::string> c = {py, studio_py};
+        if (change[0] == "undo" || change[0] == "redo" || change[0] == "checkout") {
+            c.push_back(change[0]);
+            c.push_back(link.studio);
+            c.insert(c.end(), change.begin() + 1, change.end());
+        } else {
+            c.insert(c.end(), {"mod", link.studio, link.shot});
+            c.insert(c.end(), change.begin(), change.end());
+        }
+        out.push_back(std::move(c));
+    }
+    if (!change.empty() && change[0] != "undo" && change[0] != "redo" && change[0] != "checkout")
+        out.push_back({py, studio_py, "rerender", link.studio, link.shot, "--edit", project_path});
+    else // a step through history can touch any shot: render them all (unchanged ones come from the cache)
+        out.push_back({py, studio_py, "render", link.studio, "--edit", project_path});
+    return out;
 }
 
 } // namespace playplay::edit

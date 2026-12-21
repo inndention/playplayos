@@ -23,6 +23,9 @@ set_tests_properties(test_gfx_gate PROPERTIES LABELS "gate")
 add_executable(test_link test_link.cpp ${PROJECT_SOURCE_DIR}/testing/alloc_counter.cpp)
 target_link_libraries(test_link PRIVATE playplay::link playplay_warnings)
 add_test(NAME test_link COMMAND test_link $<TARGET_FILE:playplay-browser-host>)
+add_executable(test_quality test_quality.cpp)
+target_link_libraries(test_quality PRIVATE playplay::link playplay_warnings)
+add_test(NAME test_quality COMMAND test_quality)
 set_tests_properties(test_link PROPERTIES LABELS "gate")
 
 add_executable(test_sched test_sched.cpp)
@@ -190,6 +193,10 @@ if(Python3_Interpreter_FOUND)
   # Passes with a skip where there's no OpenGL 3.3; the anim CI job requires it.
   add_test(NAME test_anim
            COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_anim.py ${PROJECT_SOURCE_DIR})
+  add_test(NAME test_host
+           COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_host.py ${PROJECT_SOURCE_DIR})
+  add_test(NAME test_studio
+           COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_studio.py ${PROJECT_SOURCE_DIR})
 endif()
 
 add_executable(test_buses test_buses.cpp)

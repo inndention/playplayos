@@ -26,8 +26,14 @@ gives away, is [docs/animation.md](../docs/animation.md).
 | `parallax.py` | Animate a picture (with a depth map, or a scene still) or cut-out layers |
 | `comic.py` | Render a motion comic from a book JSON |
 | `curves.py` | Keyframes with Blender-style easing |
+| `studio.py` | Studio projects: the asset bucket and worlds, shots, scene changes, renders handed to Star Edit |
+| `history.py` | The undo tree under studio projects and the library: every change kept, branches, checkout |
+| `library.py` | The master library: identities with styles, real-world references and lore, shared by every project |
+| `demo/make_cast.py` | Paints cut-out robot characters for trying studio projects |
 | `demo/book.json` | A two-page demo comic using every panel kind (`demo/make_layers.py` paints its layers) |
 
 `pp_anim.py check` compiles every example; `still` and `video` render one.
 `tests/test_anim.py` renders each example small and checks the pictures, then
 checks the film pass, both parallax modes and a two-page comic.
+`tests/test_studio.py` checks the undo tree, studio files, the bucket, the
+library, and renders handed to Star Edit.

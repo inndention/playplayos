@@ -172,6 +172,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Compile every library and example, render each, check the pictures
         run: xvfb-run -a /opt/anim/bin/python tests/test_anim.py --require .
+      - name: Studio files, undo tree, asset library, renders handed to Star Edit
+        run: xvfb-run -a /opt/anim/bin/python tests/test_studio.py --require .
       - name: Render a still of every example
         run: |
           mkdir -p anim-stills

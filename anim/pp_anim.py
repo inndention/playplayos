@@ -56,6 +56,7 @@ FILM_DEFAULTS = dict(
     tonemap="agx",                             # "aces", "agx", "agx-punchy", or "none" for photos
     lift=(0.0, 0.0, 0.0), gamma=(1.0, 1.0, 1.0), gain=(1.0, 1.0, 1.0), saturation=1.0, contrast=1.0,
     shutter=0.5, motion_samples=1, fps=24.0,   # motion blur: sub-frames across the shutter
+    crop=(0.5, 0.5, 1.0),                      # 2D camera on the frame: centre x, y (uv) and zoom
 )
 TONEMAPS = {"aces": 0, "agx": 1, "agx-punchy": 2, "none": 3}
 
@@ -177,7 +178,7 @@ class Renderer:
             "uFStop": f["fstop"], "uFocusM": f["focus_m"], "uSun": tuple(float(x) for x in sun),
             "uGodRays": f["god_rays"], "uDistort": f["distort"], "uCA": f["ca"], "uVignette": f["vignette"],
             "uGrain": f["grain"], "uTonemap": TONEMAPS[f["tonemap"]], "uLift": f["lift"], "uGamma": f["gamma"],
-            "uGain": f["gain"], "uSaturation": f["saturation"], "uContrast": f["contrast"]})
+            "uGain": f["gain"], "uSaturation": f["saturation"], "uContrast": f["contrast"], "uCrop": f["crop"]})
         cvao.render()
         return self.read_rgb(ofbo, w, h)
 
