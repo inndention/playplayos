@@ -1,0 +1,298 @@
+{
+ "name": "The Morning After Show",
+ "width": 1920,
+ "height": 1080,
+ "fps": [
+  60,
+  1
+ ],
+ "frames": 1800,
+ "set": {
+  "top": "#f2b45a",
+  "bottom": "#d0703a",
+  "floor": "#6a4a32",
+  "floor_y": 0.72,
+  "desk": "#f0e0c8",
+  "desk_y": 0.8,
+  "desk_h": 0.2,
+  "lights": [
+   {
+    "x": 0.3,
+    "colour": "#fff0c030"
+   },
+   {
+    "x": 0.7,
+    "colour": "#fff0c030"
+   }
+  ],
+  "curtain": "#e08040",
+  "phone": "#e0a020",
+  "phone_x": 0.5
+ },
+ "monitor": {
+  "on": true,
+  "x": 0.4,
+  "y": 0.08,
+  "w": 0.2,
+  "h": 0.22,
+  "kind": "meter",
+  "stem": "radio",
+  "bezel": "#121216"
+ },
+ "rigs": [
+  {
+   "name": "Vixen",
+   "stem": "vixen",
+   "x": 0.32,
+   "y": 0.62,
+   "scale": 1,
+   "skin": "#a8a49a",
+   "hair": "#3a3a38",
+   "shirt": "#3a2a3e",
+   "accent": "#b0205a",
+   "eyes": "#ff7a96",
+   "head": "screen",
+   "look_left": false,
+   "hair_style": "bald",
+   "lashes": true,
+   "lips": "#ff7a96",
+   "mood": "happy",
+   "mood_level": 0.45,
+   "energy": 1.3
+  },
+  {
+   "name": "Vixen2",
+   "stem": "vixen2",
+   "x": 0.68,
+   "y": 0.62,
+   "scale": 1,
+   "skin": "#a8a49a",
+   "hair": "#3a3a38",
+   "shirt": "#2a3a4e",
+   "accent": "#2090b0",
+   "eyes": "#8cf0ff",
+   "head": "screen",
+   "look_left": true,
+   "hair_style": "bald",
+   "lashes": true,
+   "lips": "#8cf0ff",
+   "mood": "smug",
+   "mood_level": 0.45,
+   "energy": 1.3
+  },
+  {
+   "name": "Tripp",
+   "stem": "tripp",
+   "x": 0.5,
+   "y": 0.66,
+   "scale": 0.92,
+   "skin": "#8a8a70",
+   "hair": "#3a3a38",
+   "shirt": "#c06020",
+   "accent": "#f0f020",
+   "eyes": "#ffd040",
+   "head": "screen",
+   "look_left": false,
+   "hair_style": "bald",
+   "mood": "worried",
+   "mood_level": 0.4,
+   "energy": 1.2,
+   "here": false
+  },
+  {
+   "name": "Mags",
+   "stem": "mags",
+   "x": 0.85,
+   "y": 0.66,
+   "scale": 0.92,
+   "skin": "#a8a0a0",
+   "hair": "#3a3a38",
+   "shirt": "#e8e4dc",
+   "accent": "#c02040",
+   "eyes": "#ff80a0",
+   "head": "screen",
+   "look_left": true,
+   "hair_style": "bald",
+   "mood": "excited",
+   "mood_level": 0.4,
+   "energy": 1.2,
+   "lashes": true,
+   "here": false
+  }
+ ],
+ "shader": {
+  "kind": "crt",
+  "strength": 0.35,
+  "seed": 1
+ },
+ "cg": [
+  {
+   "graphic": {
+    "playplay_cg": 1,
+    "name": "Lower third",
+    "width": 1920,
+    "height": 1080,
+    "hold_ms": 0,
+    "repeat": {
+     "count": 0,
+     "gap_ms": 5000
+    },
+    "fields": {
+     "name": "Jane Doe",
+     "title": "Reporter"
+    },
+    "elements": [
+     {
+      "kind": "box",
+      "name": "accent",
+      "x": 80,
+      "y": 820,
+      "w": 20,
+      "h": 120,
+      "fill": "#c81e28",
+      "in": {
+       "move": "wipe_down",
+       "delay_ms": 0,
+       "duration_ms": 250,
+       "ease": "ease_out"
+      },
+      "out": {
+       "move": "wipe_up",
+       "delay_ms": 250,
+       "duration_ms": 200,
+       "ease": "ease_in"
+      },
+      "loop": {
+       "kind": "none",
+       "period_ms": 2000,
+       "amount": 0.25
+      }
+     },
+     {
+      "kind": "box",
+      "name": "bar",
+      "x": 100,
+      "y": 820,
+      "w": 1066,
+      "h": 80,
+      "fill": "#0a1946eb",
+      "in": {
+       "move": "wipe_right",
+       "delay_ms": 150,
+       "duration_ms": 400,
+       "ease": "ease_out"
+      },
+      "out": {
+       "move": "wipe_left",
+       "delay_ms": 100,
+       "duration_ms": 300,
+       "ease": "ease_in"
+      },
+      "loop": {
+       "kind": "none",
+       "period_ms": 2000,
+       "amount": 0.25
+      }
+     },
+     {
+      "kind": "box",
+      "name": "title bar",
+      "x": 100,
+      "y": 900,
+      "w": 799,
+      "h": 40,
+      "fill": "#aa1922",
+      "in": {
+       "move": "wipe_right",
+       "delay_ms": 350,
+       "duration_ms": 350,
+       "ease": "ease_out"
+      },
+      "out": {
+       "move": "wipe_left",
+       "delay_ms": 0,
+       "duration_ms": 250,
+       "ease": "ease_in"
+      },
+      "loop": {
+       "kind": "none",
+       "period_ms": 2000,
+       "amount": 0.25
+      }
+     },
+     {
+      "kind": "text",
+      "name": "name",
+      "x": 100,
+      "y": 820,
+      "w": 1066,
+      "h": 80,
+      "fill": "#00000000",
+      "colour": "#ffffff",
+      "size": 60,
+      "align": "left",
+      "fit": true,
+      "pad": 24,
+      "text": "{name}",
+      "in": {
+       "move": "slide_up",
+       "delay_ms": 400,
+       "duration_ms": 350,
+       "ease": "ease_out",
+       "distance": 40
+      },
+      "out": {
+       "move": "fade",
+       "delay_ms": 0,
+       "duration_ms": 200,
+       "ease": "ease_in"
+      },
+      "loop": {
+       "kind": "none",
+       "period_ms": 2000,
+       "amount": 0.25
+      }
+     },
+     {
+      "kind": "text",
+      "name": "title",
+      "x": 100,
+      "y": 900,
+      "w": 799,
+      "h": 40,
+      "fill": "#00000000",
+      "colour": "#ffffff",
+      "size": 30,
+      "align": "left",
+      "fit": true,
+      "pad": 24,
+      "text": "{title}",
+      "in": {
+       "move": "fade",
+       "delay_ms": 600,
+       "duration_ms": 300,
+       "ease": "ease_out"
+      },
+      "out": {
+       "move": "fade",
+       "delay_ms": 0,
+       "duration_ms": 150,
+       "ease": "ease_in"
+      },
+      "loop": {
+       "kind": "none",
+       "period_ms": 2000,
+       "amount": 0.25
+      }
+     }
+    ]
+   },
+   "fields": {
+    "name": "42c After Dark LIVE",
+    "title": "The lines are open"
+   },
+   "in_frame": 120,
+   "out_frame": 1500
+  }
+ ]
+}

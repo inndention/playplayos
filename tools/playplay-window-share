@@ -1,0 +1,227 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 The PlayPlay OS authors
+"""Share a desktop window (or a whole screen) with the PlayPlay console.
+
+Runs in the Plasma session. The desktop's screen-sharing dialog picks the
+window; its picture goes to one of the PlayPlay Window virtual cameras
+(v4l2loopback), which the console lists as a camera input. Shares are kept:
+the dialog hands back a token, so the same window comes back after a restart
+of the desktop without asking again (it asks only if the window is gone).
+
+    playplay-window-share add [--screen]   pick a window (or screen) and share it
+    playplay-window-share list             the kept shares
+    playplay-window-share remove N         stop and forget share N
+    playplay-window-share start            start every kept share (desktop autostart)
+    playplay-window-share run N            one share, in the foreground
+
+Shares live in ~/.config/playplay/window-shares.json. Nothing here needs root.
+"""
+
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+
+CONF = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "playplay",
+                    "window-shares.json")
+SYS = os.environ.get("PLAYPLAY_V4L_SYS", "/sys/class/video4linux")
+DEV = os.environ.get("PLAYPLAY_V4L_DEV", "/dev")
+LABEL = "PlayPlay Window "
+SIZE = (1920, 1080)
+RATE = "30/1"
+
+# The screen-cast portal's source types and modes.
+MONITOR, WINDOW = 1, 2
+CURSOR_EMBEDDED = 2
+PERSIST_UNTIL_REVOKED = 2
+
+
+def load():
+    try:
+        with open(CONF, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def save(shares):
+    os.makedirs(os.path.dirname(CONF), mode=0o700, exist_ok=True)
+    tmp = CONF + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(shares, f, indent=1)
+    os.replace(tmp, CONF)
+
+
+def cameras():
+    """Slot number -> /dev/videoN for the PlayPlay Window cameras."""
+    found = {}
+    try:
+        names = os.listdir(SYS)
+    except OSError:
+        return found
+    for n in names:
+        if not n.startswith("video") or not n[5:].isdigit():
+            continue
+        try:
+            with open(os.path.join(SYS, n, "name"), encoding="utf-8") as f:
+                label = f.readline().strip()
+        except OSError:
+            continue
+        if label.startswith(LABEL) and label[len(LABEL):].isdigit():
+            found[int(label[len(LABEL):])] = os.path.join(DEV, n)
+    return found
+
+
+def free_slot(shares):
+    taken = {s.get("slot") for s in shares}
+    for slot in sorted(cameras()):
+        if slot not in taken:
+            return slot
+    return None
+
+
+def pipeline(fd, node, device):
+    """The GStreamer line from the window's PipeWire stream to the camera."""
+    w, h = SIZE
+    return ["gst-launch-1.0", "-q",
+            "pipewiresrc", "fd=%d" % fd, "path=%d" % node, "do-timestamp=true", "keepalive-time=1000",
+            "!", "videoconvert", "!", "videoscale", "add-borders=true",
+            "!", "videorate", "!",
+            "video/x-raw,format=UYVY,width=%d,height=%d,framerate=%s,pixel-aspect-ratio=1/1" % (w, h, RATE),
+            "!", "v4l2sink", "device=" + device, "sync=false"]
+
+
+class Portal:
+    """The desktop's screen-cast portal (org.freedesktop.portal.ScreenCast)."""
+
+    def __init__(self):
+        from gi.repository import Gio, GLib  # python3-gi, in the image
+        self.Gio, self.GLib = Gio, GLib
+        self.bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        self.sender = self.bus.get_unique_name()[1:].replace(".", "_")
+        self.n = 0
+
+    def _call(self, method, params, options):
+        """One portal request; returns its results or raises with why."""
+        GLib = self.GLib
+        self.n += 1
+        handle = "playplay%d_%d" % (os.getpid(), self.n)
+        options["handle_token"] = GLib.Variant("s", handle)
+        path = "/org/freedesktop/portal/desktop/request/%s/%s" % (self.sender, handle)
+        loop = GLib.MainLoop()
+        got = {}
+
+        def on_response(_c, _s, _p, _i, _sig, args):
+            got["code"], got["results"] = args.unpack()
+            loop.quit()
+
+        sub = self.bus.signal_subscribe("org.freedesktop.portal.Desktop", "org.freedesktop.portal.Request",
+                                        "Response", path, None, self.Gio.DBusSignalFlags.NO_MATCH_RULE,
+                                        on_response)
+        try:
+            self.bus.call_sync("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop",
+                               "org.freedesktop.portal.ScreenCast", method,
+                               GLib.Variant("(" + "".join(v.get_type_string() for v in params) + "a{sv})",
+                                            tuple(v.unpack() for v in params) + (options,)),
+                               None, self.Gio.DBusCallFlags.NONE, -1, None)
+            loop.run()
+        finally:
+            self.bus.signal_unsubscribe(sub)
+        if got.get("code") != 0:
+            raise RuntimeError("the sharing dialog was closed" if got.get("code") == 1 else "the desktop refused")
+        return got["results"]
+
+    def share(self, kind, restore):
+        """Asks for (or restores) one source; returns (fd, node, token)."""
+        GLib = self.GLib
+        r = self._call("CreateSession", [], {"session_handle_token": GLib.Variant("s", "playplay%d" % os.getpid())})
+        session_path = r["session_handle"]
+        session = GLib.Variant("o", session_path)
+        opts = {"types": GLib.Variant("u", kind), "multiple": GLib.Variant("b", False),
+                "cursor_mode": GLib.Variant("u", CURSOR_EMBEDDED),
+                "persist_mode": GLib.Variant("u", PERSIST_UNTIL_REVOKED)}
+        if restore:
+            opts["restore_token"] = GLib.Variant("s", restore)
+        self._call("SelectSources", [session], opts)
+        r = self._call("Start", [session, GLib.Variant("s", "")], {})
+        streams = r.get("streams") or []
+        if not streams:
+            raise RuntimeError("nothing was picked")
+        node = int(streams[0][0])
+        out, fds = self.bus.call_with_unix_fd_list_sync(
+            "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop",
+            "org.freedesktop.portal.ScreenCast", "OpenPipeWireRemote",
+            GLib.Variant("(oa{sv})", (session_path, {})), None, self.Gio.DBusCallFlags.NONE, -1, None, None)
+        fd = fds.get(out.unpack()[0])
+        return fd, node, r.get("restore_token", restore or "")
+
+
+def run(index):
+    shares = load()
+    if not 0 <= index < len(shares):
+        sys.exit("there is no share %d" % (index + 1))
+    s = shares[index]
+    device = cameras().get(s.get("slot"))
+    if not device:
+        sys.exit("PlayPlay Window %s isn't there (is the v4l2loopback module loaded?)" % s.get("slot"))
+    portal = Portal()
+    while True:
+        fd, node, token = portal.share(WINDOW if s.get("kind") != "screen" else MONITOR, s.get("token"))
+        if token and token != s.get("token"):
+            shares = load()
+            if index < len(shares):
+                shares[index]["token"] = token
+                save(shares)
+            s["token"] = token
+        os.set_inheritable(fd, True)
+        p = subprocess.Popen(pipeline(fd, node, device), pass_fds=(fd,))
+        os.close(fd)
+        code = p.wait()
+        if code in (-signal.SIGTERM, -signal.SIGINT, 130, 143):
+            return
+        time.sleep(2)  # the window closed or the stream stopped: ask again with the token
+
+
+def main(argv):
+    cmd = argv[1] if len(argv) > 1 else "list"
+    shares = load()
+    if cmd == "list":
+        if not shares:
+            print("No windows are shared. Run: playplay-window-share add")
+        for i, s in enumerate(shares):
+            print("%d  %s -> PlayPlay Window %s" % (i + 1, s.get("kind", "window"), s.get("slot")))
+        return 0
+    if cmd == "add":
+        slot = free_slot(shares)
+        if slot is None:
+            sys.exit("every PlayPlay Window camera is in use (remove a share first)")
+        shares.append({"slot": slot, "kind": "screen" if "--screen" in argv else "window", "token": ""})
+        save(shares)
+        print("Sharing to PlayPlay Window %d. Pick the window in the dialog; the console lists it as a camera."
+              % slot)
+        return run(len(shares) - 1) or 0
+    if cmd == "remove" and len(argv) > 2 and argv[2].isdigit():
+        i = int(argv[2]) - 1
+        if not 0 <= i < len(shares):
+            sys.exit("there is no share %s" % argv[2])
+        gone = shares.pop(i)
+        save(shares)
+        subprocess.call(["pkill", "-f", "v4l2sink device=%s" % cameras().get(gone.get("slot"), "-")])
+        return 0
+    if cmd == "start":
+        for i in range(len(shares)):
+            subprocess.Popen([argv[0], "run", str(i + 1)], start_new_session=True)
+        return 0
+    if cmd == "run" and len(argv) > 2 and argv[2].isdigit():
+        return run(int(argv[2]) - 1) or 0
+    print(__doc__)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

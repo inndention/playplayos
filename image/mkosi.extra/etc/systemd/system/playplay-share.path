@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The console's Settings window turns Windows file sharing on or off and
+# sets its password through files in its share folder.
+[Unit]
+Description=Watch for Windows file sharing changes from the console
+
+[Path]
+PathChanged=/var/lib/playplay/share/want
+PathExists=/var/lib/playplay/share/password
+Unit=playplay-share.service
+
+[Install]
+WantedBy=paths.target

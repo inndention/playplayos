@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The console asks for the Plasma desktop by touching this file, after it
+# has let go of the screen (it runs unprivileged and can't start a session
+# or switch terminals itself).
+[Unit]
+Description=Watch for the console asking for the Plasma desktop
+
+[Path]
+PathModified=/run/playplay-air/desktop-open
+Unit=playplay-desktop-show.service
+
+[Install]
+WantedBy=paths.target

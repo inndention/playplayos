@@ -1,0 +1,15 @@
+{
+  "about": "One studio host: two channel VMs with their own SDI cards, the studio workstation with a passed-through GPU, and containers for rendering and services. Replace the PCI addresses with the ones pp_host.py survey prints for this machine.",
+  "guests": [
+    {"id": 101, "name": "channel-1", "type": "vm", "role": "playout", "cores": 4, "memory_gb": 8,
+     "pin": true, "hugepages": true, "passthrough": ["0000:03:00"]},
+    {"id": 102, "name": "channel-2", "type": "vm", "role": "playout", "cores": 4, "memory_gb": 8,
+     "pin": true, "hugepages": true, "passthrough": ["0000:04:00"]},
+    {"id": 110, "name": "studio", "type": "vm", "role": "workstation: Plasma, Star Edit, Studio", "cores": 8,
+     "memory_gb": 32, "passthrough": ["0000:01:00"]},
+    {"id": 201, "name": "render", "type": "ct", "role": "animation engine, Whisper, Kokoro, ffmpeg workers",
+     "cores": 8, "memory_gb": 16, "gpu_share": true},
+    {"id": 202, "name": "services", "type": "ct", "role": "fabric master, asset library, media server, Samba, mesh",
+     "cores": 2, "memory_gb": 4}
+  ]
+}

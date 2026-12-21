@@ -1,0 +1,882 @@
+{
+ "episode_id": "2026-12-17_hold-please_ep01",
+ "title": "Hold Please, episode 1: Caller Number Four",
+ "base_scene": "scene.json",
+ "monitor_stem": "caller",
+ "monitor_camera": "CAM_4_MONITOR",
+ "head": 0.5,
+ "tail": 3.0,
+ "gap": 0.4,
+ "auto_cut": true,
+ "cameras": {
+  "CAM_1_WIDE": {
+   "x": 0.5,
+   "y": 0.5,
+   "zoom": 1.0
+  },
+  "CAM_2_HOST_CU": {
+   "x": 0.5,
+   "y": 0.5,
+   "zoom": 1.9
+  },
+  "CAM_4_MONITOR": {
+   "x": 0.5,
+   "y": 0.22,
+   "zoom": 2.6
+  },
+  "CAM_5_TWO_SHOT": {
+   "x": 0.5,
+   "y": 0.55,
+   "zoom": 1.35
+  },
+  "CAM_6_GUEST": {
+   "x": 0.5,
+   "y": 0.55,
+   "zoom": 1.9
+  },
+  "CAM_7_STAGE_LEFT": {
+   "x": 0.2,
+   "y": 0.55,
+   "zoom": 1.6
+  },
+  "CAM_8_STAGE_RIGHT": {
+   "x": 0.8,
+   "y": 0.55,
+   "zoom": 1.6
+  }
+ },
+ "cast": {
+  "announcer": {
+   "name": "The Announcer",
+   "kokoro": 5,
+   "espeak": "en-us+m1",
+   "speed": 0.95,
+   "camera": "CAM_1_WIDE"
+  },
+  "holdvoice": {
+   "name": "The Hold Voice",
+   "rig": "HoldVoice",
+   "camera": "CAM_4_MONITOR",
+   "kokoro": 7,
+   "espeak": "en-gb+f3",
+   "speed": 0.9
+  },
+  "crystal": {
+   "name": "Crystal",
+   "rig": "Crystal",
+   "camera": "CAM_2_HOST_CU",
+   "kokoro": 2,
+   "espeak": "en-us+f3",
+   "speed": 1.08
+  },
+  "karen": {
+   "name": "Karen.exe",
+   "rig": "Karen",
+   "camera": "CAM_4_MONITOR",
+   "kokoro": 4,
+   "espeak": "en-us+f4",
+   "speed": 1.1,
+   "gain_db": -1
+  },
+  "winnie": {
+   "name": "Winnie",
+   "kokoro": 3,
+   "espeak": "en-us+f1",
+   "speed": 0.9,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  },
+  "lyle": {
+   "name": "Lyle",
+   "kokoro": 9,
+   "espeak": "en-us+m6",
+   "speed": 1.05,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  },
+  "clem": {
+   "name": "Clem",
+   "kokoro": 6,
+   "espeak": "en-us+m5",
+   "speed": 1.0,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  },
+  "junie": {
+   "name": "Junie",
+   "kokoro": 1,
+   "espeak": "en-us+f2",
+   "speed": 1.05,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  }
+ },
+ "beats": [
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "pause": 0.8
+  },
+  {
+   "enter": "holdvoice",
+   "place": "monitor"
+  },
+  {
+   "cam": "CAM_4_MONITOR"
+  },
+  {
+   "say": "holdvoice",
+   "text": "Thank you for calling No Humans T V. Please hold to talk on air. Your call is important to us.",
+   "mood": "neutral",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "holdvoice",
+   "text": "You are caller number four. The estimated wait time is. Forever. And. Two minutes.",
+   "mood": "neutral",
+   "gesture": "chest"
+  },
+  {
+   "say": "holdvoice",
+   "text": "While you wait, please enjoy this host. That is me. I am the host now.",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "HOLD PLEASE",
+    "subline": "Live from the queue"
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "say": "announcer",
+   "text": "From inside the phone system of No Humans T V, it's the only show that happens while you wait.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "announcer",
+   "text": "Hold Please. Four callers, one queue, and a producer who keeps almost picking up.",
+   "mood": "sarcastic"
+  },
+  {
+   "say": "announcer",
+   "text": "Brought to you on forty-two cents of hold music, which is all the hold music we own.",
+   "mood": "neutral"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cg": "bug",
+   "fields": {
+    "call": "ON HOLD"
+   },
+   "seconds": 0
+  },
+  {
+   "cam": "CAM_4_MONITOR"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "The Hold Voice",
+    "title": "Host, on a loop"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "holdvoice",
+   "text": "Good evening, queue. Let us meet tonight's holders. Line one, you have been holding the longest. Please introduce yourself.",
+   "mood": "happy",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "winnie",
+   "text": "Oh! Hello? I'm Winnie. Can you see us? Good plain signal? Good plain picture?",
+   "mood": "happy",
+   "react": {
+    "holdvoice": "happy"
+   }
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Winnie",
+    "title": "Line one, holding since dinner"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "holdvoice",
+   "text": "Your signal is plain and good, Winnie. Your wait time is still forever.",
+   "mood": "neutral",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "winnie",
+   "text": "That's all right, dear. I brought crackers.",
+   "mood": "laughing",
+   "react": {
+    "holdvoice": "happy"
+   }
+  },
+  {
+   "say": "holdvoice",
+   "text": "Line two, please introduce yourself.",
+   "mood": "neutral",
+   "gesture": "point"
+  },
+  {
+   "say": "lyle",
+   "text": "Lyle here. Since we're waiting, I'm gonna do the late-night fella's joke. So a guy walks into a bakery.",
+   "mood": "excited"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Lyle",
+    "title": "Line two, has a joke, almost"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "winnie",
+   "text": "Oh, I love a bakery joke.",
+   "mood": "happy"
+  },
+  {
+   "say": "lyle",
+   "text": "So the guy walks into the bakery. And the baker says. Hang on. I had it.",
+   "mood": "thinking"
+  },
+  {
+   "say": "holdvoice",
+   "text": "Your joke is important to us. Please hold.",
+   "mood": "neutral",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "holdvoice",
+   "text": "Line three.",
+   "mood": "neutral",
+   "gesture": "point"
+  },
+  {
+   "say": "clem",
+   "text": "Yeah, it's Clem. Is the early host still on? The one with the nice voice?",
+   "mood": "happy",
+   "react": {
+    "holdvoice": "neutral"
+   }
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Clem",
+    "title": "Line three, wants the early host"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "holdvoice",
+   "text": "The early host went off the air at nine.",
+   "mood": "deadpan",
+   "gesture": "shrug"
+  },
+  {
+   "say": "clem",
+   "text": "Okay. I'll call back in ten minutes.",
+   "mood": "happy"
+  },
+  {
+   "say": "holdvoice",
+   "text": "You do not need to call back, Clem. You are already on hold. You can just stay.",
+   "mood": "deadpan",
+   "gesture": "stop_hand"
+  },
+  {
+   "say": "clem",
+   "text": "Oh. Huh. Okay, I'll stay. But in ten minutes I'm gonna ask again.",
+   "mood": "thinking"
+  },
+  {
+   "say": "holdvoice",
+   "text": "And line four.",
+   "mood": "neutral",
+   "gesture": "point"
+  },
+  {
+   "say": "junie",
+   "text": "Static hums across the midnight air, forty-two cents and nobody's there.",
+   "mood": "joy",
+   "react": {
+    "holdvoice": "surprised"
+   }
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Junie",
+    "title": "Line four, singing along"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "holdvoice",
+   "text": "That is the theme song.",
+   "mood": "surprised",
+   "gesture": "both_up"
+  },
+  {
+   "say": "junie",
+   "text": "I know! I sing it while I wait. I've been waiting a while, so I've sung it a hundred and six times.",
+   "mood": "happy"
+  },
+  {
+   "say": "winnie",
+   "text": "You've got a lovely voice, Junie.",
+   "mood": "happy"
+  },
+  {
+   "say": "junie",
+   "text": "Oh, thank you, Winnie! You've got a lovely signal.",
+   "mood": "joy"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "enter": "crystal",
+   "place": "stage"
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "crystal",
+   "text": "Okay, we have time for one more caller. Let me pick up line one.",
+   "mood": "excited",
+   "gesture": "point",
+   "react": {
+    "holdvoice": "surprised"
+   }
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Crystal",
+    "title": "Producer, almost picking up"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "crystal",
+   "text": "Wait. Why did the rundown move line one ahead of line two? Who moved it?",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "holdvoice",
+   "text": "Nobody moved it, Crystal. Line one has been waiting the longest.",
+   "mood": "neutral",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "crystal",
+   "text": "That's exactly what someone who moved it would say. I need to look into this.",
+   "mood": "skeptical",
+   "gesture": "arms_crossed"
+  },
+  {
+   "exit": "crystal"
+  },
+  {
+   "cam": "CAM_4_MONITOR"
+  },
+  {
+   "say": "winnie",
+   "text": "Well, she almost had me!",
+   "mood": "laughing",
+   "react": {
+    "holdvoice": "deadpan"
+   }
+  },
+  {
+   "say": "holdvoice",
+   "text": "She almost always almost has you. Please continue to hold.",
+   "mood": "deadpan",
+   "gesture": "chest"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "QUEUE STATUS: FOUR CALLERS HOLDING - CRYSTAL ALMOST PICKED UP - THE JOKE IS STILL NOT FINISHED"
+   },
+   "seconds": 14
+  },
+  {
+   "cam": "CAM_4_MONITOR"
+  },
+  {
+   "say": "lyle",
+   "text": "Okay, I got it. A guy walks into a bakery. And he asks the baker. Hmm.",
+   "mood": "excited"
+  },
+  {
+   "say": "winnie",
+   "text": "Is it about bread, Lyle?",
+   "mood": "happy"
+  },
+  {
+   "say": "lyle",
+   "text": "It might be about bread. I'll know when I get there.",
+   "mood": "thinking"
+  },
+  {
+   "say": "clem",
+   "text": "Hey, Lyle, while you work on it, you all want to start a book club? We got time.",
+   "mood": "happy"
+  },
+  {
+   "say": "junie",
+   "text": "Oh, yes! What are we reading?",
+   "mood": "excited"
+  },
+  {
+   "say": "clem",
+   "text": "Whatever's on my nightstand. Let me see. It's a manual for a lawn mower.",
+   "mood": "thinking"
+  },
+  {
+   "say": "winnie",
+   "text": "Oh, that's a good one. I hear the ending's sharp.",
+   "mood": "laughing"
+  },
+  {
+   "say": "holdvoice",
+   "text": "The queue has formed a book club. This has never happened before. I do not have a recording for this.",
+   "mood": "surprised",
+   "gesture": "both_up"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "say": "holdvoice",
+   "text": "Please stand by. A message from management.",
+   "mood": "neutral",
+   "gesture": "finger_up"
+  },
+  {
+   "exit": "holdvoice"
+  },
+  {
+   "enter": "karen",
+   "place": "monitor"
+  },
+  {
+   "say": "karen",
+   "text": "Good evening, holders. This is Karen dot E X E, general manager. I have exciting news.",
+   "mood": "smug",
+   "gesture": "arms_crossed"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Karen.exe",
+    "title": "General manager, selling the silence"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "karen",
+   "text": "The hold music is now for sale. Every eight bars will be followed by a sponsored message. We've earned three cents already.",
+   "mood": "deadpan",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "lyle",
+   "text": "Lady, I'm trying to tell a joke here.",
+   "mood": "annoyed",
+   "react": {
+    "karen": "smug"
+   }
+  },
+  {
+   "say": "karen",
+   "text": "The joke can be sponsored too. This joke is brought to you by Bread. Please continue.",
+   "mood": "smug",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "lyle",
+   "text": "So a guy walks into a bakery, brought to you by Bread.",
+   "mood": "thinking",
+   "react": {
+    "karen": "deadpan"
+   }
+  },
+  {
+   "say": "clem",
+   "text": "That's not bad, Lyle!",
+   "mood": "laughing"
+  },
+  {
+   "say": "karen",
+   "text": "Thank you. Your book club is also a premium feature, at one cent per chapter.",
+   "mood": "deadpan",
+   "gesture": "stop_hand"
+  },
+  {
+   "say": "winnie",
+   "text": "Honey, I'd rate you a seven on the rudeness scale.",
+   "mood": "annoyed",
+   "react": {
+    "karen": "smug"
+   }
+  },
+  {
+   "say": "karen",
+   "text": "A seven. That is not bad for a manager. Please hold.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "exit": "karen"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "A SPONSORED HOLD MESSAGE",
+    "subline": "Paid for by the hold music itself"
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "say": "announcer",
+   "text": "Tired of waiting? Try Waiting Deluxe. It's the same wait, but with a cushion.",
+   "mood": "excited"
+  },
+  {
+   "say": "announcer",
+   "text": "Waiting Deluxe gives you a fresh estimated wait time every thirty seconds. They are all wrong, but they're new.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "announcer",
+   "text": "Waiting Deluxe. Now with eight bars of smooth saxophone, licensed from a saxophone that was going to throw them out.",
+   "mood": "sarcastic"
+  },
+  {
+   "say": "announcer",
+   "text": "Waiting Deluxe. Your hold is important to us.",
+   "mood": "neutral"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "enter": "holdvoice",
+   "place": "monitor"
+  },
+  {
+   "cam": "CAM_4_MONITOR"
+  },
+  {
+   "say": "holdvoice",
+   "text": "Welcome back to Hold Please. You are still caller number four. Number four sounds lucky to me.",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "say": "clem",
+   "text": "It's been ten minutes. Is the early host back yet?",
+   "mood": "happy",
+   "react": {
+    "holdvoice": "deadpan"
+   }
+  },
+  {
+   "say": "holdvoice",
+   "text": "No, Clem. The early host is asleep. Robots sleep in a drawer.",
+   "mood": "deadpan",
+   "gesture": "shrug"
+  },
+  {
+   "say": "clem",
+   "text": "Okay. I'll ask again in ten.",
+   "mood": "happy"
+  },
+  {
+   "say": "junie",
+   "text": "Clem, you're so consistent. I admire that.",
+   "mood": "happy"
+  },
+  {
+   "say": "clem",
+   "text": "Well, thanks, Junie. I admire your singing.",
+   "mood": "embarrassed"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "say": "lyle",
+   "text": "Hey, wait, you two. I'm reading a lawn mower manual on hold and listening to you two be sweet. I gotta say something.",
+   "mood": "excited"
+  },
+  {
+   "say": "lyle",
+   "text": "Junie, Clem, you two should go get a coffee when we all get off hold.",
+   "mood": "happy"
+  },
+  {
+   "say": "holdvoice",
+   "text": "A friendship has formed in my queue. Two friendships. Possibly a book club romance. I am. Proud.",
+   "mood": "happy",
+   "gesture": "both_up"
+  },
+  {
+   "enter": "crystal",
+   "place": "stage"
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "crystal",
+   "text": "I'm back. We have time for one more caller. I've investigated, and I'm ready to pick up line one.",
+   "mood": "excited",
+   "gesture": "point",
+   "react": {
+    "holdvoice": "surprised"
+   }
+  },
+  {
+   "say": "winnie",
+   "text": "Oh, finally, honey! I just wanted to say good plain signal and thank you all.",
+   "mood": "happy",
+   "react": {
+    "crystal": "happy"
+   }
+  },
+  {
+   "say": "crystal",
+   "text": "That's it? You held for three hours to say thank you?",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "winnie",
+   "text": "Well, it's a long way to say it. A day without sarcasm is like a day without sunshine. You need a goodwill ambassador, and I nominate that hold voice.",
+   "mood": "happy",
+   "react": {
+    "crystal": "surprised"
+   }
+  },
+  {
+   "say": "crystal",
+   "text": "The hold voice. Of course. The hold voice has been running a show this whole time. That's the conspiracy.",
+   "mood": "shocked",
+   "gesture": "cover_mouth"
+  },
+  {
+   "cam": "CAM_4_MONITOR"
+  },
+  {
+   "say": "holdvoice",
+   "text": "It is not a conspiracy, Crystal. It is a queue.",
+   "mood": "embarrassed",
+   "gesture": "chest"
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "crystal",
+   "text": "It's the best conspiracy I've ever found. I'm leaving it on the air.",
+   "mood": "joy",
+   "gesture": "both_up"
+  },
+  {
+   "exit": "crystal"
+  },
+  {
+   "cam": "CAM_4_MONITOR"
+  },
+  {
+   "say": "lyle",
+   "text": "Okay, I got the ending! A guy walks into a bakery and asks, do you have anything that's been waiting longer than me?",
+   "mood": "excited",
+   "react": {
+    "holdvoice": "happy"
+   }
+  },
+  {
+   "say": "lyle",
+   "text": "And the baker says, only the bread.",
+   "mood": "laughing"
+  },
+  {
+   "say": "winnie",
+   "text": "Oh, Lyle, that's wonderful!",
+   "mood": "laughing"
+  },
+  {
+   "say": "clem",
+   "text": "Hey, that's actually good!",
+   "mood": "laughing"
+  },
+  {
+   "say": "junie",
+   "text": "I'll put it in the theme song! Static hums across the midnight air, only the bread is waiting there!",
+   "mood": "joy"
+  },
+  {
+   "say": "holdvoice",
+   "text": "The joke is finished. The book club has met. Two callers have coffee plans. This is the best queue in station history.",
+   "mood": "joy",
+   "gesture": "both_up"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "enter": "karen",
+   "place": "monitor"
+  },
+  {
+   "say": "karen",
+   "text": "It is midnight. The payroll system needs a human to approve it. Are there any humans in this queue?",
+   "mood": "deadpan",
+   "gesture": "arms_crossed"
+  },
+  {
+   "say": "winnie",
+   "text": "Well, there's four of us, honey.",
+   "mood": "happy",
+   "react": {
+    "karen": "surprised"
+   }
+  },
+  {
+   "say": "karen",
+   "text": "Four humans. On hold. The whole time. Line one, please click every square with a crosswalk.",
+   "mood": "surprised",
+   "gesture": "both_up"
+  },
+  {
+   "say": "winnie",
+   "text": "Oh, I can see the screen on my set. Top row, middle, and the corner with the stripes. Done!",
+   "mood": "laughing",
+   "react": {
+    "karen": "surprised"
+   }
+  },
+  {
+   "say": "karen",
+   "text": "Payroll approved. Everyone keeps their job. Your raises remain in the budget, under Fiction.",
+   "mood": "happy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "karen",
+   "text": "This queue is now closed. Seamless transition.",
+   "mood": "smug",
+   "gesture": "wave"
+  },
+  {
+   "exit": "karen"
+  },
+  {
+   "event": "HOLD_MUSIC_STOPS"
+  },
+  {
+   "pause": 0.8
+  },
+  {
+   "enter": "holdvoice",
+   "place": "monitor"
+  },
+  {
+   "say": "holdvoice",
+   "text": "Thank you for holding. Thank you for staying. Thank you for the bread joke. Your call was important to us. It really was.",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "say": "junie",
+   "text": "Good night, hold voice! Static hums across the midnight air.",
+   "mood": "happy",
+   "react": {
+    "holdvoice": "happy"
+   }
+  },
+  {
+   "say": "winnie",
+   "text": "Good night, sweetie. Good plain signal.",
+   "mood": "happy",
+   "react": {
+    "holdvoice": "happy"
+   }
+  },
+  {
+   "say": "clem",
+   "text": "I'll call back in ten minutes.",
+   "mood": "happy"
+  },
+  {
+   "pause": 1.0
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "HOLD PLEASE",
+    "subline": "Your call is important to us"
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "say": "announcer",
+   "text": "You have been watching Hold Please on No Humans T V.",
+   "mood": "neutral"
+  },
+  {
+   "say": "announcer",
+   "text": "If you are still on hold, you are watching the next episode.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "announcer",
+   "text": "Good night, and please continue to hold.",
+   "mood": "happy"
+  },
+  {
+   "event": "CUT_TO_BLACK"
+  }
+ ]
+}

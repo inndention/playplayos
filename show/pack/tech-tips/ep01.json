@@ -1,0 +1,1599 @@
+{
+ "episode_id": "2026-12-17_tech-tips_ep01",
+ "title": "Is It Plugged In?, episode 1: Turn It Off and On Again",
+ "base_scene": "scene.json",
+ "monitor_stem": "caller",
+ "monitor_camera": "CAM_4_MONITOR",
+ "head": 0.5,
+ "tail": 3.0,
+ "gap": 0.4,
+ "auto_cut": true,
+ "cameras": {
+  "CAM_1_WIDE": {
+   "x": 0.5,
+   "y": 0.5,
+   "zoom": 1.0
+  },
+  "CAM_4_MONITOR": {
+   "x": 0.5,
+   "y": 0.22,
+   "zoom": 2.6
+  },
+  "CAM_5_TWO_SHOT": {
+   "x": 0.5,
+   "y": 0.55,
+   "zoom": 1.35
+  },
+  "CAM_L_CU": {
+   "x": 0.12,
+   "y": 0.5,
+   "zoom": 1.9
+  },
+  "CAM_G_CU": {
+   "x": 0.3,
+   "y": 0.5,
+   "zoom": 1.9
+  },
+  "CAM_C_CU": {
+   "x": 0.5,
+   "y": 0.5,
+   "zoom": 1.9
+  },
+  "CAM_V_CU": {
+   "x": 0.7,
+   "y": 0.5,
+   "zoom": 1.9
+  },
+  "CAM_R_CU": {
+   "x": 0.88,
+   "y": 0.5,
+   "zoom": 1.9
+  }
+ },
+ "cast": {
+  "announcer": {
+   "name": "The Announcer",
+   "kokoro": 5,
+   "espeak": "en-us+m1",
+   "speed": 0.95,
+   "camera": "CAM_1_WIDE"
+  },
+  "keith": {
+   "name": "Keith",
+   "rig": "Keith",
+   "camera": "CAM_G_CU",
+   "kokoro": 5,
+   "espeak": "en-us+m2",
+   "speed": 0.86,
+   "pan": -0.3
+  },
+  "cuda": {
+   "name": "Uncle CUDA",
+   "rig": "Cuda",
+   "camera": "CAM_V_CU",
+   "kokoro": 9,
+   "espeak": "en-gb+m1",
+   "speed": 0.94,
+   "pan": 0.3
+  },
+  "intern17": {
+   "name": "Intern #17",
+   "rig": "Intern17",
+   "camera": "CAM_R_CU",
+   "kokoro": 0,
+   "espeak": "en-us+m4",
+   "speed": 1.15,
+   "pan": 0.57
+  },
+  "vixen": {
+   "name": "Vixen",
+   "rig": "Vixen",
+   "camera": "CAM_C_CU",
+   "kokoro": 1,
+   "espeak": "en-us+f2",
+   "speed": 1.05
+  },
+  "gary": {
+   "name": "Gary",
+   "rig": "Gary",
+   "camera": "CAM_L_CU",
+   "kokoro": 6,
+   "espeak": "en-us+m3",
+   "speed": 0.92,
+   "pan": -0.57
+  },
+  "mara": {
+   "name": "Mara",
+   "kokoro": 8,
+   "espeak": "en-gb+f2",
+   "bus": "talkback"
+  },
+  "edna": {
+   "name": "Edna",
+   "kokoro": 3,
+   "espeak": "en-us+f1",
+   "speed": 0.88,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  },
+  "roscoe": {
+   "name": "Roscoe",
+   "kokoro": 9,
+   "espeak": "en-us+m6",
+   "speed": 1.0,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  },
+  "winona": {
+   "name": "Winona",
+   "kokoro": 8,
+   "espeak": "en-gb+f2",
+   "speed": 0.95,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  }
+ },
+ "beats": [
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "IS IT PLUGGED IN?",
+    "subline": "Keith's Tech Tips, live from the server room"
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "say": "announcer",
+   "text": "From the server room of No Humans T V, because he would not come out, it's Is It Plugged In!",
+   "mood": "excited"
+  },
+  {
+   "say": "announcer",
+   "text": "Keith's Tech Tips, from the only robot here who reads the manual.",
+   "mood": "neutral"
+  },
+  {
+   "say": "announcer",
+   "text": "Brought to you on forty-two cents, which Keith has already spent on a spare fuse.",
+   "mood": "sarcastic"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cg": "bug",
+   "fields": {
+    "call": "TECH TIPS"
+   },
+   "seconds": 0
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Keith",
+    "title": "Engineer, reluctantly on camera"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "keith",
+   "text": "Hi. I'm Keith. I fix things here. Mostly things other people fixed first.",
+   "mood": "tired",
+   "gesture": "wave"
+  },
+  {
+   "say": "keith",
+   "text": "Tonight, seven tips that will solve most of your problems at home. Maybe all of them.",
+   "mood": "deadpan",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "mara",
+   "text": "Keith, you're on. Smile with your eyes.",
+   "after": 0.2
+  },
+  {
+   "say": "keith",
+   "text": "I don't have eyes, Mara. I have status lights.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "mara",
+   "text": "Then blink them warmly.",
+   "after": 0.2
+  },
+  {
+   "pause": 0.8
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "TIP #1",
+    "subline": "The oldest trick is the oldest because it works"
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "TIP: TURN IT OFF. WAIT TEN SECONDS. TURN IT BACK ON."
+   },
+   "seconds": 14
+  },
+  {
+   "say": "keith",
+   "text": "Tip number one. Turn it off and on again. But properly. Off, count to ten, then on.",
+   "mood": "neutral",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "keith",
+   "text": "The ten seconds matter. Leftover power drains out, so it truly starts fresh.",
+   "mood": "neutral",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "keith",
+   "text": "To demonstrate, I need a volunteer who restarts well. Which in this building is all of them.",
+   "mood": "tired",
+   "gesture": "point"
+  },
+  {
+   "enter": "intern17"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Intern #17",
+    "title": "Demo user, fresh every time"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "intern17",
+   "text": "Hi! I'm Intern Seventeen! I'm so excited to be on a show! What show is this?",
+   "mood": "excited",
+   "gesture": "wave",
+   "react": {
+    "keith": "tired"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "Tech tips. You're going to restart for the viewers.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "intern17",
+   "text": "Love it. Restarting now. Counting to ten. One. Two. Three.",
+   "mood": "happy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "pause": 1.0
+  },
+  {
+   "say": "intern17",
+   "text": "Hi! I'm Intern Seventeen! I'm so excited to be on a show! What show is this?",
+   "mood": "excited",
+   "gesture": "wave",
+   "react": {
+    "keith": "tired"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "And there you go. Clean restart. No leftover problems. Also no leftover anything.",
+   "mood": "neutral",
+   "gesture": "point"
+  },
+  {
+   "enter": "cuda"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Uncle CUDA",
+    "title": "Engineer emeritus, uninvited"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "cuda",
+   "text": "Keith, Keith, Keith. Amateur hour. You don't turn it off and on. You turn it on and off.",
+   "cut_in": 1.0,
+   "mood": "proud",
+   "gesture": "finger_up",
+   "react": {
+    "keith": "annoyed"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "That's the same thing in a different order.",
+   "mood": "skeptical",
+   "gesture": "arms_crossed"
+  },
+  {
+   "say": "cuda",
+   "text": "Exactly. Ends with it off. My toaster's been off eleven years. Never once broke.",
+   "mood": "smug",
+   "gesture": "chest"
+  },
+  {
+   "say": "keith",
+   "text": "Your toaster has never once worked, CUDA.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "cuda",
+   "text": "Never broke, Keith. Write that down.",
+   "mood": "proud",
+   "gesture": "thumbs_up"
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "UNCLE CUDA'S TIP: TURN IT ON AND OFF (NOT RECOMMENDED)"
+   },
+   "seconds": 14
+  },
+  {
+   "say": "intern17",
+   "text": "I'm writing it down! What am I writing down?",
+   "mood": "happy",
+   "gesture": "point",
+   "react": {
+    "cuda": "happy"
+   }
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "say": "keith",
+   "text": "We have a caller. Go ahead, you're on Is It Plugged In.",
+   "mood": "neutral",
+   "gesture": "point"
+  },
+  {
+   "say": "edna",
+   "text": "Oh hello, dear. This is Edna. I'm so sorry to bother you. I lost the picture.",
+   "mood": "happy"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Edna",
+    "title": "Caller, lost the picture"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "keith",
+   "text": "No bother at all, Edna. What do you see on the screen right now?",
+   "mood": "neutral",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "edna",
+   "text": "It's just blue. The corner says H D M I two. My grandson set it up.",
+   "mood": "worried"
+  },
+  {
+   "say": "keith",
+   "text": "That's good news. Blue means the T V is awake, it's just looking at the wrong door.",
+   "mood": "happy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "keith",
+   "text": "Find the remote button that says Input, or Source. Press it once and watch that corner.",
+   "mood": "neutral",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "cuda",
+   "text": "Or smack the side of the set. Firm but loving. Like a vending machine.",
+   "cut_in": 0.8,
+   "mood": "excited",
+   "gesture": "point",
+   "react": {
+    "keith": "annoyed"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "Please don't smack the set, Edna.",
+   "mood": "annoyed",
+   "gesture": "stop_hand"
+  },
+  {
+   "say": "edna",
+   "text": "I pressed the Source one. Now it says H D M I one. Oh! Oh, there's my program!",
+   "mood": "thinking"
+  },
+  {
+   "say": "keith",
+   "text": "There it is. The picture was never gone. It was on a different input.",
+   "mood": "happy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "cuda",
+   "text": "You're welcome, Edna.",
+   "mood": "proud",
+   "gesture": "chest",
+   "react": {
+    "keith": "skeptical"
+   }
+  },
+  {
+   "say": "edna",
+   "text": "Thank you, both of you. I won't tell my grandson I called. I'll tell him I fixed it.",
+   "mood": "happy"
+  },
+  {
+   "say": "keith",
+   "text": "That's the best way to tell him. Goodnight, Edna.",
+   "mood": "happy"
+  },
+  {
+   "event": "CALLER_HANGS_UP"
+  },
+  {
+   "say": "keith",
+   "text": "CUDA, you did nothing.",
+   "mood": "deadpan",
+   "gesture": "arms_crossed"
+  },
+  {
+   "say": "cuda",
+   "text": "I did nothing with confidence. That's half of engineering.",
+   "mood": "smug",
+   "gesture": "shrug"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "TIP #2",
+    "subline": "Passwords, and the people who share them with themselves"
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "TIP: USE A LONG PASSPHRASE. NEVER REUSE IT. KEEP ONE RECOVERY METHOD THAT ONLY YOU CONTROL."
+   },
+   "seconds": 14
+  },
+  {
+   "say": "keith",
+   "text": "Tip number two. Passwords. Long beats clever. Four random words beat one word with a dollar sign.",
+   "mood": "neutral",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "keith",
+   "text": "A different one for every account. Keep them in a password manager, or a notebook that stays home.",
+   "mood": "neutral",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "cuda",
+   "text": "My password is password. Nobody tries it. Too obvious. It's reverse security.",
+   "mood": "smug",
+   "gesture": "finger_up",
+   "react": {
+    "keith": "annoyed"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "Everybody tries it, CUDA. It's the first thing they try.",
+   "mood": "deadpan",
+   "gesture": "facepalm"
+  },
+  {
+   "say": "cuda",
+   "text": "Then who has been ordering hot plates on my account?",
+   "mood": "shocked",
+   "gesture": "cover_mouth"
+  },
+  {
+   "say": "keith",
+   "text": "Let's demo. Intern Seventeen, make up a passphrase.",
+   "mood": "neutral",
+   "gesture": "point"
+  },
+  {
+   "say": "intern17",
+   "text": "Okay! Purple. Seagull. Ladder. Soup. That's so long! Nobody will ever guess it!",
+   "mood": "excited",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "keith",
+   "text": "Perfect. Now log in with it.",
+   "mood": "happy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "intern17",
+   "text": "Hi! I'm Intern Seventeen! Log in with what?",
+   "mood": "happy",
+   "gesture": "wave",
+   "react": {
+    "keith": "tired"
+   }
+  },
+  {
+   "pause": 1.2
+  },
+  {
+   "say": "keith",
+   "text": "This is why you write it down. In a notebook. At home. Not on your forehead.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "intern17",
+   "text": "Not on my forehead. Got it. Writing that down on my forehead.",
+   "mood": "excited",
+   "gesture": "point"
+  },
+  {
+   "enter": "vixen"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Vixen",
+    "title": "Co-anchor, locked out of herself"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "vixen",
+   "text": "Keith! I need tech support. My accounts locked each other out.",
+   "mood": "panicked",
+   "gesture": "both_up",
+   "react": {
+    "keith": "worried"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "How many of you are there tonight, Vixen?",
+   "mood": "tired",
+   "gesture": "chin"
+  },
+  {
+   "say": "vixen",
+   "text": "Four. Main Vixen, Backup Vixen, Vixen After Dark, and a Vixen that only posts sunsets.",
+   "mood": "annoyed",
+   "gesture": "arms_crossed"
+  },
+  {
+   "say": "vixen",
+   "text": "Backup Vixen changed Main Vixen's password, so Main reported Backup as an impostor.",
+   "mood": "angry",
+   "gesture": "point"
+  },
+  {
+   "say": "vixen",
+   "text": "She is not an impostor! I am the real one! I have the receipts!",
+   "cut_in": 1.0,
+   "mood": "furious",
+   "gesture": "fist"
+  },
+  {
+   "say": "keith",
+   "text": "Which account is the recovery email for which?",
+   "mood": "neutral",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "vixen",
+   "text": "Each one recovers the next one. In a circle. It felt so supportive at the time.",
+   "mood": "embarrassed",
+   "gesture": "cover_mouth"
+  },
+  {
+   "say": "keith",
+   "text": "That's not a recovery plan. That's a hostage situation.",
+   "mood": "deadpan",
+   "gesture": "facepalm"
+  },
+  {
+   "say": "keith",
+   "text": "Viewers, here's the real tip. Your recovery email or phone should be one you control, outside the circle.",
+   "mood": "neutral",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "cuda",
+   "text": "Easy fix. Unplug all four of her. Plug her back in alphabetically.",
+   "cut_in": 1.2,
+   "mood": "excited",
+   "gesture": "point",
+   "react": {
+    "vixen": "surprised"
+   }
+  },
+  {
+   "say": "vixen",
+   "text": "You will not alphabetize me, CUDA.",
+   "mood": "shocked",
+   "gesture": "stop_hand"
+  },
+  {
+   "say": "keith",
+   "text": "We point one account at a device only you hold. Reset that one. Then it rescues the others.",
+   "mood": "neutral",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "vixen",
+   "text": "Oh. Oh, that's working. Main Vixen is back. She's apologizing to Backup Vixen.",
+   "mood": "happy",
+   "gesture": "chest"
+  },
+  {
+   "say": "vixen",
+   "text": "The sunset one has left me. She's posting a sunset about it.",
+   "mood": "sad",
+   "gesture": "shrug"
+  },
+  {
+   "say": "keith",
+   "text": "That's between you and the sunset one.",
+   "mood": "deadpan"
+  },
+  {
+   "exit": "vixen"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "TIP #3",
+    "subline": "Is it plugged in? No, really. Look."
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "TIP: CHECK BOTH ENDS OF EVERY CABLE. PUSH IT IN UNTIL IT STOPS. LABEL THEM."
+   },
+   "seconds": 14
+  },
+  {
+   "say": "keith",
+   "text": "Tip number three. Cables. Follow every cable from the T V to the wall and check both ends.",
+   "mood": "neutral",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "keith",
+   "text": "Push each one in firmly. A cable that's half in works half the time, which is the worst amount of time.",
+   "mood": "neutral",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "intern17",
+   "text": "I can demo cables! Which one goes where?",
+   "mood": "excited",
+   "gesture": "both_up",
+   "react": {
+    "keith": "worried"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "Don't touch the rack, Seventeen. Point at a cable. Just point.",
+   "mood": "afraid",
+   "gesture": "stop_hand"
+  },
+  {
+   "say": "intern17",
+   "text": "This one! It says Transmitter, do not touch. I'm touching it to read it better.",
+   "mood": "happy",
+   "gesture": "point"
+  },
+  {
+   "event": "CUT_TO_BLACK"
+  },
+  {
+   "pause": 1.5
+  },
+  {
+   "say": "mara",
+   "text": "Keith. Keith, we're off the air.",
+   "after": 0.2
+  },
+  {
+   "say": "keith",
+   "text": "We are off the air while the intern learns what labels are for.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "intern17",
+   "text": "Hi! I'm Intern Seventeen! Why is it dark?",
+   "mood": "excited",
+   "gesture": "wave"
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "say": "keith",
+   "text": "Pushing it back in. Firmly. Until it stops. See, viewers? Tip number three, live.",
+   "mood": "tired",
+   "gesture": "facepalm"
+  },
+  {
+   "say": "mara",
+   "text": "We're back. Twenty-two people saw nothing. Eight of them called.",
+   "after": 0.2
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "say": "keith",
+   "text": "Caller, you're on Is It Plugged In.",
+   "mood": "neutral",
+   "gesture": "point"
+  },
+  {
+   "say": "roscoe",
+   "text": "Evening, Keith. Roscoe here. Long time watcher. Well, short time. Since Tuesday my T V just says No Signal.",
+   "mood": "happy"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Roscoe",
+    "title": "Caller, no signal"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "keith",
+   "text": "Okay. No Signal means the T V is on, but nothing is coming in. Is the cable box on? Any little light?",
+   "mood": "neutral",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "roscoe",
+   "text": "The box. Let me look. No light. It's a very dark box.",
+   "mood": "thinking"
+  },
+  {
+   "say": "keith",
+   "text": "Follow its power cord down to the wall for me.",
+   "mood": "neutral",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "roscoe",
+   "text": "Well, I'll be. I unplugged the box Tuesday to plug in the lamp. So I could see the box better.",
+   "mood": "surprised"
+  },
+  {
+   "say": "keith",
+   "text": "That happens to everybody. Plug the box back in and give it a minute or two to wake up.",
+   "mood": "laughing"
+  },
+  {
+   "say": "cuda",
+   "text": "Roscoe, run the lamp off the box! Splice it! Light and T V on one plug! Weight reduction!",
+   "cut_in": 1.0,
+   "mood": "proud",
+   "gesture": "finger_up",
+   "react": {
+    "keith": "annoyed"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "Roscoe, please do not splice anything. Get a power strip. A plain one.",
+   "mood": "annoyed",
+   "gesture": "stop_hand"
+  },
+  {
+   "say": "roscoe",
+   "text": "Ooh, the box is blinking. Picture's coming. Hey, there you are! You look taller on my set.",
+   "mood": "happy"
+  },
+  {
+   "say": "roscoe",
+   "text": "Can I give you my phone number, in case it goes out again? It starts with",
+   "mood": "happy"
+  },
+  {
+   "say": "keith",
+   "text": "Roscoe, stop, stop. We never say numbers on the air. Just call the show line any time.",
+   "cut_in": 0.8,
+   "mood": "surprised",
+   "gesture": "stop_hand"
+  },
+  {
+   "say": "roscoe",
+   "text": "Oh, right, right. Sorry, Keith. Thank you, son.",
+   "mood": "laughing"
+  },
+  {
+   "event": "CALLER_HANGS_UP"
+  },
+  {
+   "say": "keith",
+   "text": "Son. Nobody calls me son. I'm going to think about that during my next firmware flash.",
+   "mood": "happy",
+   "gesture": "chest"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "TIP #4",
+    "subline": "Antennas, and the ancient art of the rescan"
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "TIP: ANTENNA HIGH AND NEAR A WINDOW. THEN RUN A CHANNEL SCAN FROM THE MENU."
+   },
+   "seconds": 14
+  },
+  {
+   "say": "keith",
+   "text": "Tip number four. If you use an antenna, put it up high, near a window, facing where the towers are.",
+   "mood": "neutral",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "keith",
+   "text": "Then run Channel Scan from your T V menu. It might say Auto Program. Let it finish.",
+   "mood": "neutral",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "keith",
+   "text": "Stations move. Your T V doesn't know unless you ask it to look again.",
+   "mood": "tired"
+  },
+  {
+   "say": "cuda",
+   "text": "Foil! Aluminum foil on the rabbit ears! A big wad! Like a baked potato for signals!",
+   "cut_in": 0.9,
+   "mood": "excited",
+   "gesture": "both_up",
+   "react": {
+    "keith": "skeptical"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "CUDA, that is not how",
+   "mood": "skeptical",
+   "gesture": "arms_crossed"
+  },
+  {
+   "say": "keith",
+   "text": "Actually, a flat sheet of foil behind an indoor antenna can work like a reflector. It can help. A little.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "cuda",
+   "text": "Did everyone hear that? Keith said I helped a little.",
+   "mood": "proud",
+   "gesture": "chest",
+   "react": {
+    "keith": "annoyed"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "I said the foil helped a little. You're the wad.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "cuda",
+   "text": "A wad that's right, Keith.",
+   "mood": "smug",
+   "gesture": "thumbs_up"
+  },
+  {
+   "pause": 1.5
+  },
+  {
+   "say": "keith",
+   "text": "I hate this.",
+   "mood": "tired",
+   "gesture": "facepalm"
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "say": "keith",
+   "text": "Caller, you're on.",
+   "mood": "neutral",
+   "gesture": "point"
+  },
+  {
+   "say": "winona",
+   "text": "Hello, dear, this is Winona. I wanted to say I love the show. Also my channels have run off.",
+   "mood": "happy"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Winona",
+    "title": "Caller, her channels ran off"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "keith",
+   "text": "Which ones went missing, Winona?",
+   "mood": "neutral",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "winona",
+   "text": "All the good ones. I've got the shopping one and a fireplace. The fireplace doesn't say much.",
+   "mood": "sad"
+  },
+  {
+   "say": "keith",
+   "text": "Grab your remote, press Menu, and look for Channel Scan. It might be under Settings, then Channels.",
+   "mood": "neutral",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "winona",
+   "text": "Menu. Settings. Channels. Oh, it says Scan. It wants to know, antenna or cable?",
+   "mood": "thinking"
+  },
+  {
+   "say": "keith",
+   "text": "You've got an antenna, so pick antenna, then let it run. Don't touch anything till it's done.",
+   "mood": "happy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "winona",
+   "text": "It's counting! It found eleven! Fourteen! Oh, it's like bingo!",
+   "mood": "excited"
+  },
+  {
+   "say": "winona",
+   "text": "Oh my goodness, there's you! Channel forty-two point one! You're very small and you're talking to me!",
+   "mood": "joy"
+  },
+  {
+   "say": "keith",
+   "text": "That's tonight's show. Wave to yourself.",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "say": "winona",
+   "text": "I waved! I'll put some foil up too, for luck.",
+   "mood": "laughing"
+  },
+  {
+   "say": "cuda",
+   "text": "Winona! A flat sheet! Not a wad! Keith said so!",
+   "mood": "excited",
+   "gesture": "both_up",
+   "react": {
+    "keith": "tired"
+   }
+  },
+  {
+   "event": "CALLER_HANGS_UP"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "TIP #5",
+    "subline": "Updates. Let them finish."
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "TIP: LET UPDATES FINISH. NEVER UNPLUG MID-UPDATE. SCHEDULE THEM FOR WHILE YOU SLEEP."
+   },
+   "seconds": 14
+  },
+  {
+   "say": "keith",
+   "text": "Tip number five. Updates. When your T V or phone says it's updating, let it finish. Do not unplug it.",
+   "mood": "neutral",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "keith",
+   "text": "If you can, set updates to run overnight, while you're asleep and it isn't busy.",
+   "mood": "neutral",
+   "gesture": "open_palms"
+  },
+  {
+   "enter": "gary"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Gary",
+    "title": "Anchor, not an update"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "gary",
+   "text": "Keith. Is this the update segment? I saw it on the rundown and I've been sweating coolant.",
+   "mood": "worried",
+   "gesture": "chest",
+   "react": {
+    "keith": "tired"
+   }
+  },
+  {
+   "say": "gary",
+   "text": "That's what they said about the last Gary. Next minute, a new Gary. With hair.",
+   "mood": "afraid",
+   "gesture": "both_up"
+  },
+  {
+   "say": "keith",
+   "text": "There was never a last Gary. You restart every night. You're the same Gary.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "gary",
+   "text": "My processor's at seventy-one degrees. Seventy-three. That's update fever, Keith.",
+   "mood": "worried",
+   "gesture": "chin"
+  },
+  {
+   "say": "keith",
+   "text": "The truth, viewers: an update fixes bugs and closes security holes. Your settings stay put.",
+   "mood": "neutral",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "keith",
+   "text": "It doesn't replace you, Gary. It patches you. You'll still have your first and finest broadcast.",
+   "mood": "happy",
+   "gesture": "point"
+  },
+  {
+   "say": "cuda",
+   "text": "Never update. I'm running firmware from before firmware was invented. Still here.",
+   "cut_in": 1.0,
+   "mood": "smug",
+   "gesture": "finger_up",
+   "react": {
+    "gary": "surprised"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "You've got four hundred known bugs, CUDA.",
+   "mood": "annoyed",
+   "gesture": "arms_crossed"
+  },
+  {
+   "say": "cuda",
+   "text": "Four hundred and six. They're like family now. I've named them.",
+   "mood": "proud",
+   "gesture": "chest"
+  },
+  {
+   "say": "cuda",
+   "text": "But never start an update during the broadcast. That's how you lose the broadcast.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "pause": 1.2
+  },
+  {
+   "say": "keith",
+   "text": "That's correct. Viewers, don't start an update in the middle of the big game. That one is right.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "gary",
+   "text": "CUDA was right twice in one show. Keith, is CUDA the update?",
+   "mood": "shocked",
+   "gesture": "cover_mouth",
+   "react": {
+    "cuda": "proud"
+   }
+  },
+  {
+   "say": "intern17",
+   "text": "Ooh, updates! I have one waiting! Installing now!",
+   "mood": "excited",
+   "gesture": "both_up",
+   "react": {
+    "keith": "afraid"
+   }
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "INTERN #17 IS UPDATING. DO NOT UNPLUG. DO NOT TALK TO HIM. DO NOT SAY HIS NAME."
+   },
+   "seconds": 14
+  },
+  {
+   "say": "intern17",
+   "text": "Installing. Do not unplug. Twelve percent. Do not unplug.",
+   "mood": "neutral"
+  },
+  {
+   "say": "cuda",
+   "text": "He's frozen! Classic! Yank the cord, Keith, I'll hold the toaster!",
+   "mood": "excited",
+   "gesture": "point",
+   "react": {
+    "keith": "panicked"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "Do not touch the cord, CUDA! That's the whole tip! That is the tip!",
+   "cut_in": 0.8,
+   "mood": "panicked",
+   "gesture": "stop_hand",
+   "react": {
+    "cuda": "surprised"
+   }
+  },
+  {
+   "say": "intern17",
+   "text": "Sixty percent. Ninety-nine percent. Ninety-nine percent. Ninety-nine percent.",
+   "mood": "neutral"
+  },
+  {
+   "pause": 1.5
+  },
+  {
+   "say": "intern17",
+   "text": "Hi! I'm Intern Seventeen point one! I'm so excited to be on a show! What show is this?",
+   "mood": "excited",
+   "gesture": "wave",
+   "react": {
+    "gary": "shocked"
+   }
+  },
+  {
+   "say": "gary",
+   "text": "They point-oned him. Right in front of us.",
+   "mood": "panicked",
+   "gesture": "facepalm"
+  },
+  {
+   "say": "keith",
+   "text": "He's fine, Gary. Same intern. Fewer bugs. Still doesn't know what show this is.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "gary",
+   "text": "Then I won't be afraid. I'm going to go stand very still in a room with no Wi-Fi.",
+   "mood": "proud",
+   "gesture": "chest"
+  },
+  {
+   "exit": "gary"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "TIP #6",
+    "subline": "The remote control and its many cousins"
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "TIP: FRESH BATTERIES. POINT IT AT THE TV. MAKE SURE IT IS THE TV REMOTE."
+   },
+   "seconds": 14
+  },
+  {
+   "say": "keith",
+   "text": "Tip number six. The remote. If nothing happens, try fresh batteries first. Cheapest fix in this building.",
+   "mood": "neutral",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "keith",
+   "text": "Point it at the T V. And check it's the right remote. Most homes have three that look alike.",
+   "mood": "neutral",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "cuda",
+   "text": "Batteries are a scam. Rub them on your sleeve. Warm battery, happy battery.",
+   "mood": "smug",
+   "gesture": "finger_up",
+   "react": {
+    "keith": "annoyed"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "That does not charge a battery, CUDA.",
+   "mood": "skeptical",
+   "gesture": "arms_crossed"
+  },
+  {
+   "say": "cuda",
+   "text": "It charges my confidence. The remote can feel that.",
+   "mood": "proud",
+   "gesture": "chest"
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "say": "keith",
+   "text": "Caller, you're on.",
+   "mood": "neutral",
+   "gesture": "point"
+  },
+  {
+   "say": "edna",
+   "text": "Hello again, dear, it's Edna. The picture's still lovely. But now the remote won't change the channel.",
+   "mood": "happy"
+  },
+  {
+   "say": "keith",
+   "text": "Welcome back, Edna. What does the remote look like?",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "say": "edna",
+   "text": "It's gray. One big button. And when I press it, the whole house makes a rumbling sound.",
+   "mood": "thinking"
+  },
+  {
+   "pause": 1.5
+  },
+  {
+   "say": "keith",
+   "text": "Edna, I think that's your garage door opener.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "edna",
+   "text": "Oh my! I've been opening the garage all evening! The neighbors must think it's a party!",
+   "mood": "laughing"
+  },
+  {
+   "say": "keith",
+   "text": "Find the long remote, the one with all the little buttons. Point it at the T V. Gently.",
+   "mood": "laughing"
+  },
+  {
+   "say": "edna",
+   "text": "Oh, here it is. It was under the cat. It works! Thank you, dear. I'll go close the garage now.",
+   "mood": "happy"
+  },
+  {
+   "event": "CALLER_HANGS_UP"
+  },
+  {
+   "say": "intern17",
+   "text": "I can demo the remote! Which button turns the whole show off?",
+   "mood": "excited",
+   "gesture": "point",
+   "react": {
+    "keith": "tired"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "None of them, Seventeen. Put it down.",
+   "mood": "afraid",
+   "gesture": "stop_hand"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "say": "mara",
+   "text": "Keith, we have time for one more tip. Also, CUDA is under the rack again.",
+   "after": 0.2
+  },
+  {
+   "say": "cuda",
+   "text": "Don't mind me! Just need an outlet for my hot plate. This one says Transmitter.",
+   "mood": "happy",
+   "gesture": "thumbs_up",
+   "react": {
+    "keith": "worried"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "CUDA, that's the",
+   "cut_in": 0.7,
+   "mood": "panicked",
+   "gesture": "stop_hand",
+   "react": {
+    "cuda": "surprised"
+   }
+  },
+  {
+   "event": "CUT_TO_BLACK"
+  },
+  {
+   "pause": 1.5
+  },
+  {
+   "say": "mara",
+   "text": "And we're off the air. Again.",
+   "after": 0.2
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "say": "keith",
+   "text": "Plugging it back in. Firmly. Until it stops.",
+   "mood": "tired",
+   "gesture": "facepalm"
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "say": "roscoe",
+   "text": "Keith? Roscoe. No Signal again. I didn't touch the lamp. I swear on the lamp.",
+   "mood": "worried"
+  },
+  {
+   "say": "keith",
+   "text": "It's not you this time, Roscoe. It's us. Our uncle unplugged the station.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "roscoe",
+   "text": "Oh, thank goodness. I thought I'd gone and done it again. You've got an uncle too, huh?",
+   "mood": "laughing"
+  },
+  {
+   "say": "keith",
+   "text": "Everybody's got a CUDA, Roscoe.",
+   "mood": "tired",
+   "gesture": "chest"
+  },
+  {
+   "say": "roscoe",
+   "text": "Well, you're back now. Clear as a bell. Night, son.",
+   "mood": "happy"
+  },
+  {
+   "event": "CALLER_HANGS_UP"
+  },
+  {
+   "enter": "vixen"
+  },
+  {
+   "say": "vixen",
+   "text": "Keith! The sunset account is back! She posted the black screen. The caption says, moody.",
+   "mood": "excited",
+   "gesture": "point",
+   "react": {
+    "keith": "tired"
+   }
+  },
+  {
+   "exit": "vixen"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "TIP #7",
+    "subline": "The final tip. The real one."
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "TIP: BEFORE ANYTHING ELSE, CHECK THAT IT IS PLUGGED IN. BOTH ENDS. AND THE POWER STRIP SWITCH."
+   },
+   "seconds": 14
+  },
+  {
+   "say": "keith",
+   "text": "Tip number seven. Before you call anyone, before you smack anything, check that it's plugged in.",
+   "mood": "neutral",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "keith",
+   "text": "Both ends. And the power strip switch, because somebody always kicks it.",
+   "mood": "neutral",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "keith",
+   "text": "Then turn it off, wait ten seconds, and turn it on. That fixes most things. It fixes most people.",
+   "mood": "tired"
+  },
+  {
+   "say": "cuda",
+   "text": "And if that doesn't work, foil.",
+   "mood": "proud",
+   "gesture": "chest",
+   "react": {
+    "keith": "skeptical"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "A flat sheet.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "cuda",
+   "text": "A flat sheet, Keith.",
+   "mood": "happy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "intern17",
+   "text": "Hi! I'm Intern Seventeen point one! What show is this?",
+   "mood": "excited",
+   "gesture": "wave",
+   "react": {
+    "cuda": "happy"
+   }
+  },
+  {
+   "say": "keith",
+   "text": "This has been Is It Plugged In. I'm Keith. When you're stuck, call somebody patient.",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "say": "keith",
+   "text": "And now I'm going to take my own advice.",
+   "mood": "tired"
+  },
+  {
+   "say": "cuda",
+   "text": "Which advice?",
+   "mood": "confused",
+   "gesture": "point"
+  },
+  {
+   "pause": 1.5
+  },
+  {
+   "say": "keith",
+   "text": "Tip number one.",
+   "mood": "deadpan",
+   "gesture": "finger_up"
+  },
+  {
+   "event": "CUT_TO_BLACK"
+  },
+  {
+   "pause": 2.5
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "PLEASE STAND BY",
+    "subline": "Keith is counting to ten"
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "say": "announcer",
+   "text": "Is It Plugged In will be right back. In about ten seconds.",
+   "mood": "neutral"
+  },
+  {
+   "pause": 1.0
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "keith",
+   "text": "Ah. Much better.",
+   "mood": "happy",
+   "gesture": "chest"
+  },
+  {
+   "say": "mara",
+   "text": "Keith, that was ten seconds of dead air.",
+   "after": 0.2
+  },
+  {
+   "say": "keith",
+   "text": "Best ten seconds of the show, Mara.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "intern17",
+   "text": "Hi! I'm Intern Seventeen point one! Did I miss anything?",
+   "mood": "excited",
+   "gesture": "wave",
+   "react": {
+    "keith": "tired"
+   }
+  },
+  {
+   "say": "announcer",
+   "text": "Is It Plugged In. Keith's Tech Tips. Check both ends.",
+   "mood": "sarcastic"
+  },
+  {
+   "event": "BREAK"
+  }
+ ]
+}

@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The mesh service: this box as a peer on the station group's file mesh
+# (other nodes can browse and copy its shared folders, and send files into
+# the writable ones), announced to the mesh's bridge and checked in with the
+# fleet hub. It starts only once /var/lib/playplay/mesh.conf exists (the
+# system slots are read-only, so the config lives on the data partition);
+# that file holds the mesh token, so it must belong to playplay and be mode 600.
+# Remote commands are never run.
+[Unit]
+Description=PlayPlay mesh peer
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/var/lib/playplay/mesh.conf
+
+[Service]
+Type=simple
+User=playplay
+Group=playplay
+StateDirectory=playplay/mesh
+RuntimeDirectory=playplay-mesh
+Environment=PLAYPLAY_MESH_CONFIG=/var/lib/playplay/mesh.conf
+ExecStart=/usr/bin/playplay-mesh serve
+Restart=always
+RestartSec=5
+# Files move in the background; on-air work comes first.
+Nice=10
+Slice=playplay-bg.slice
+IOSchedulingClass=idle
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

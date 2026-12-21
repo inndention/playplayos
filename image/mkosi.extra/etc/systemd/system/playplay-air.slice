@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The on-air side of PlayPlay: the console, which runs the frame clock,
+# playout, graphics and encoders. It may use every CPU; its air threads pin
+# themselves to the CPUs that playplay-tune set aside. When the box is busy
+# it gets the CPU and disk before anything else.
+[Unit]
+Description=PlayPlay on-air work
+Before=slices.target
+
+[Slice]
+CPUWeight=1000
+IOWeight=1000

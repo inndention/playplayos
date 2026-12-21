@@ -81,7 +81,10 @@ def main() -> int:
 
     if a.history:
         for commit in git(root, "rev-list", "--all").split():
-            for rel in git(root, "ls-tree", "-r", "--name-only", commit).splitlines():
+            for entry in git(root, "ls-tree", "-r", commit).splitlines():
+                meta, rel = entry.split("\t", 1)
+                if meta.split()[1] != "blob":
+                    continue  # submodules are scanned in their own repositories
                 blob = git(root, "show", f"{commit}:{rel}")
                 scan_text(f"{commit[:10]}:{rel}", blob, deny, hits, rel)
             scan_text(f"{commit[:10]}:message", git(root, "log", "-1", "--format=%B", commit), deny, hits)

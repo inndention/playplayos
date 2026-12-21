@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The show's own PipeWire (docs/nhtv.md): the four bus sinks and nothing
+# else, run as the console's user, with its socket in /run/playplay-pw.
+[Unit]
+Description=PlayPlay show audio buses (PipeWire)
+After=systemd-sysusers.service local-fs.target
+
+[Service]
+User=playplay
+Group=playplay
+RuntimeDirectory=playplay-pw
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=yes
+Environment=HOME=/var/lib/playplay
+Environment=XDG_RUNTIME_DIR=/run/playplay-pw
+Environment=PIPEWIRE_RUNTIME_DIR=/run/playplay-pw
+Environment=XDG_CONFIG_HOME=/usr/share/playplay/show-pw
+ExecStart=/usr/bin/pipewire
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

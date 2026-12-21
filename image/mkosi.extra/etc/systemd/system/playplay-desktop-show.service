@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Starts the Plasma desktop if it isn't running, and switches the screen to
+# its terminal (tty2).
+[Unit]
+Description=Show the Plasma desktop
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/playplay/desktop-show

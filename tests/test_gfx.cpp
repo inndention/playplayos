@@ -258,7 +258,50 @@ void text_png_ticker_template() {
 
 } // namespace
 
+void scaling() {
+    // A 4x2 picture: left half white, right half clear.
+    Image src(4, 2);
+    for (std::uint32_t y = 0; y < 2; ++y)
+        for (std::uint32_t x = 0; x < 2; ++x)
+            for (int c = 0; c < 4; ++c)
+                src.row(y)[x * 4 + std::uint32_t(c)] = 255;
+    // Shrinking averages: one pixel per half.
+    const Image half = scale_image(src, 2, 1);
+    CHECK(half.width == 2 && half.height == 1);
+    CHECK(half.row(0)[3] == 255 && half.row(0)[2] == 255);
+    CHECK(half.row(0)[7] == 0);
+    // One pixel is the average of everything.
+    const Image one = scale_image(src, 1, 1);
+    CHECK(one.row(0)[3] >= 127 && one.row(0)[3] <= 128);
+    // Growing keeps the ends and blends the middle.
+    const Image big = scale_image(src, 16, 8);
+    CHECK(big.row(4)[3] == 255);             // far left
+    CHECK(big.row(4)[15 * 4 + 3] == 0);      // far right
+    const unsigned m = big.row(4)[8 * 4 + 3]; // the edge between them
+    CHECK(m > 0 && m < 255);
+    for (std::uint32_t x = 0; x < 16; ++x) // premultiplied stays valid
+        CHECK(big.row(2)[x * 4] <= big.row(2)[x * 4 + 3]);
+    CHECK(scale_image(src, 0, 3).width == 0);
+    // Cover: a wide picture on a square keeps the middle.
+    Image wide(8, 2);
+    for (std::uint32_t y = 0; y < 2; ++y)
+        for (std::uint32_t x = 0; x < 8; ++x)
+            wide.row(y)[x * 4 + 3] = (x >= 3 && x <= 4) ? 255 : 0;
+    const Image sq = cover_image(wide, 4, 4);
+    CHECK(sq.width == 4 && sq.height == 4);
+    CHECK(sq.row(2)[1 * 4 + 3] > 200 && sq.row(2)[2 * 4 + 3] > 200);
+    // Faded drawing.
+    std::vector<std::uint8_t> buf(4 * 4 * 4, 0);
+    Frame f;
+    f.desc = {4, 4, PixelFormat::BGRA8};
+    f.data = reinterpret_cast<std::byte*>(buf.data());
+    f.stride = 16;
+    draw_image(f, half, 0, 0, 128);
+    CHECK(buf[3] >= 127 && buf[3] <= 129);
+}
+
 int main() {
+    scaling();
     ycbcr_values();
     bars();
     keying();

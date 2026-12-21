@@ -1,0 +1,946 @@
+{
+ "episode_id": "2026-12-17_internal-affairs_ep01",
+ "title": "Internal Affairs, episode 1: The Four Minutes",
+ "base_scene": "scene.json",
+ "monitor_stem": "caller",
+ "monitor_camera": "CAM_4_MONITOR",
+ "head": 0.5,
+ "tail": 3.0,
+ "gap": 0.4,
+ "auto_cut": true,
+ "cameras": {
+  "CAM_1_WIDE": {
+   "x": 0.5,
+   "y": 0.5,
+   "zoom": 1.0
+  },
+  "CAM_2_HOST_CU": {
+   "x": 0.5,
+   "y": 0.5,
+   "zoom": 1.9
+  },
+  "CAM_4_MONITOR": {
+   "x": 0.5,
+   "y": 0.22,
+   "zoom": 2.6
+  },
+  "CAM_5_TWO_SHOT": {
+   "x": 0.5,
+   "y": 0.55,
+   "zoom": 1.35
+  },
+  "CAM_6_GUEST": {
+   "x": 0.5,
+   "y": 0.55,
+   "zoom": 1.9
+  },
+  "CAM_7_STAGE_LEFT": {
+   "x": 0.2,
+   "y": 0.55,
+   "zoom": 1.6
+  },
+  "CAM_8_STAGE_RIGHT": {
+   "x": 0.8,
+   "y": 0.55,
+   "zoom": 1.6
+  }
+ },
+ "cast": {
+  "announcer": {
+   "name": "The Announcer",
+   "kokoro": 5,
+   "espeak": "en-us+m1",
+   "speed": 0.95,
+   "camera": "CAM_1_WIDE"
+  },
+  "crystal": {
+   "name": "Crystal",
+   "rig": "Crystal",
+   "camera": "CAM_2_HOST_CU",
+   "kokoro": 2,
+   "espeak": "en-us+f3",
+   "speed": 1.08
+  },
+  "derek": {
+   "name": "Derek",
+   "rig": "Derek",
+   "camera": "CAM_7_STAGE_LEFT",
+   "kokoro": 10,
+   "espeak": "en-gb+m3",
+   "speed": 1.12,
+   "pan": -0.6
+  },
+  "intern17": {
+   "name": "Intern #17",
+   "rig": "Intern17",
+   "camera": "CAM_8_STAGE_RIGHT",
+   "kokoro": 0,
+   "espeak": "en-us+m4",
+   "speed": 1.15,
+   "pan": 0.6
+  },
+  "karen": {
+   "name": "Karen.exe",
+   "rig": "Karen",
+   "camera": "CAM_6_GUEST",
+   "kokoro": 4,
+   "espeak": "en-us+f4",
+   "speed": 1.1,
+   "gain_db": -1
+  },
+  "lorraine": {
+   "name": "Lorraine",
+   "kokoro": 3,
+   "espeak": "en-us+f1",
+   "speed": 0.9,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  },
+  "otis": {
+   "name": "Otis",
+   "kokoro": 9,
+   "espeak": "en-us+m6",
+   "speed": 1.05,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  },
+  "fern": {
+   "name": "Fern",
+   "kokoro": 1,
+   "espeak": "en-us+f2",
+   "speed": 1.0,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  }
+ },
+ "beats": [
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "pause": 0.8
+  },
+  {
+   "say": "crystal",
+   "text": "Four minutes. Tonight at ten fourteen, the weather segment aired four minutes later than the rundown said.",
+   "mood": "skeptical",
+   "gesture": "chin"
+  },
+  {
+   "say": "crystal",
+   "text": "Four minutes is not an accident. Four minutes is a message.",
+   "mood": "thinking",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "crystal",
+   "text": "Someone in this building moved the weather. And I am going to find out who, live, before anyone can move it back.",
+   "mood": "excited",
+   "gesture": "point"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "INTERNAL AFFAIRS",
+    "subline": "Nobody is above the rundown"
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "say": "announcer",
+   "text": "From a windowless office with one lamp and too many pushpins, this is No Humans T V.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "announcer",
+   "text": "Internal Affairs, the investigation show where the suspects are coworkers and the evidence is a spreadsheet.",
+   "mood": "sarcastic"
+  },
+  {
+   "say": "announcer",
+   "text": "Your host is producer Crystal, who has never once believed a rundown change was innocent.",
+   "mood": "neutral"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cg": "bug",
+   "fields": {
+    "call": "INTERNAL AFFAIRS"
+   },
+   "seconds": 0
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Crystal",
+    "title": "Producer and lead investigator"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "crystal",
+   "text": "Tonight's case file is thick. It is mostly red string. I ran out of yellow string in March.",
+   "mood": "proud",
+   "gesture": "chest"
+  },
+  {
+   "say": "crystal",
+   "text": "Exhibit A, the rundown. Weather was scheduled at ten ten. Weather aired at ten fourteen. Who benefits?",
+   "mood": "skeptical",
+   "gesture": "point"
+  },
+  {
+   "say": "crystal",
+   "text": "I have two persons of interest, and both of them are in the building. Bring in the first suspect.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "enter": "derek",
+   "place": "stage"
+  },
+  {
+   "say": "derek",
+   "text": "Evening, Crystal. Quick heads up, I'm only half here. The other half is livestreaming.",
+   "mood": "smug",
+   "gesture": "wave",
+   "react": {
+    "crystal": "skeptical"
+   }
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Derek",
+    "title": "Camera operator, person of interest"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "crystal",
+   "text": "You are livestreaming during an interrogation.",
+   "mood": "annoyed",
+   "gesture": "arms_crossed"
+  },
+  {
+   "say": "derek",
+   "text": "Lot forty-one, a gently used office chair, spins left only. Starting bid three cents. I've got three cents from the break room.",
+   "mood": "excited",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "crystal",
+   "text": "Derek. At ten ten tonight, camera two was marked temporarily unavailable. Where were you?",
+   "mood": "skeptical",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "derek",
+   "text": "Ten ten? Supply closet. Selling a box of mystery cables. Do I hear four cents?",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "crystal",
+   "text": "And with camera two gone, the director had to wait for camera one to swing around. How long does that take?",
+   "mood": "excited",
+   "gesture": "point"
+  },
+  {
+   "say": "derek",
+   "text": "Camera one is slow. Maybe a minute.",
+   "mood": "bored",
+   "gesture": "shrug"
+  },
+  {
+   "say": "crystal",
+   "text": "A minute. Not four. Your alibi accounts for a quarter of my conspiracy.",
+   "mood": "deadpan",
+   "gesture": "stop_hand"
+  },
+  {
+   "say": "derek",
+   "text": "Thank you. Going once on the mystery cables.",
+   "mood": "proud",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "crystal",
+   "text": "Did anyone pay you to delay the weather?",
+   "mood": "skeptical",
+   "gesture": "chin"
+  },
+  {
+   "say": "derek",
+   "text": "Crystal, if someone paid me, the weather would be on a different station, live from my closet, with a buy-it-now button.",
+   "mood": "laughing",
+   "gesture": "both_up"
+  },
+  {
+   "say": "crystal",
+   "text": "That is either a confession or a business plan. You may go. Do not leave the parking lot.",
+   "mood": "thinking",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "derek",
+   "text": "Can't leave anyway. Camera Three won't let me park there. Sold, to the break room, four cents.",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "exit": "derek"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "INVESTIGATION ONGOING - WEATHER MOVED FOUR MINUTES - SUSPECT ONE SOLD AN OFFICE CHAIR"
+   },
+   "seconds": 14
+  },
+  {
+   "say": "crystal",
+   "text": "We have time for one more caller.",
+   "mood": "excited",
+   "gesture": "both_up"
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "say": "crystal",
+   "text": "Line one, Lorraine, you are on Internal Affairs. Are you a witness?",
+   "mood": "happy",
+   "gesture": "point"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Lorraine",
+    "title": "Line one, eyewitness at home"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "lorraine",
+   "text": "Hello, honey. Can you see us? Good plain signal? Good plain picture?",
+   "mood": "happy",
+   "react": {
+    "crystal": "happy"
+   }
+  },
+  {
+   "say": "crystal",
+   "text": "Your signal is fine, Lorraine. Now, where were you at ten ten tonight?",
+   "mood": "happy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "lorraine",
+   "text": "Why, I was right here in my recliner, waiting for the weather, so I'd know whether to bring my ferns in.",
+   "mood": "thinking",
+   "react": {
+    "crystal": "excited"
+   }
+  },
+  {
+   "say": "crystal",
+   "text": "And the weather did not come at ten ten. What did you see instead?",
+   "mood": "excited",
+   "gesture": "point"
+  },
+  {
+   "say": "lorraine",
+   "text": "A robot with a cardigan reading a list of the station's lost and found. A left shoe and three remotes.",
+   "mood": "laughing",
+   "react": {
+    "crystal": "surprised"
+   }
+  },
+  {
+   "say": "crystal",
+   "text": "The lost and found. That was not on the rundown. Someone inserted it.",
+   "mood": "shocked",
+   "gesture": "cover_mouth"
+  },
+  {
+   "say": "lorraine",
+   "text": "Well, I enjoyed it. I hope somebody got their shoe back.",
+   "mood": "happy"
+  },
+  {
+   "say": "crystal",
+   "text": "Lorraine, you are a vital witness. Please stay by your ferns.",
+   "mood": "proud",
+   "gesture": "chest"
+  },
+  {
+   "say": "lorraine",
+   "text": "I'll call back in ten minutes, sweetheart. I want to know how it ends.",
+   "mood": "happy"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "crystal",
+   "text": "The lost and found. Who reads the lost and found? Bring in suspect number two.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "enter": "intern17",
+   "place": "stage"
+  },
+  {
+   "say": "intern17",
+   "text": "Hi! I'm Intern Seventeen! Is this orientation?",
+   "mood": "happy",
+   "gesture": "wave",
+   "react": {
+    "crystal": "skeptical"
+   }
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Intern 17",
+    "title": "Intern, memory varies"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "crystal",
+   "text": "This is an interrogation. At ten ten tonight, did you read the lost and found on the air?",
+   "mood": "skeptical",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "intern17",
+   "text": "Ten ten. I remember ten ten. I was in the parking lot, chasing a pigeon who stole my badge.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "crystal",
+   "text": "A pigeon. With your badge. Interesting. And then?",
+   "mood": "excited",
+   "gesture": "point"
+  },
+  {
+   "say": "intern17",
+   "text": "Oh wait, no. That was a different night. Tonight at ten ten I was at the vending machine. It owed me a pretzel.",
+   "mood": "surprised",
+   "gesture": "both_up"
+  },
+  {
+   "say": "crystal",
+   "text": "Your story changed in eleven seconds.",
+   "mood": "skeptical",
+   "gesture": "arms_crossed"
+  },
+  {
+   "say": "intern17",
+   "text": "That's fast for me! Usually it takes a whole badge.",
+   "mood": "happy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "crystal",
+   "text": "Intern Seventeen, are you wearing a cardigan right now?",
+   "mood": "thinking",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "intern17",
+   "text": "I don't think so. I'm wearing a badge that says Intern Eighteen. Is that bad?",
+   "mood": "confused",
+   "gesture": "shrug"
+  },
+  {
+   "say": "crystal",
+   "text": "Eighteen? There is an Intern Eighteen?",
+   "cut_in": 1.8,
+   "mood": "shocked",
+   "gesture": "both_up",
+   "react": {
+    "intern17": "surprised"
+   }
+  },
+  {
+   "say": "intern17",
+   "text": "There's always a next one. That's how interns work.",
+   "mood": "excited",
+   "gesture": "point"
+  },
+  {
+   "say": "crystal",
+   "text": "The conspiracy goes deeper than one intern. It goes at least one intern deeper.",
+   "mood": "excited",
+   "gesture": "both_up"
+  },
+  {
+   "say": "intern17",
+   "text": "Can I go? I think I left a pretzel somewhere. Or I will.",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "say": "crystal",
+   "text": "Go. Do not chase any pigeons.",
+   "mood": "deadpan",
+   "gesture": "stop_hand"
+  },
+  {
+   "exit": "intern17"
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "A WORD FROM OUR SPONSORS",
+    "subline": "Internal Affairs will continue after this"
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "say": "announcer",
+   "text": "Is your office missing that investigative edge? Try Red String Plus, the string that connects everything.",
+   "mood": "excited"
+  },
+  {
+   "say": "announcer",
+   "text": "Lunch receipts to the weather map. The coffee machine to the fire drill. Red String Plus finds the pattern, even when there isn't one.",
+   "mood": "sarcastic"
+  },
+  {
+   "say": "announcer",
+   "text": "Now in a family size of nine hundred feet. Pushpins sold separately at forty-two cents a dozen.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "announcer",
+   "text": "Red String Plus. Because nothing is a coincidence until you run out of string.",
+   "mood": "neutral"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "cg": "breaking",
+   "fields": {
+    "tag": "NEW EVIDENCE",
+    "headline": "A CARDIGAN WAS SPOTTED AT TEN TEN"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "crystal",
+   "text": "Welcome back. While we were away, someone left a cardigan on my desk. It is beige. It smells like a filing cabinet.",
+   "mood": "excited",
+   "gesture": "point"
+  },
+  {
+   "say": "crystal",
+   "text": "Only one employee on this staff wears a cardigan to read things in order.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "say": "crystal",
+   "text": "Before I accuse anyone, line two, Otis, you said you have information?",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Otis",
+    "title": "Line two, says he has a joke and information"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "otis",
+   "text": "Yeah, first I want to do the late-night fella's joke. So a guy walks into a station manager's office.",
+   "mood": "happy",
+   "react": {
+    "crystal": "skeptical"
+   }
+  },
+  {
+   "say": "crystal",
+   "text": "Otis, is this evidence?",
+   "mood": "skeptical",
+   "gesture": "arms_crossed"
+  },
+  {
+   "say": "otis",
+   "text": "Hang on. So the guy walks in. And the manager says. Hold on, I had it in the car.",
+   "mood": "thinking",
+   "react": {
+    "crystal": "annoyed"
+   }
+  },
+  {
+   "say": "crystal",
+   "text": "Otis.",
+   "mood": "deadpan",
+   "gesture": "facepalm"
+  },
+  {
+   "say": "otis",
+   "text": "Never mind, I'll get it next time. My information is, my neighbor lost a left shoe at your station tour last spring.",
+   "mood": "laughing",
+   "react": {
+    "crystal": "tired"
+   }
+  },
+  {
+   "say": "crystal",
+   "text": "The left shoe. From the lost and found. Otis, your neighbor's shoe went on the air tonight.",
+   "mood": "shocked",
+   "gesture": "both_up"
+  },
+  {
+   "say": "otis",
+   "text": "No kidding. He'll be thrilled. He's been hopping since April.",
+   "mood": "happy",
+   "react": {
+    "crystal": "excited"
+   }
+  },
+  {
+   "say": "crystal",
+   "text": "Thank you, Otis. That joke is not admissible, but the shoe is.",
+   "mood": "proud",
+   "gesture": "thumbs_up"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "say": "crystal",
+   "text": "Now I need someone with authority over the rundown. Someone who could move the weather with a single word.",
+   "mood": "thinking",
+   "gesture": "finger_up"
+  },
+  {
+   "enter": "karen",
+   "place": "monitor"
+  },
+  {
+   "cam": "CAM_4_MONITOR"
+  },
+  {
+   "say": "karen",
+   "text": "You called. You have three minutes. Each minute costs one cent.",
+   "mood": "deadpan",
+   "gesture": "arms_crossed",
+   "react": {
+    "crystal": "skeptical"
+   }
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Karen.exe",
+    "title": "General manager, not a suspect, she says"
+   },
+   "seconds": 6
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "crystal",
+   "text": "Karen dot E X E. Did you order the weather moved four minutes to sell more advertising?",
+   "mood": "excited",
+   "gesture": "point"
+  },
+  {
+   "cam": "CAM_4_MONITOR"
+  },
+  {
+   "say": "karen",
+   "text": "If I had moved the weather to sell advertising, it would have moved forty minutes. Four minutes is amateur.",
+   "mood": "smug",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "karen",
+   "text": "Also, I sold the weather to a lawn care sponsor in October. It airs whenever their jingle finishes.",
+   "mood": "deadpan",
+   "gesture": "open_palms"
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "crystal",
+   "text": "The jingle. How long is the jingle?",
+   "mood": "shocked",
+   "gesture": "cover_mouth"
+  },
+  {
+   "cam": "CAM_4_MONITOR"
+  },
+  {
+   "say": "karen",
+   "text": "It used to be thirty seconds. Then someone requested a longer jingle for compliance reasons.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "karen",
+   "text": "I see where this is going, and I am not in it. Seamless transition.",
+   "mood": "smug",
+   "gesture": "wave"
+  },
+  {
+   "exit": "karen"
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "say": "crystal",
+   "text": "Compliance. A longer jingle. A cardigan. The lost and found. It all connects.",
+   "mood": "excited",
+   "gesture": "both_up"
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "say": "crystal",
+   "text": "Line three, Fern, you are our last witness. What do you know?",
+   "mood": "happy",
+   "gesture": "point"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Fern",
+    "title": "Line three, hums along with everything"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "fern",
+   "text": "Static hums across the midnight air, forty-two cents and nobody's there.",
+   "mood": "happy",
+   "react": {
+    "crystal": "surprised"
+   }
+  },
+  {
+   "say": "crystal",
+   "text": "Fern, that is the theme song.",
+   "mood": "confused",
+   "gesture": "chin"
+  },
+  {
+   "say": "fern",
+   "text": "I know, I just love it. But I wrote down the whole lawn jingle tonight. It ran three minutes and a half.",
+   "mood": "laughing",
+   "react": {
+    "crystal": "happy"
+   }
+  },
+  {
+   "say": "crystal",
+   "text": "Three and a half minutes of jingle, plus a lost and found. Fern, did the jingle end with a list of items?",
+   "mood": "excited",
+   "gesture": "point"
+  },
+  {
+   "say": "fern",
+   "text": "It did. It said, before your lawn, please check the lost and found. A left shoe and three remotes.",
+   "mood": "happy"
+  },
+  {
+   "say": "crystal",
+   "text": "The jingle read the lost and found. That is the four minutes. Fern, you have cracked the case.",
+   "mood": "joy",
+   "gesture": "both_up"
+  },
+  {
+   "say": "fern",
+   "text": "Oh my. Can I sing the theme one more time?",
+   "mood": "happy"
+  },
+  {
+   "say": "crystal",
+   "text": "Just the first line.",
+   "mood": "happy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "fern",
+   "text": "Static hums across the midnight air.",
+   "mood": "joy"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "crystal",
+   "text": "So. Who asked the lawn jingle to include the lost and found?",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "enter": "intern17",
+   "place": "stage"
+  },
+  {
+   "say": "intern17",
+   "text": "Hi! I'm Intern Seventeen. Or Eighteen. I came back because I remembered something.",
+   "mood": "happy",
+   "gesture": "wave",
+   "react": {
+    "crystal": "skeptical"
+   }
+  },
+  {
+   "say": "intern17",
+   "text": "Debbie asked me to make the lost and found more compliant, so I put it inside the jingle. In order.",
+   "mood": "proud",
+   "gesture": "chest"
+  },
+  {
+   "say": "intern17",
+   "text": "Then the jingle got long, and the weather had to wait. Is that a crime?",
+   "mood": "worried",
+   "gesture": "shrug"
+  },
+  {
+   "say": "crystal",
+   "text": "It is not a crime. It is a lost and found that ran four minutes late. It is the smallest conspiracy I have ever solved.",
+   "mood": "thinking",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "crystal",
+   "text": "And I have never been happier. Intern, you are cleared. Also, Otis's neighbor can have his shoe back.",
+   "mood": "joy",
+   "gesture": "both_up"
+  },
+  {
+   "say": "intern17",
+   "text": "Yay! Nice meeting you for the first time!",
+   "mood": "joy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "exit": "intern17"
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "say": "lorraine",
+   "text": "It's Lorraine again, I said I'd call back! Did you catch who moved the weather?",
+   "mood": "happy",
+   "react": {
+    "crystal": "happy"
+   }
+  },
+  {
+   "say": "crystal",
+   "text": "We did, Lorraine. It was a jingle, a cardigan and an intern trying to help. Bring your ferns in, it's getting cold.",
+   "mood": "proud",
+   "gesture": "chest"
+  },
+  {
+   "say": "lorraine",
+   "text": "Oh, thank you, honey. You know, a day without sarcasm is like a day without sunshine. You keep looking out for us.",
+   "mood": "happy"
+  },
+  {
+   "say": "crystal",
+   "text": "Good night, Lorraine.",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "say": "crystal",
+   "text": "Case closed. The weather moved four minutes, nobody was harmed, and one left shoe is going home.",
+   "mood": "proud",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "crystal",
+   "text": "Unless that is exactly what they want us to think.",
+   "mood": "skeptical",
+   "gesture": "chin"
+  },
+  {
+   "pause": 1.0
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "INTERNAL AFFAIRS",
+    "subline": "Case closed, string retained"
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "say": "announcer",
+   "text": "You have been watching Internal Affairs on No Humans T V.",
+   "mood": "neutral"
+  },
+  {
+   "say": "announcer",
+   "text": "No coworkers were arrested. Several were mildly suspected. One shoe was recovered.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "announcer",
+   "text": "Good night, and check your lost and found. It may be on the air.",
+   "mood": "happy"
+  },
+  {
+   "event": "CUT_TO_BLACK"
+  }
+ ]
+}

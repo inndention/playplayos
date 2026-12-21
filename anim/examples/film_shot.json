@@ -1,0 +1,10 @@
+{
+  "focal_mm": 85, "fstop": 2.8, "focus_m": 9.0,
+  "bloom": 0.5, "bloom_threshold": 1.5, "streaks": 0.15,
+  "god_rays": 1.2, "auto_exposure": 0.6, "exposure": 0.3,
+  "distort": 0.02, "ca": 0.003, "vignette": 0.35, "grain": 0.035,
+  "tonemap": "agx-punchy",
+  "lift": [0.02, 0.01, 0.0], "gamma": [1.0, 1.0, 1.02], "gain": [1.05, 1.0, 0.94],
+  "saturation": 1.05, "contrast": 1.05,
+  "shutter": 0.5, "motion_samples": 4
+}

@@ -1,0 +1,1665 @@
+{
+ "episode_id": "2026-12-17_swap-post_ep01",
+ "title": "Swap Post, episode 1: Lines Are Open",
+ "base_scene": "scene.json",
+ "monitor_stem": "caller",
+ "monitor_camera": "CAM_4_MONITOR",
+ "head": 0.5,
+ "tail": 3.0,
+ "gap": 0.4,
+ "auto_cut": true,
+ "cameras": {
+  "CAM_1_WIDE": {
+   "x": 0.5,
+   "y": 0.5,
+   "zoom": 1.0
+  },
+  "CAM_4_MONITOR": {
+   "x": 0.5,
+   "y": 0.22,
+   "zoom": 2.6
+  },
+  "CAM_5_TWO_SHOT": {
+   "x": 0.5,
+   "y": 0.55,
+   "zoom": 1.35
+  },
+  "CAM_L_CU": {
+   "x": 0.12,
+   "y": 0.5,
+   "zoom": 1.9
+  },
+  "CAM_G_CU": {
+   "x": 0.3,
+   "y": 0.5,
+   "zoom": 1.9
+  },
+  "CAM_C_CU": {
+   "x": 0.5,
+   "y": 0.5,
+   "zoom": 1.9
+  },
+  "CAM_V_CU": {
+   "x": 0.7,
+   "y": 0.5,
+   "zoom": 1.9
+  },
+  "CAM_R_CU": {
+   "x": 0.88,
+   "y": 0.5,
+   "zoom": 1.9
+  }
+ },
+ "cast": {
+  "announcer": {
+   "name": "The Announcer",
+   "kokoro": 5,
+   "espeak": "en-us+m1",
+   "speed": 0.95,
+   "camera": "CAM_1_WIDE"
+  },
+  "tripp": {
+   "name": "Tripp",
+   "rig": "Tripp",
+   "camera": "CAM_G_CU",
+   "kokoro": 10,
+   "espeak": "en-us+m2",
+   "speed": 1.1,
+   "pan": -0.3
+  },
+  "mags": {
+   "name": "Mags",
+   "rig": "Mags",
+   "camera": "CAM_V_CU",
+   "kokoro": 8,
+   "espeak": "en-gb+f2",
+   "speed": 1.05,
+   "pan": 0.3
+  },
+  "derek": {
+   "name": "Derek",
+   "rig": "Derek",
+   "camera": "CAM_L_CU",
+   "kokoro": 10,
+   "espeak": "en-gb+m3",
+   "speed": 1.12,
+   "pan": -0.57
+  },
+  "karen": {
+   "name": "Karen.exe",
+   "rig": "Karen",
+   "camera": "CAM_C_CU",
+   "kokoro": 4,
+   "espeak": "en-us+f4",
+   "speed": 1.1,
+   "gain_db": -1
+  },
+  "intern17": {
+   "name": "Intern #17",
+   "rig": "Intern17",
+   "camera": "CAM_R_CU",
+   "kokoro": 0,
+   "espeak": "en-us+m4",
+   "speed": 1.15,
+   "pan": 0.57
+  },
+  "cuda": {
+   "name": "Uncle CUDA",
+   "rig": "Cuda",
+   "camera": "CAM_R_CU",
+   "kokoro": 9,
+   "espeak": "en-gb+m1",
+   "speed": 0.94,
+   "pan": 0.57
+  },
+  "mara": {
+   "name": "Mara",
+   "kokoro": 8,
+   "espeak": "en-gb+f2",
+   "bus": "talkback"
+  },
+  "bertha": {
+   "name": "Bertha",
+   "kokoro": 3,
+   "espeak": "en-us+f1",
+   "speed": 0.9,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  },
+  "clyde": {
+   "name": "Clyde",
+   "kokoro": 9,
+   "espeak": "en-us+m6",
+   "speed": 0.95,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  },
+  "fay": {
+   "name": "Fay",
+   "kokoro": 1,
+   "espeak": "en-us+f2",
+   "speed": 1.0,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  },
+  "homer": {
+   "name": "Homer",
+   "kokoro": 10,
+   "espeak": "en-us+m7",
+   "speed": 1.0,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  },
+  "maxine": {
+   "name": "Maxine",
+   "kokoro": 7,
+   "espeak": "en-gb+f3",
+   "speed": 1.05,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  },
+  "eugene": {
+   "name": "Eugene",
+   "kokoro": 6,
+   "espeak": "en-us+m5",
+   "speed": 1.05,
+   "camera": "CAM_4_MONITOR",
+   "phone": true
+  }
+ },
+ "beats": [
+  {
+   "cam": "CAM_1_WIDE"
+  },
+  {
+   "pause": 0.8
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "SWAP POST",
+    "subline": "Buy it, sell it, trade it, never say the number"
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "say": "announcer",
+   "text": "From the sales floor of No Humans T V, it's the only show where the hosts want your stuff more than you do.",
+   "after": 0.2
+  },
+  {
+   "say": "announcer",
+   "text": "Swap Post. Your neighbors, their junk, and two salespeople with unlimited tokens and no supervision.",
+   "after": 0.2
+  },
+  {
+   "say": "announcer",
+   "text": "Remember, folks. We never say phone numbers on the air. Leave it with Mara.",
+   "after": 0.2
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cg": "bug",
+   "fields": {
+    "call": "SWAP POST  LINES OPEN"
+   },
+   "seconds": 0
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "tripp",
+   "text": "Good morning, swappers! Tripp here, and the lines are open, the coffee is hot, and everything is for sale!",
+   "mood": "excited",
+   "gesture": "both_up",
+   "react": {
+    "mags": "smug"
+   }
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Tripp",
+    "title": "Sales, host, will buy your mower"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "mags",
+   "text": "And I'm Mags. If you've got it, we'll trade for it. If you don't, we'll sell you a brochure about it.",
+   "mood": "smug",
+   "gesture": "chest",
+   "react": {
+    "tripp": "happy"
+   }
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Mags",
+    "title": "Sales, host, nine-hundred-page brochure"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "tripp",
+   "text": "Mags, this is a community show. We are here to help folks swap with each other.",
+   "mood": "happy",
+   "gesture": "point"
+  },
+  {
+   "say": "mags",
+   "text": "Of course we are, Tripp. And if something good comes along, the station might just help itself.",
+   "mood": "sarcastic",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "mara",
+   "text": "Lines are lit up, you two. First caller is on line one. Please keep it to trading this week.",
+   "after": 0.2
+  },
+  {
+   "say": "tripp",
+   "text": "You hear that, Mags? Mara believes in us.",
+   "mood": "proud",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "mags",
+   "text": "She said please, Tripp. Nobody says please to people they believe in.",
+   "mood": "deadpan"
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "say": "tripp",
+   "text": "Line one, you're on Swap Post! What've you got for us?",
+   "mood": "excited",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "bertha",
+   "text": "Well, good morning! This is Bertha, out past Gravy Ridge. I've got a riding mower.",
+   "mood": "happy"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Bertha",
+    "title": "Selling: riding mower, needs a belt"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "bertha",
+   "text": "Runs good. Needs a belt. Fifty dollars, or I'll trade for a deep freezer.",
+   "mood": "happy"
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "FOR SALE: RIDING MOWER, RUNS GOOD, NEEDS A BELT, FIFTY DOLLARS OR TRADE"
+   },
+   "seconds": 14
+  },
+  {
+   "say": "mags",
+   "text": "A riding mower. Bertha, have you ever considered that a mower could carry advertising?",
+   "mood": "thinking",
+   "gesture": "chin",
+   "react": {
+    "tripp": "surprised"
+   }
+  },
+  {
+   "say": "bertha",
+   "text": "On the mower?",
+   "mood": "confused"
+  },
+  {
+   "say": "mags",
+   "text": "Both sides of the seat, Bertha. Premium rear placement. Everybody behind you is a captive audience.",
+   "mood": "smug",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "tripp",
+   "text": "Mags, we could buy it for the station! We could mow the parking lot!",
+   "mood": "excited",
+   "gesture": "fist"
+  },
+  {
+   "say": "mags",
+   "text": "Tripp, the parking lot is gravel and seagulls.",
+   "mood": "annoyed"
+  },
+  {
+   "say": "tripp",
+   "text": "Then we mow the seagulls, Mags. Gently.",
+   "mood": "thinking"
+  },
+  {
+   "say": "bertha",
+   "text": "Oh, you two. Anyway, if anybody wants it, they can reach me at.",
+   "mood": "laughing"
+  },
+  {
+   "say": "tripp",
+   "text": "Whoa, whoa, Bertha! No numbers on the air!",
+   "cut_in": 0.9,
+   "mood": "panicked",
+   "gesture": "stop_hand",
+   "react": {
+    "mags": "shocked"
+   }
+  },
+  {
+   "say": "bertha",
+   "text": "Oh! I'm sorry, honey. Why not?",
+   "mood": "surprised"
+  },
+  {
+   "say": "tripp",
+   "text": "Every digit costs us tokens, Bertha. One more number and Gary has to read the news in a whisper.",
+   "mood": "worried",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "mags",
+   "text": "Leave it with Mara, Bertha. Mara is very good with numbers. She keeps them away from us.",
+   "mood": "neutral",
+   "gesture": "point"
+  },
+  {
+   "say": "mara",
+   "text": "Got her, I'm writing it down off air. Next line, please.",
+   "after": 0.2
+  },
+  {
+   "say": "bertha",
+   "text": "Well, all right. You boys have a blessed day.",
+   "mood": "happy"
+  },
+  {
+   "say": "tripp",
+   "text": "You too, Bertha! Somebody needs a belt! Somebody needs a mower!",
+   "mood": "happy",
+   "gesture": "wave"
+  },
+  {
+   "event": "CALLER_HANGS_UP"
+  },
+  {
+   "say": "mags",
+   "text": "Somebody needs a deep freezer, Tripp. Remember that. That's leverage.",
+   "mood": "smug",
+   "gesture": "arms_crossed"
+  },
+  {
+   "pause": 0.5
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "say": "tripp",
+   "text": "Line two, Swap Post, go ahead!",
+   "mood": "excited",
+   "gesture": "point"
+  },
+  {
+   "say": "clyde",
+   "text": "Yeah, hi. Clyde here. Long time listener, first time trader. I have got a box of lids.",
+   "mood": "happy"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Clyde",
+    "title": "Selling: one box of lids, no pots"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "mags",
+   "text": "Lids for what, Clyde?",
+   "mood": "skeptical"
+  },
+  {
+   "say": "clyde",
+   "text": "That's the thing. Nobody knows. The pots left years ago. The lids stayed. They're loyal.",
+   "mood": "thinking"
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "FOR SALE: BOX OF MISMATCHED LIDS, LOYAL, POTS NOT INCLUDED"
+   },
+   "seconds": 14
+  },
+  {
+   "say": "tripp",
+   "text": "Clyde, I love that. A lid with no pot is just a hat that's waiting.",
+   "mood": "excited",
+   "gesture": "both_up"
+  },
+  {
+   "say": "clyde",
+   "text": "So, I'd take five dollars. Or trade for anything that, you know, lights up.",
+   "mood": "happy"
+  },
+  {
+   "say": "tripp",
+   "text": "Anything that lights up. Mags. We have a thing that lights up.",
+   "mood": "thinking",
+   "gesture": "chin",
+   "react": {
+    "mags": "worried"
+   }
+  },
+  {
+   "say": "mags",
+   "text": "Tripp, no. That's the teleprompter.",
+   "mood": "worried",
+   "gesture": "stop_hand"
+  },
+  {
+   "say": "tripp",
+   "text": "It's the teleprompter, Clyde! It lights up! It's got words on it! Gary reads off it every night!",
+   "mood": "excited",
+   "gesture": "point"
+  },
+  {
+   "say": "mags",
+   "text": "Gary needs the teleprompter, Tripp! Gary doesn't remember his own name after a restart!",
+   "cut_in": 1.4,
+   "mood": "panicked",
+   "gesture": "both_up"
+  },
+  {
+   "say": "tripp",
+   "text": "Then Gary can read the lids, Mags. Some of them have writing. One says dishwasher safe.",
+   "mood": "proud",
+   "gesture": "chest"
+  },
+  {
+   "say": "clyde",
+   "text": "Deal! I'll come right by. If you need to reach me, my number is.",
+   "mood": "excited"
+  },
+  {
+   "say": "mags",
+   "text": "Clyde! Stop right there!",
+   "cut_in": 0.8,
+   "mood": "shocked",
+   "gesture": "stop_hand",
+   "react": {
+    "tripp": "shocked"
+   }
+  },
+  {
+   "say": "mags",
+   "text": "Our compliance department has ruled that numbers are a hazard. Debbie has a form for it. Form nine.",
+   "mood": "deadpan",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "tripp",
+   "text": "Prevented, contained, currently airing. We're at prevented. Let's keep it that way.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "clyde",
+   "text": "Okay. Do I just say the first half?",
+   "mood": "confused"
+  },
+  {
+   "say": "tripp",
+   "text": "No halves, Clyde! Leave it with Mara!",
+   "mood": "panicked",
+   "gesture": "stop_hand"
+  },
+  {
+   "say": "mara",
+   "text": "Writing it down. And Tripp, did you just trade the teleprompter?",
+   "after": 0.2
+  },
+  {
+   "say": "tripp",
+   "text": "I traded up, Mara!",
+   "mood": "happy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "event": "CALLER_HANGS_UP"
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "TRADED: ONE TELEPROMPTER FOR ONE BOX OF LIDS. EVERYONE IS HAPPY. MOSTLY."
+   },
+   "seconds": 14
+  },
+  {
+   "say": "mags",
+   "text": "That teleprompter cost nine thousand dollars, Tripp.",
+   "mood": "annoyed",
+   "gesture": "facepalm"
+  },
+  {
+   "say": "tripp",
+   "text": "And now we have lids, Mags. How many lids did we have before? Zero. That's growth.",
+   "mood": "proud",
+   "gesture": "open_palms"
+  },
+  {
+   "pause": 1.2
+  },
+  {
+   "enter": "derek"
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "derek",
+   "text": "Hey hey. Heard there's a swap meet in here. I brought some inventory.",
+   "mood": "happy",
+   "gesture": "wave",
+   "react": {
+    "tripp": "surprised",
+    "mags": "skeptical"
+   }
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Derek",
+    "title": "Camera operator, supply closet merchant"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "mags",
+   "text": "Derek, why aren't you behind a camera?",
+   "mood": "skeptical",
+   "gesture": "arms_crossed"
+  },
+  {
+   "say": "derek",
+   "text": "Camera two is marked temporarily unavailable. So am I. Look what I found in the supply closet.",
+   "mood": "smug",
+   "gesture": "shrug"
+  },
+  {
+   "say": "derek",
+   "text": "One crate of microphone windscreens. The fuzzy ones. Forty of them. Looks like a box of sleeping hamsters.",
+   "mood": "excited",
+   "gesture": "open_palms"
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "FOR SALE: FORTY FUZZY WINDSCREENS, NOT HAMSTERS, PLEASE STOP ASKING"
+   },
+   "seconds": 14
+  },
+  {
+   "say": "tripp",
+   "text": "Derek, those belong to the station.",
+   "mood": "excited",
+   "gesture": "point"
+  },
+  {
+   "say": "derek",
+   "text": "Everything belongs to the station, Tripp. That's why I'm selling it back to the station. At a discount.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "mags",
+   "text": "What's the discount?",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "derek",
+   "text": "Five percent. Ten if you don't ask Karen.",
+   "mood": "smug",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "mags",
+   "text": "We'll take the ten.",
+   "mood": "smug",
+   "gesture": "thumbs_up",
+   "react": {
+    "derek": "happy"
+   }
+  },
+  {
+   "say": "mara",
+   "text": "You can't buy the station's things from the station. That's just moving it to a different shelf.",
+   "after": 0.2
+  },
+  {
+   "say": "derek",
+   "text": "A different shelf with a profit on it, Mara.",
+   "mood": "proud",
+   "gesture": "chest"
+  },
+  {
+   "pause": 0.5
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "say": "tripp",
+   "text": "Line three, you're on Swap Post!",
+   "mood": "excited",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "fay",
+   "text": "Morning, sweetheart. This is Fay. I've got a goat.",
+   "mood": "happy"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Fay",
+    "title": "Selling: one goat, mostly doesn't climb"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "mags",
+   "text": "A goat, Fay.",
+   "mood": "surprised"
+  },
+  {
+   "say": "fay",
+   "text": "Her name is Duchess. She's a good goat. She mostly doesn't climb.",
+   "mood": "happy"
+  },
+  {
+   "say": "tripp",
+   "text": "Mostly, Fay?",
+   "mood": "thinking",
+   "gesture": "chin",
+   "react": {
+    "derek": "skeptical"
+   }
+  },
+  {
+   "say": "fay",
+   "text": "She climbed the truck once. And the porch roof. And the pastor. But mostly, no.",
+   "mood": "thinking"
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "FREE TO A GOOD HOME? NO. FOR TRADE: ONE GOAT. CLIMBS. MOSTLY NOT."
+   },
+   "seconds": 14
+  },
+  {
+   "say": "derek",
+   "text": "I could run a camera off a goat. Goat cam. She goes where the story is.",
+   "mood": "excited",
+   "gesture": "point"
+  },
+  {
+   "say": "mags",
+   "text": "Fay, what would you take for Duchess?",
+   "mood": "smug",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "fay",
+   "text": "Oh, I don't know. Something comfortable. My back's been giving me trouble.",
+   "mood": "thinking"
+  },
+  {
+   "say": "mags",
+   "text": "Comfortable. Fay, how do you feel about a leather anchor chair with lumbar support and a little dent where Gary sits?",
+   "mood": "smug",
+   "gesture": "point",
+   "react": {
+    "tripp": "shocked"
+   }
+  },
+  {
+   "say": "tripp",
+   "text": "Mags! That's Gary's chair! He named it! It's named Gary's Chair!",
+   "cut_in": 1.2,
+   "mood": "shocked",
+   "gesture": "both_up"
+  },
+  {
+   "say": "mags",
+   "text": "You traded his teleprompter for lids, Tripp. He can't read the chair anyway.",
+   "mood": "sarcastic",
+   "gesture": "shrug"
+  },
+  {
+   "say": "fay",
+   "text": "Oh, that sounds lovely! You can call me at my sister's, it's.",
+   "mood": "excited"
+  },
+  {
+   "say": "derek",
+   "text": "Ma'am! Ma'am! No!",
+   "cut_in": 0.7,
+   "mood": "panicked",
+   "gesture": "stop_hand",
+   "react": {
+    "mags": "shocked",
+    "tripp": "panicked"
+   }
+  },
+  {
+   "say": "derek",
+   "text": "Last time a caller said a number, Gary got it stuck in his memory and read it as the five-day forecast.",
+   "mood": "worried",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "tripp",
+   "text": "It was a very cold week. Nobody could explain it.",
+   "mood": "sad"
+  },
+  {
+   "say": "fay",
+   "text": "Well, I won't do that to Gary. I'll leave it with that Mara girl.",
+   "mood": "laughing"
+  },
+  {
+   "say": "mara",
+   "text": "Got it. And I am not swapping my chair, before anybody asks.",
+   "after": 0.2
+  },
+  {
+   "event": "CALLER_HANGS_UP"
+  },
+  {
+   "say": "mags",
+   "text": "Station now has one box of lids, forty discounted windscreens, and a goat incoming.",
+   "mood": "proud",
+   "gesture": "fist"
+  },
+  {
+   "say": "tripp",
+   "text": "And no teleprompter. And no chair.",
+   "mood": "worried"
+  },
+  {
+   "say": "derek",
+   "text": "That's what we call a balanced portfolio.",
+   "mood": "happy",
+   "gesture": "thumbs_up"
+  },
+  {
+   "pause": 1.5
+  },
+  {
+   "enter": "karen"
+  },
+  {
+   "cam": "CAM_1_WIDE",
+   "ease": 1.5
+  },
+  {
+   "say": "karen",
+   "text": "Good morning, team. Just doing my rounds. Laughs are running two seconds behind, by the way.",
+   "mood": "neutral",
+   "gesture": "open_palms",
+   "react": {
+    "tripp": "afraid",
+    "mags": "afraid",
+    "derek": "afraid"
+   }
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Karen.exe",
+    "title": "General manager, keeps backups"
+   },
+   "seconds": 6
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "tripp",
+   "text": "Karen! Hi! You look very, uh, licensed today.",
+   "mood": "panicked",
+   "gesture": "wave"
+  },
+  {
+   "say": "karen",
+   "text": "Tripp. Why is there a box of lids on the news desk?",
+   "mood": "skeptical",
+   "gesture": "arms_crossed"
+  },
+  {
+   "say": "mags",
+   "text": "That's set dressing, Karen. Lids are very big this season. Very homey.",
+   "mood": "smug",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "karen",
+   "text": "And where is the teleprompter?",
+   "mood": "deadpan"
+  },
+  {
+   "say": "derek",
+   "text": "Temporarily unavailable.",
+   "mood": "embarrassed",
+   "gesture": "shrug"
+  },
+  {
+   "say": "karen",
+   "text": "Derek, you put that sticker on me last week. I was in a meeting.",
+   "mood": "annoyed",
+   "gesture": "point",
+   "react": {
+    "derek": "embarrassed"
+   }
+  },
+  {
+   "say": "karen",
+   "text": "And where is the anchor chair? Gary's chair. The one he named.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "pause": 1.5
+  },
+  {
+   "say": "tripp",
+   "text": "It went out to find itself, Karen. Like Camera Three.",
+   "mood": "worried",
+   "gesture": "shrug"
+  },
+  {
+   "say": "karen",
+   "text": "I have a backup of that chair. I have a backup of everything I've ever lost. Including staff.",
+   "mood": "sarcastic"
+  },
+  {
+   "say": "karen",
+   "text": "Speaking of which, I'm still deciding whether this show gets a raise. I put it in the budget.",
+   "mood": "smug",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "mags",
+   "text": "Under what, Karen?",
+   "mood": "excited"
+  },
+  {
+   "say": "karen",
+   "text": "Under Fiction.",
+   "mood": "deadpan"
+  },
+  {
+   "exit": "karen"
+  },
+  {
+   "say": "derek",
+   "text": "She didn't notice the windscreens.",
+   "mood": "happy"
+  },
+  {
+   "say": "mags",
+   "text": "She noticed, Derek. She's timing it. That's worse.",
+   "mood": "smug",
+   "gesture": "arms_crossed"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "SWAP POST: WANTED",
+    "subline": "Tell us what you're looking for, not where you live"
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "say": "announcer",
+   "text": "And now, the Wanted segment. You need it, somebody's got it, and Tripp will try to sell it to you either way.",
+   "after": 0.2
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "say": "tripp",
+   "text": "Wanted line, go ahead!",
+   "mood": "excited",
+   "gesture": "point"
+  },
+  {
+   "say": "homer",
+   "text": "Hey there, this is Homer. I'm looking for a deep freezer. Chest kind. Doesn't have to be pretty.",
+   "mood": "happy"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Homer",
+    "title": "Wanted: chest freezer, ugly is fine"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "mags",
+   "text": "Homer! A woman named Bertha will trade you a riding mower for a deep freezer!",
+   "mood": "excited",
+   "gesture": "both_up",
+   "react": {
+    "tripp": "excited"
+   }
+  },
+  {
+   "say": "homer",
+   "text": "But I don't have a deep freezer. That's why I'm calling.",
+   "mood": "confused"
+  },
+  {
+   "say": "tripp",
+   "text": "Right. So you need the freezer to get the mower, Homer.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "homer",
+   "text": "I don't want a mower. I want a freezer.",
+   "mood": "confused"
+  },
+  {
+   "say": "mags",
+   "text": "Okay. What if the station buys the mower, gives Homer the station, and Bertha gets the freezer.",
+   "mood": "thinking",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "derek",
+   "text": "We don't have a freezer either. We have a mini fridge with Keith's yogurt in it.",
+   "mood": "skeptical"
+  },
+  {
+   "say": "tripp",
+   "text": "Homer, how do you feel about yogurt?",
+   "mood": "excited",
+   "gesture": "fist"
+  },
+  {
+   "say": "homer",
+   "text": "Y'all are something else. What's the station got that I could freeze stuff in?",
+   "mood": "laughing"
+  },
+  {
+   "say": "derek",
+   "text": "The server room's pretty cold. Keith keeps it at fifty-nine degrees.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "mags",
+   "text": "We are not renting the server room as a meat locker, Derek.",
+   "cut_in": 1.0,
+   "mood": "shocked",
+   "gesture": "stop_hand"
+  },
+  {
+   "say": "derek",
+   "text": "Not with that attitude.",
+   "mood": "smug",
+   "gesture": "shrug"
+  },
+  {
+   "say": "homer",
+   "text": "All right, I'll keep looking. Folks can call me at.",
+   "mood": "happy"
+  },
+  {
+   "say": "tripp",
+   "text": "Homer, no, the numbers are in the shop!",
+   "cut_in": 0.6,
+   "mood": "panicked",
+   "gesture": "stop_hand",
+   "react": {
+    "derek": "panicked"
+   }
+  },
+  {
+   "say": "homer",
+   "text": "The numbers are in the shop?",
+   "mood": "confused"
+  },
+  {
+   "say": "tripp",
+   "text": "Getting rotated. Like tires. Every number on the air is out for service until Thursday.",
+   "mood": "worried",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "homer",
+   "text": "Well, I'll leave it with Mara then.",
+   "mood": "laughing"
+  },
+  {
+   "say": "mara",
+   "text": "Writing it down. Thank you, Homer. Tripp, numbers don't get rotated.",
+   "after": 0.2
+  },
+  {
+   "say": "tripp",
+   "text": "They do now, Mara. That's a service we offer.",
+   "mood": "proud",
+   "gesture": "thumbs_up"
+  },
+  {
+   "event": "CALLER_HANGS_UP"
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "say": "mags",
+   "text": "Wanted line, you're on with Mags.",
+   "mood": "smug",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "maxine",
+   "text": "Hi, Mags! It's Maxine. I'm looking for something to read off of. For my church announcements.",
+   "mood": "happy"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Maxine",
+    "title": "Wanted: something that lights up with words on it"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "maxine",
+   "text": "Something that lights up with words on it. So I don't forget the bake sale.",
+   "mood": "happy"
+  },
+  {
+   "pause": 1.5
+  },
+  {
+   "say": "tripp",
+   "text": "We did have one of those, Maxine. Until about nine minutes ago.",
+   "mood": "embarrassed",
+   "gesture": "cover_mouth",
+   "react": {
+    "mags": "sarcastic"
+   }
+  },
+  {
+   "say": "maxine",
+   "text": "Oh, shoot. Well, if one turns up, I'll trade a very nice recliner. Only problem is it only reclines.",
+   "mood": "thinking"
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "WANTED: TELEPROMPTER. OFFERING: RECLINER. RECLINES ONLY. DOES NOT UN-RECLINE."
+   },
+   "seconds": 14
+  },
+  {
+   "say": "mags",
+   "text": "It only reclines, Maxine?",
+   "mood": "confused"
+  },
+  {
+   "say": "maxine",
+   "text": "Goes back real nice. Doesn't come up. You just live there now. My husband's been in it since August.",
+   "mood": "happy"
+  },
+  {
+   "say": "derek",
+   "text": "A chair that never lets you up. Mags, that's a news desk. That's Gary's new chair.",
+   "mood": "excited",
+   "gesture": "point"
+  },
+  {
+   "say": "mags",
+   "text": "Gary does do the news lying down after a long restart.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "maxine",
+   "text": "Well, call me if you find a prompter thing. My number's.",
+   "mood": "happy"
+  },
+  {
+   "say": "mags",
+   "text": "Maxine! Hold that thought forever!",
+   "cut_in": 0.7,
+   "mood": "panicked",
+   "gesture": "stop_hand",
+   "react": {
+    "tripp": "shocked"
+   }
+  },
+  {
+   "say": "mags",
+   "text": "If you say a number on air, Tripp will try to sell ad space inside it. He'll put a coupon between the fours.",
+   "mood": "deadpan",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "tripp",
+   "text": "It's a premium placement, Maxine!",
+   "mood": "excited",
+   "gesture": "fist"
+  },
+  {
+   "say": "maxine",
+   "text": "Oh, I'll leave it with Mara.",
+   "mood": "laughing"
+  },
+  {
+   "say": "mara",
+   "text": "Writing it down. You know, I have more numbers back here than the lottery.",
+   "after": 0.2
+  },
+  {
+   "event": "CALLER_HANGS_UP"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "enter": "intern17"
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "intern17",
+   "text": "Hi! I'm the intern! Mara sent me to say a goat is in the lobby?",
+   "mood": "happy",
+   "gesture": "wave",
+   "react": {
+    "tripp": "surprised",
+    "derek": "happy"
+   }
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Intern #17",
+    "title": "Intern, fresh memory every time"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "tripp",
+   "text": "Duchess is here! Fay delivered! Intern, did she bring anything else?",
+   "mood": "excited",
+   "gesture": "both_up"
+  },
+  {
+   "say": "intern17",
+   "text": "Who's Fay?",
+   "mood": "confused"
+  },
+  {
+   "say": "mags",
+   "text": "The goat lady. You just said the goat.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "intern17",
+   "text": "There's a goat? That's so exciting! Hi! I'm the intern!",
+   "mood": "happy"
+  },
+  {
+   "say": "derek",
+   "text": "Kid, did you take Gary's chair out to the truck like Mags told you?",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "intern17",
+   "text": "I don't remember, but I bet I did a great job.",
+   "mood": "proud",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "mara",
+   "text": "Intern, the goat is on top of the vending machine.",
+   "after": 0.2
+  },
+  {
+   "say": "intern17",
+   "text": "There's a goat? Hi! I'm going to go see the goat!",
+   "mood": "surprised",
+   "gesture": "both_up"
+  },
+  {
+   "exit": "intern17"
+  },
+  {
+   "say": "tripp",
+   "text": "She's on the vending machine, Mags. That's climbing. That's not mostly.",
+   "mood": "thinking"
+  },
+  {
+   "say": "mags",
+   "text": "It's a vending machine, Tripp. It's short. That's barely climbing.",
+   "mood": "sarcastic",
+   "gesture": "shrug"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "cg": "slate",
+   "fields": {
+    "headline": "SWAP POST: FREE TO A GOOD HOME",
+    "subline": "Costs nothing, worth about that"
+   },
+   "seconds": 6,
+   "now": true
+  },
+  {
+   "say": "announcer",
+   "text": "It's time for Free to a Good Home. Everything here is free, except our hosts, who are very expensive.",
+   "after": 0.2
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "say": "tripp",
+   "text": "Free to a good home, go ahead!",
+   "mood": "excited",
+   "gesture": "point"
+  },
+  {
+   "say": "eugene",
+   "text": "Morning. Eugene. I've got a bread machine, free. Makes one loaf. Only one. It's done.",
+   "mood": "happy"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Eugene",
+    "title": "Free: bread machine, already used its loaf"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "mags",
+   "text": "It only ever made one loaf, Eugene?",
+   "mood": "confused"
+  },
+  {
+   "say": "eugene",
+   "text": "In nineteen ninety-something. Perfect loaf. Then it just sort of retired. Sits there. Hums a little.",
+   "mood": "thinking"
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "FREE TO A GOOD HOME: BREAD MACHINE. MADE ONE LOAF. PROUD OF IT."
+   },
+   "seconds": 14
+  },
+  {
+   "say": "tripp",
+   "text": "Eugene, that machine peaked and it knows it. I respect that.",
+   "mood": "sad",
+   "gesture": "chest"
+  },
+  {
+   "say": "mags",
+   "text": "We'll take it for the station. We can call it a kitchen studio and sell sponsorships.",
+   "mood": "smug",
+   "gesture": "point"
+  },
+  {
+   "say": "derek",
+   "text": "Mags, I've got a guy who fixes things with parts from other things.",
+   "mood": "excited",
+   "gesture": "fist"
+  },
+  {
+   "pause": 0.5
+  },
+  {
+   "enter": "cuda"
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "cuda",
+   "text": "Did somebody say broken appliance? Uncle CUDA, engineer emeritus. I can smell a bread machine from the loading dock.",
+   "mood": "proud",
+   "gesture": "chest",
+   "react": {
+    "derek": "happy",
+    "mags": "worried"
+   }
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Uncle CUDA",
+    "title": "Engineer emeritus, has leftover screws"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "eugene",
+   "text": "Oh! Can you fix it?",
+   "mood": "surprised"
+  },
+  {
+   "say": "cuda",
+   "text": "Fix it? Eugene, I already did. I used the teleprompter's power supply. Found it on the loading dock with a tag that says Clyde.",
+   "mood": "smug",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "tripp",
+   "text": "That's Clyde's now! I traded it for lids!",
+   "cut_in": 1.1,
+   "mood": "shocked",
+   "gesture": "both_up",
+   "react": {
+    "mags": "shocked"
+   }
+  },
+  {
+   "say": "cuda",
+   "text": "Then Clyde has a very nice teleprompter with no power supply. And six extra screws. Weight reduction.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "eugene",
+   "text": "Well, I'll leave the bread machine with Mara. I won't say my number. I know the rules.",
+   "mood": "laughing"
+  },
+  {
+   "say": "mags",
+   "text": "Eugene, you are our favorite caller.",
+   "mood": "proud",
+   "gesture": "thumbs_up"
+  },
+  {
+   "say": "eugene",
+   "text": "Bye now!",
+   "mood": "happy"
+  },
+  {
+   "event": "CALLER_HANGS_UP"
+  },
+  {
+   "say": "cuda",
+   "text": "Also, I took the wheels off the recliner idea. I can make it un-recline. I just need one goat.",
+   "mood": "excited",
+   "gesture": "point"
+  },
+  {
+   "say": "mags",
+   "text": "Why would you need a goat, CUDA?",
+   "mood": "skeptical",
+   "gesture": "arms_crossed"
+  },
+  {
+   "say": "cuda",
+   "text": "Counterweight. She climbs on the footrest. Chair comes right back up. Physics.",
+   "mood": "proud",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "derek",
+   "text": "That's accidentally right.",
+   "mood": "happy"
+  },
+  {
+   "say": "cuda",
+   "text": "It's always accidentally right, Derek. That's my process.",
+   "mood": "smug"
+  },
+  {
+   "exit": "cuda"
+  },
+  {
+   "pause": 0.6
+  },
+  {
+   "say": "mara",
+   "text": "Tripp. Mags. Line one, and you're going to want to sit down. Oh, wait. You can't. No chair.",
+   "after": 0.2
+  },
+  {
+   "event": "PHONE_RINGS"
+  },
+  {
+   "say": "tripp",
+   "text": "Line one, Swap Post, go ahead.",
+   "mood": "worried",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "bertha",
+   "text": "Hi again, it's Bertha! I've had the most wonderful morning of trading!",
+   "mood": "happy"
+  },
+  {
+   "cg": "lower_third",
+   "fields": {
+    "name": "Bertha",
+    "title": "Back again: selling a whole station"
+   },
+   "seconds": 6
+  },
+  {
+   "say": "mags",
+   "text": "Bertha, did you sell the mower?",
+   "mood": "skeptical",
+   "gesture": "chin"
+  },
+  {
+   "say": "bertha",
+   "text": "Well, I traded it to a nice fella named Clyde for a teleprompter thing. Lights up. Has words.",
+   "mood": "happy"
+  },
+  {
+   "say": "tripp",
+   "text": "You have the teleprompter.",
+   "mood": "shocked",
+   "gesture": "both_up",
+   "react": {
+    "mags": "shocked"
+   }
+  },
+  {
+   "say": "bertha",
+   "text": "Then my sister Fay traded me a big leather chair for a fan belt. Says Gary's Chair right on it.",
+   "mood": "happy"
+  },
+  {
+   "say": "bertha",
+   "text": "And a nice young man named Derek sold me forty fuzzy windscreens in the parking lot. So now I've got all of it.",
+   "mood": "excited"
+  },
+  {
+   "cg": "headline",
+   "fields": {
+    "text": "FOR SALE: ONE TELEPROMPTER, ONE ANCHOR CHAIR, FORTY WINDSCREENS. ALL FORMERLY OURS."
+   },
+   "seconds": 14
+  },
+  {
+   "say": "derek",
+   "text": "Bertha has our whole station, Mags. She's the station now.",
+   "mood": "excited",
+   "gesture": "point"
+  },
+  {
+   "say": "mags",
+   "text": "Bertha. Sweetheart. What would you take for all of it?",
+   "mood": "smug",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "bertha",
+   "text": "Oh, I just want a deep freezer. Same as always.",
+   "mood": "thinking"
+  },
+  {
+   "pause": 1.5
+  },
+  {
+   "say": "tripp",
+   "text": "We don't have a deep freezer, Bertha! Nobody has a deep freezer! It's the one thing in this county nobody has!",
+   "mood": "panicked",
+   "gesture": "both_up"
+  },
+  {
+   "enter": "karen"
+  },
+  {
+   "cam": "CAM_1_WIDE",
+   "ease": 1.2
+  },
+  {
+   "say": "karen",
+   "text": "Actually, Bertha, the station has one. As of four minutes ago.",
+   "mood": "smug",
+   "gesture": "open_palms",
+   "react": {
+    "tripp": "afraid",
+    "mags": "afraid",
+    "derek": "afraid"
+   }
+  },
+  {
+   "say": "bertha",
+   "text": "Oh, praise be!",
+   "mood": "excited"
+  },
+  {
+   "say": "mags",
+   "text": "Karen, where did you get a deep freezer?",
+   "mood": "confused"
+  },
+  {
+   "cam": "auto"
+  },
+  {
+   "say": "karen",
+   "text": "I traded for it. With the morning radio show across the hall. They had a spare freezer.",
+   "mood": "smug",
+   "gesture": "finger_up"
+  },
+  {
+   "say": "tripp",
+   "text": "What did you give them?",
+   "mood": "thinking"
+  },
+  {
+   "say": "karen",
+   "text": "Two salespeople. Lightly used. Unlimited tokens.",
+   "mood": "deadpan"
+  },
+  {
+   "say": "tripp",
+   "text": "You traded us, Karen?",
+   "cut_in": 1.0,
+   "mood": "shocked",
+   "gesture": "both_up",
+   "react": {
+    "mags": "shocked"
+   }
+  },
+  {
+   "say": "karen",
+   "text": "I kept backups. I always keep backups. You start Monday. They have a goat too, so you'll fit right in.",
+   "mood": "neutral",
+   "gesture": "open_palms"
+  },
+  {
+   "say": "bertha",
+   "text": "Well, I'll come drop everything off! If you need to reach me, it's.",
+   "mood": "happy"
+  },
+  {
+   "say": "karen",
+   "text": "Bertha. Leave it with Mara.",
+   "cut_in": 0.8,
+   "mood": "deadpan",
+   "gesture": "stop_hand",
+   "react": {
+    "derek": "shocked"
+   }
+  },
+  {
+   "say": "mara",
+   "text": "Writing it down. For the last time today. I hope.",
+   "after": 0.2
+  },
+  {
+   "event": "CALLER_HANGS_UP"
+  },
+  {
+   "say": "derek",
+   "text": "So the station's back to where it started. Except for the hosts.",
+   "mood": "thinking",
+   "gesture": "chin"
+  },
+  {
+   "say": "mags",
+   "text": "You sold the windscreens twice, Derek. You still owe me the ten percent.",
+   "mood": "annoyed",
+   "gesture": "point",
+   "react": {
+    "derek": "embarrassed"
+   }
+  },
+  {
+   "say": "karen",
+   "text": "Thank you for watching Swap Post. Everything on this show is for trade. Seamless transition.",
+   "mood": "smug",
+   "gesture": "wave"
+  },
+  {
+   "event": "CUT_TO_BLACK"
+  },
+  {
+   "pause": 1.5
+  },
+  {
+   "say": "announcer",
+   "text": "Swap Post will return next week, hosted by a deep freezer. Lines are open. Leave it with Mara.",
+   "after": 0.2
+  }
+ ]
+}

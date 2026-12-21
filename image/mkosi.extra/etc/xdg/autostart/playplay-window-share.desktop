@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=PlayPlay window shares
+Comment=Starts the windows shared with the PlayPlay console again
+Exec=playplay-window-share start
+NoDisplay=true
+X-KDE-autostart-phase=2

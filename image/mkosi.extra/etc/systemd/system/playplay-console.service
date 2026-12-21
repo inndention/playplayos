@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The PlayPlay operator console on the machine's own screen: preview and
+# program, sources, lower third and crawl, driven from the keyboard. It
+# replaces the text login on the first screen. The web control page listens
+# on this machine only unless /etc/playplay/console.env says otherwise.
+[Unit]
+Description=PlayPlay operator console
+After=systemd-sysusers.service systemd-udevd.service playplay-selftest.service playplay-tune.service playplay-standby.service
+Wants=playplay-selftest.service playplay-standby.service playplay-show-audio.service
+Conflicts=getty@tty1.service
+After=plymouth-start.service
+
+[Service]
+# Ready once the frame clock runs; from then on it says it is alive twice a
+# second, and a console that stops saying so for 10 s is ended and started
+# again (the standby engine keeps the outputs on air meanwhile).
+Type=notify
+NotifyAccess=main
+WatchdogSec=10
+TimeoutStartSec=120
+User=playplay
+Group=playplay
+SupplementaryGroups=video render input
+StateDirectory=playplay
+# The air link the standby engine watches (shared with it).
+RuntimeDirectory=playplay-air
+RuntimeDirectoryMode=0770
+RuntimeDirectoryPreserve=yes
+Environment=HOME=/var/lib/playplay
+# The show's audio buses go to the show's own PipeWire.
+Environment=PIPEWIRE_RUNTIME_DIR=/run/playplay-pw
+Environment=PLAYPLAY_LISTEN=127.0.0.1:8080
+# The media library, shared with the desktop and (when turned on) Windows.
+Environment=PLAYPLAY_MEDIA=/var/lib/playplay/Media
+EnvironmentFile=-/etc/playplay/console.env
+# The air CPUs from playplay-tune.service.
+EnvironmentFile=-/run/playplay/cpus.env
+# The boot screen hands over without going black in between; + runs it as root.
+ExecStartPre=-+/usr/bin/plymouth quit --retain-splash
+ExecStart=/usr/bin/playplay-console --listen ${PLAYPLAY_LISTEN} --media ${PLAYPLAY_MEDIA}
+StandardOutput=journal+console
+StandardError=journal+console
+Restart=always
+RestartSec=2
+Nice=-5
+# The frame clock and playout threads run real-time on the air CPUs
+# (priority 45); the rest of the console's threads drop back to normal.
+Slice=playplay-air.slice
+LimitRTPRIO=50
+LimitNICE=-10
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -22,7 +22,9 @@ It is free software under the GNU General Public License, version 3 or later.
 | `bench/` | The frame graph benchmark and per-tier budgets |
 | `tools/` | Licence-header check, benchmark budget check, secrets and station-data scan, on-box self-test |
 | `image/` | The Debian (trixie) disk image, built with mkosi: real-time kernel, A/B system slots, data partition |
-| `docs/` | Architecture, decisions, licensing notes, phases and the VM pilot |
+| `anim/` | The animation engine (shader libraries, film pass, parallax, motion comics) and PlayPlay Studio: studio projects, the undo tree, the master asset library |
+| `host/` | The hypervisor host tools (survey, live hardware count, capacity, guest passthrough plan) and the studio fabric's join |
+| `docs/` | Architecture, decisions, licensing notes, phases and the VM pilot; [host](docs/host.md) and [fabric](docs/fabric.md) for the hypervisor shape |
 
 ## Build and test
 

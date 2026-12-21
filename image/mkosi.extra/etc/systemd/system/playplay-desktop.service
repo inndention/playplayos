@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The Plasma desktop on the second terminal, as the user studio. It runs
+# beside the console, never instead of it: the console keeps program, the
+# outputs and the recording going. Signing out of Plasma ends this service
+# and the screen goes back to the console (tty1); Ctrl+Alt+F1 goes back too,
+# leaving Plasma running for next time. Its processes run on the shared
+# CPUs (playplay-tune keeps them off the air CPUs).
+[Unit]
+Description=Plasma desktop beside the PlayPlay console
+After=systemd-user-sessions.service dbus.service playplay-console.service
+Conflicts=getty@tty2.service
+
+[Service]
+Type=simple
+User=studio
+PAMName=login
+TTYPath=/dev/tty2
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+StandardInput=tty-fail
+StandardOutput=journal
+StandardError=journal
+UtmpIdentifier=tty2
+UtmpMode=user
+WorkingDirectory=~
+Environment=XDG_SESSION_TYPE=wayland
+Environment=XDG_SESSION_CLASS=user
+Environment=XDG_SESSION_DESKTOP=KDE
+Environment=XDG_CURRENT_DESKTOP=KDE
+ExecStart=/usr/bin/startplasma-wayland
+ExecStopPost=+/usr/bin/chvt 1
+Restart=no
+Nice=5

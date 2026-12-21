@@ -1,0 +1,20 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 The PlayPlay OS authors
+#
+# Runs inside the image build chroot (the .chroot suffix tells mkosi): builds PlayPlay from this
+# repository and installs it into the image.
+set -eu
+# mkosi sets BUILDDIR only when a build directory is configured.
+build="${BUILDDIR:-/var/tmp}/playplay"
+# x262 (MPEG-2) is built static into a private prefix and linked into
+# PlayPlay; it is never installed into the image on its own.
+x262="${BUILDDIR:-/var/tmp}/x262-prefix"
+"$SRCDIR/playplay/tools/build-x262.sh" "$x262" "${BUILDDIR:-/var/tmp}/x262-build"
+cmake -S "$SRCDIR/playplay" -B "$build" -G Ninja \
+    -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX=/usr -DPLAYPLAY_WERROR=ON \
+    -DPLAYPLAY_BROWSER_WPE=ON -DPLAYPLAY_X262_PREFIX="$x262"
+cmake --build "$build"
+# A test that hangs fails after ten minutes instead of holding the build.
+ctest --test-dir "$build" --output-on-failure --timeout 600
+DESTDIR="$DESTDIR" cmake --install "$build"

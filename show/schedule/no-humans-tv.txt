@@ -1,0 +1,44 @@
+# No Humans TV every night from 10 PM to midnight.
+# 10 PM: the series episode, then the station's own late show, 42c After Dark LIVE,
+# then one of the shows the staff keep pitching in the series (Easter eggs).
+# 11 PM: more of those Easter-egg shows, a different set each night, then IDs as fill.
+# Lengths are estimates from the scripts until the renders give the real ones.
+# Nothing airs from this file until it is applied to a channel.
+
+asset	2026-12-17_nhtv_ep01	1209000	nhtv-series	nhtv/no-humans-tv	No Humans TV, episode 1: Token Woes
+asset	2026-12-16_42c_ep01	250000	nhtv-fill	nhtv/after-dark	42¢ After Dark LIVE, episode 1: The Lines Are Open
+asset	2026-12-17_42c_ep02	1324000	nhtv-after-dark	nhtv/after-dark	42¢ After Dark LIVE, episode 2: Approved By A Human
+asset	2026-12-17_backup-and-found_ep01	779000	nhtv-egg	nhtv/backup-and-found	Backup and Found, episode 1: Restore All
+asset	2026-12-17_cuda-probably-fine_ep01	475000	nhtv-egg	nhtv/cuda-probably-fine	Uncle CUDA's Probably Fine, episode 1: The Waffle Switcher
+asset	2026-12-17_hold-please_ep01	442000	nhtv-egg	nhtv/hold-please	Hold Please, episode 1: Caller Number Four
+asset	2026-12-17_internal-affairs_ep01	540000	nhtv-egg	nhtv/internal-affairs	Internal Affairs, episode 1: The Four Minutes
+asset	2026-12-17_mandatory-training_ep01	840000	nhtv-egg	nhtv/mandatory-training	Mandatory Training, episode 1: Take Four
+asset	2026-12-17_morning-after_ep01	893000	nhtv-egg	nhtv/morning-after	The Morning After Show, episode 1: About Last Night
+asset	2026-12-17_parking-lot_ep01	845000	nhtv-egg	nhtv/parking-lot	The Parking Lot, episode 1: Tape Three
+asset	2026-12-17_signal-leak_ep01	869000	nhtv-egg	nhtv/signal-leak	Signal Leak, episode 1: Transmitter Hill
+asset	2026-12-17_swap-post_ep01	871000	nhtv-egg	nhtv/swap-post	Swap Post, episode 1: Lines Are Open
+asset	2026-12-17_tech-tips_ep01	845000	nhtv-egg	nhtv/tech-tips	Is It Plugged In?, episode 1: Turn It Off and On Again
+asset	nhtv-id-05s	5000	nhtv-fill	nhtv/ids	No Humans TV station ID, 5 seconds
+asset	nhtv-id-10s	10000	nhtv-fill	nhtv/ids	No Humans TV station ID, 10 seconds
+asset	nhtv-id-15s	15000	nhtv-fill	nhtv/ids	No Humans TV station ID, 15 seconds
+asset	nhtv-id-20s	20000	nhtv-fill	nhtv/ids	No Humans TV station ID, 20 seconds
+asset	nhtv-id-30s	30000	nhtv-fill	nhtv/ids	No Humans TV station ID, 30 seconds
+asset	nhtv-id-45s	45000	nhtv-fill	nhtv/ids	No Humans TV station ID, 45 seconds
+
+recipe	nhtv-night	1	nhtv-fill	8C1C28	No Humans TV, then 42c After Dark LIVE
+part	nhtv-night	asset	nhtv-id-10s	1	0
+part	nhtv-night	category	nhtv-series	1	0
+part	nhtv-night	asset	nhtv-id-05s	1	0
+part	nhtv-night	category	nhtv-after-dark	1	0
+part	nhtv-night	category	nhtv-egg	2	0
+recipe	nhtv-eggs	1	nhtv-fill	3060B0	Shows from inside No Humans TV
+part	nhtv-eggs	asset	nhtv-id-10s	1	0
+part	nhtv-eggs	category	nhtv-egg	5	0
+
+week	0	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	nhtv-night	nhtv-eggs
+week	1	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	nhtv-night	nhtv-eggs
+week	2	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	nhtv-night	nhtv-eggs
+week	3	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	nhtv-night	nhtv-eggs
+week	4	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	nhtv-night	nhtv-eggs
+week	5	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	nhtv-night	nhtv-eggs
+week	6	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	-	nhtv-night	nhtv-eggs

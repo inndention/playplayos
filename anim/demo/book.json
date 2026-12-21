@@ -1,0 +1,33 @@
+{
+  "page":   {"aspect": 0.7, "paper": [0.95, 0.93, 0.86], "desk": [0.08, 0.08, 0.1], "border": 0.004},
+  "style":  {"halftone": 0.35, "dot_pitch": 0.0045, "ink": 0.45, "grain": 1.0},
+  "timing": {"establish": 1.5, "move": 1.0, "hold": 2.5, "turn": 1.4},
+  "pages": [
+    {"panels": [
+       {"rect": [0.03, 0.03, 0.64, 0.30], "kind": "animated", "scene": "film_shot", "param": [0.3, 0, 0, 0],
+        "film": {"focal_mm": 85, "fstop": 2.8, "focus_m": 9, "bloom": 0.5, "bloom_threshold": 1.5, "god_rays": 1.2,
+                 "auto_exposure": 0.6, "exposure": 0.3, "tonemap": "agx-punchy", "vignette": 0.3, "grain": 0.03}},
+       {"rect": [0.03, 0.35, 0.36, 0.30], "kind": "parallax",
+        "parallax": {"scene": "city_dusk", "scene_time": 2, "scene_param": [0.75, 0, 0, 0], "strength": 0.08,
+                     "camera": [{"t": 0, "shift": [-0.5, 0], "zoom": 1.08, "focus": 0.3},
+                                {"t": 8, "shift": [0.5, 0.15], "dolly": 0.05, "zoom": 1.14, "focus": 0.3}],
+                     "fx": [{"kind": "snow", "rect": [0, 0, 1, 1]}]}},
+       {"rect": [0.41, 0.35, 0.26, 0.30], "kind": "still", "scene": "bevel_blocks", "time": 1, "param": [1, 0, 0, 0]},
+       {"rect": [0.03, 0.67, 0.64, 0.30], "kind": "element", "scene": "pom_wall", "time": 2, "param": [1, 0, 0, 0],
+        "fx": [{"kind": "fire", "rect": [0.62, 0.02, 0.12, 0.3]}, {"kind": "embers", "rect": [0.55, 0.1, 0.26, 0.7]}]}
+     ], "transition": "turn"},
+    {"panels": [
+       {"rect": [0.03, 0.03, 0.30, 0.45], "kind": "animated", "scene": "interior_skyline", "param": [0.85, 0, 0, 0], "speed": 2},
+       {"rect": [0.35, 0.03, 0.32, 0.45], "kind": "still", "scene": "surface_wear", "time": 1, "param": [0.8, 0, 0, 0]},
+       {"rect": [0.03, 0.50, 0.40, 0.47], "kind": "parallax",
+        "parallax": {"layers": [{"image": "valley/sky.png", "distance": 2000}, {"image": "valley/ridge.png", "distance": 300},
+                                {"image": "valley/hills.png", "distance": 90}, {"image": "valley/pines.png", "distance": 30},
+                                {"image": "valley/grass.png", "distance": 9}],
+                     "fov": 40, "overscan": 0.25,
+                     "camera": [{"t": 0, "pos": [-1.2, 0, 0]}, {"t": 8, "pos": [1.2, 0.4, 3.5]}],
+                     "fx": [{"kind": "embers", "rect": [0.5, 0.0, 0.35, 0.5]}]}},
+       {"rect": [0.45, 0.50, 0.22, 0.47], "kind": "element", "scene": "parallax_cards", "time": 4, "param": [0.95, 0, 0, 0],
+        "fx": [{"kind": "lightning", "rect": [0.2, 0.45, 0.6, 0.55]}, {"kind": "rain", "rect": [0, 0, 1, 1]}]}
+     ]}
+  ]
+}

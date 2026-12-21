@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 The PlayPlay OS authors
+[Plymouth Theme]
+Name=PlayPlay
+Description=PlayPlay OS boot screen: the logo and a progress bar
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/playplay
+ScriptFile=/usr/share/plymouth/themes/playplay/playplay.script

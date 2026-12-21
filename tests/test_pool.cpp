@@ -50,8 +50,8 @@ static void queue_threads() {
     for (int p = 0; p < 2; ++p)
         ts.emplace_back([&] {
             for (int i = 1; i <= kPer; ++i)
-                while (!q.try_push(i)) {
-                }
+                while (!q.try_push(i))
+                    std::this_thread::yield();
         });
     for (int c = 0; c < 2; ++c)
         ts.emplace_back([&] {
@@ -60,6 +60,8 @@ static void queue_threads() {
                 if (q.try_pop(v)) {
                     sum += v;
                     ++popped;
+                } else {
+                    std::this_thread::yield();
                 }
         });
     for (auto& t : ts)

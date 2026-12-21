@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=PlayPlay Edit
+GenericName=Video editor
+Comment=Star Edit, the PlayPlay timeline editor, in a window
+Exec=playplay-view --open edit --title "PlayPlay Edit" --app-id playplay-edit
+Icon=playplay-edit
+Terminal=false
+StartupWMClass=playplay-edit
+Categories=AudioVideo;Video;AudioVideoEditing;
+Keywords=playplay;edit;editor;star edit;timeline;nle;

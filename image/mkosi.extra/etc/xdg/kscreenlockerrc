@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# See kdeglobals: no lock screen for the passwordless desktop user.
+[Daemon][$i]
+Autolock=false
+LockOnResume=false

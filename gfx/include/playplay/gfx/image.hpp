@@ -42,6 +42,18 @@ bool save_png(const std::string& path, const Frame& f, std::string* error = null
 /// "over". Clipped to `dst`.
 void draw_image(Frame& dst, const Image& img, std::int32_t x, std::int32_t y) noexcept;
 
+/// A copy of `src` resized to w x h. Shrinking averages every source pixel
+/// that falls under a destination pixel (so a 256 px icon stays clean at
+/// 24 px); growing interpolates between neighbours. Empty if either size is 0.
+Image scale_image(const Image& src, std::uint32_t w, std::uint32_t h);
+
+/// `src` scaled to fill w x h without stretching, centred, with whatever
+/// sticks out trimmed off (like a wallpaper set to "fill").
+Image cover_image(const Image& src, std::uint32_t w, std::uint32_t h);
+
+/// Draw `img` with every pixel's strength scaled by alpha/255.
+void draw_image(Frame& dst, const Image& img, std::int32_t x, std::int32_t y, std::uint8_t alpha) noexcept;
+
 /// Glyph rendering through FreeType. One renderer per font and pixel size.
 class TextRenderer {
   public:

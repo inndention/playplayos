@@ -4,5 +4,32 @@
 # Runs inside the finished image tree.
 set -eu
 systemctl enable playplay-selftest.service
+# Sets CPUs aside for the air path before the console starts.
+systemctl enable playplay-tune.service
+# The operator console takes the machine's screen instead of the text login.
+systemctl enable playplay-console.service
+# Keeps the console's network outputs on air with filler if it stops.
+systemctl enable playplay-standby.service
+# The show's own PipeWire with its four audio buses, and its link manager.
+systemctl enable playplay-show-audio.service playplay-show-links.service
+# The mesh peer; it waits for its config on the data partition before it starts.
+systemctl enable playplay-meshd.service playplay-meshd.path
+# The console owns the first screen, so no text login starts there, even
+# for a moment while the boot screen hands over.
+systemctl mask getty@tty1.service
 # Nothing on this box needs a graphical login or printing.
 systemctl mask getty-static.service 2>/dev/null || true
+# The Plasma desktop starts only when the console asks for it.
+systemctl enable playplay-desktop.path
+# Windows file sharing: Samba and mDNS stay off until the
+# console's Settings window turns sharing on (playplay-share.service).
+systemctl enable playplay-share.path playplay-share.service
+systemctl disable smbd.service nmbd.service samba-ad-dc.service avahi-daemon.service \
+    avahi-daemon.socket 2>/dev/null || true
+systemctl mask nmbd.service samba-ad-dc.service
+# NetworkManager runs the network (Wired, Wi-Fi, VPNs, from Plasma or nmcli);
+# names are looked up through systemd-resolved.
+systemctl disable systemd-networkd.service systemd-networkd.socket systemd-networkd-wait-online.service \
+    2>/dev/null || true
+systemctl enable NetworkManager.service NetworkManager-wait-online.service systemd-resolved.service
+ln -sf ../run/systemd/resolve/stub-resolv.conf /etc/resolv.conf 2>/dev/null || true
