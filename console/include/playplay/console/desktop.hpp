@@ -90,6 +90,7 @@ class SpotLab;
 class Files;
 class CgEdit;
 class RenderQueue;
+struct SceneJobs;
 }
 
 /// The app's name as the launcher and taskbar show it.
@@ -255,6 +256,8 @@ class Desktop {
     void files_wait();
     /// Waits for the render queue to empty (tests and scripted snapshots).
     void render_wait();
+    /// Waits until no scene job (scene.look, scene.audio, scene.render) is running, then tells (tests).
+    void scene_wait();
 
     /// The command layer: every function above is also an action (see
     /// actions.hpp), for the HTTP API, MCP, the assistant and automations.
@@ -488,6 +491,10 @@ class Desktop {
     std::int64_t next_studio_ms_ = 0;
     void studio_tick(std::int64_t now_ms);
     void register_studio_actions();
+    // Scene tools (desktop_scene.cpp): looks, sound and renders by anim/scene, and the review timeline.
+    std::shared_ptr<detail::SceneJobs> scene_;
+    void scene_tick();
+    void register_scene_actions();
     std::vector<std::pair<std::string, std::string>> studio_rows() const;
     std::int64_t next_aircheck_ms_ = 0;
     std::unique_ptr<sched::MediaCache> cache_;   // null: no cache

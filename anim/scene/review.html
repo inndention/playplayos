@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Copyright (C) 2026 The PlayPlay OS authors -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Star Review</title>
+<meta name="claude:search" content="A video review timeline for pinning notes to exact frames of a render. Open a video, scrub frame by frame, see shots, thumbnails and the waveform on a timeline, and leave timed notes on timing, content, context, look or audio. Notes export as JSON or WebVTT, like a frame.io style review tool.">
+<style>
+:root{--bg:#0f1115;--panel:#171a21;--panel2:#1e222b;--line:#2c313c;--text:#e8eaf0;--muted:#9aa3b2;--accent:#5fb3ff;--warn:#ffb454;
+--c-timing:#5fb3ff;--c-content:#7ee081;--c-context:#c792ea;--c-look:#ffcb6b;--c-audio:#ff8a80;--c-other:#9aa3b2}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;height:100vh;display:flex;flex-direction:column}
+header{display:flex;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:15px;margin:0 8px 0 0;font-weight:600}
+button,select,input,textarea{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font:inherit}
+button{cursor:pointer}button:hover{border-color:var(--accent)}button.primary{background:#1f4f7a;border-color:#2e6da6}
+.file{position:relative;overflow:hidden}.file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+main{flex:1;display:flex;min-height:0}
+#left{flex:1;display:flex;flex-direction:column;min-width:0}
+#stage{flex:1;background:#000;display:flex;align-items:center;justify-content:center;position:relative;min-height:200px}
+video{max-width:100%;max-height:100%}
+#drop{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);text-align:center;padding:20px}
+#overlay{position:absolute;left:12px;bottom:12px;background:rgba(0,0,0,.6);padding:4px 8px;border-radius:6px;font:13px ui-monospace,monospace}
+#bar{display:flex;gap:8px;align-items:center;padding:6px 12px;border-top:1px solid var(--line);flex-wrap:wrap}
+#tc{font:15px ui-monospace,monospace;min-width:210px}
+#tlwrap{padding:4px 12px 10px}
+#tl{width:100%;height:150px;display:block;cursor:crosshair;border-radius:6px;background:var(--panel)}
+aside{width:380px;border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--panel)}
+#form{padding:10px;border-bottom:1px solid var(--line);display:grid;gap:6px}
+#form .row{display:flex;gap:6px;align-items:center}
+#form textarea{width:100%;min-height:64px;resize:vertical}
+#filters{display:flex;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line);flex-wrap:wrap;align-items:center}
+#list{overflow:auto;flex:1}
+.note{padding:8px 10px;border-bottom:1px solid var(--line);cursor:pointer}
+.note:hover{background:var(--panel2)}.note.sel{background:#22324a}
+.note .top{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--muted)}
+.chip{padding:1px 7px;border-radius:10px;font-size:11px;color:#111;font-weight:600}
+.note .txt{margin-top:3px;white-space:pre-wrap}
+.note.done .txt{text-decoration:line-through;color:var(--muted)}
+.reply{margin:4px 0 0 14px;padding-left:8px;border-left:2px solid var(--line);font-size:13px;color:#cfd5df}
+.small{font-size:12px;color:var(--muted)}
+kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:11px}
+@media (max-width:900px){main{flex-direction:column}aside{width:auto;height:45vh;border-left:0;border-top:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Star Review</h1>
+  <label class="file"><button>Open video</button><input id="fileVideo" type="file" accept="video/*,audio/*"></label>
+  <label class="file"><button title="Shot list JSON, Star Edit project.json or .starproj, or a notes file">Open shots / notes</button><input id="fileSide" type="file" accept=".json,.starproj,.zip"></label>
+  <label class="small">fps <input id="fps" type="number" value="30" step="0.001" style="width:80px"></label>
+  <span class="small" id="status"></span>
+  <span style="flex:1"></span>
+  <button id="btnExport">Export notes</button>
+  <button id="btnVtt" title="WebVTT captions of the notes (any player shows them)">Export .vtt</button>
+  <button id="btnCopy" title="Copy the notes as JSON">Copy notes</button>
+  <button id="btnHelp">Keys</button>
+</header>
+<div id="help" hidden style="padding:8px 12px;border-bottom:1px solid var(--line);background:var(--panel)" class="small">Space play/pause · Left/Right one frame (Shift: 1 s) · J/K/L back/stop/forward · [ and ] range in/out · N new note · Enter saves · Esc leaves the text box. Timeline: click to seek, drag a note pin to move it, Shift+drag to mark a range, mouse wheel to zoom, Alt+drag to pan.</div>
+<main>
+  <div id="left">
+    <div id="stage">
+      <video id="v" playsinline preload="auto"></video>
+      <div id="drop">Open or drop a render here. Notes stay pinned to exact frames.<br><span class="small">Drop a shot list or Star Edit project too, to see shots and worlds on the timeline.</span></div>
+      <div id="overlay" hidden></div>
+    </div>
+    <div id="bar">
+      <button id="btnPlay">Play</button>
+      <button id="btnPrev" title="Previous frame (Left)">&lsaquo; frame</button>
+      <button id="btnNext" title="Next frame (Right)">frame &rsaquo;</button>
+      <select id="rate"><option>0.25</option><option>0.5</option><option selected>1</option><option>1.5</option><option>2</option></select>
+      <span id="tc">00:00:00:00 · f 0</span>
+      <button id="btnIn" title="Mark range start ( [ )">[ In</button>
+      <button id="btnOut" title="Mark range end ( ] )">Out ]</button>
+      <span class="small" id="range"></span>
+      <span style="flex:1"></span>
+      <button class="primary" id="btnAdd" title="Add a note here (N)">+ Note here</button>
+    </div>
+    <div id="tlwrap"><canvas id="tl"></canvas></div>
+  </div>
+  <aside>
+    <div id="form">
+      <div class="row">
+        <select id="cat">
+          <option value="timing">Timing</option><option value="content">Content</option><option value="context">Context</option>
+          <option value="look">Look</option><option value="audio">Audio</option><option value="other">Other</option>
+        </select>
+        <select id="pri"><option value="1">Must fix</option><option value="2" selected>Should fix</option><option value="3">Idea</option></select>
+        <input id="author" placeholder="Name" style="width:90px">
+      </div>
+      <textarea id="text" placeholder="What should change here? (Enter saves, Shift+Enter new line)"></textarea>
+      <div class="row"><span class="small" id="formAt"></span><span style="flex:1"></span><button id="btnCancel" hidden>Cancel</button><button class="primary" id="btnSave">Save note</button></div>
+    </div>
+    <div id="filters">
+      <select id="fCat"><option value="">All kinds</option><option>timing</option><option>content</option><option>context</option><option>look</option><option>audio</option><option>other</option></select>
+      <label class="small"><input type="checkbox" id="fOpen" checked> Open only</label>
+      <span style="flex:1"></span><span class="small" id="count"></span>
+    </div>
+    <div id="list"></div>
+  </aside>
+</main>
+<script>
+"use strict";
+// ---------- state ----------
+const S={video:null,name:'',dur:0,fps:30,notes:[],shots:[],markers:[],waveform:null,thumbs:[],inT:null,outT:null,editing:null,sel:null,server:false,view:[0,0],dragging:null};
+const CATS=['timing','content','context','look','audio','other'];
+const v=document.getElementById('v'), tl=document.getElementById('tl'), ctx=tl.getContext('2d');
+const $=id=>document.getElementById(id);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const uid=()=>Math.random().toString(36).slice(2,10);
+// ---------- time helpers ----------
+function frameOf(t){ return Math.round(t*S.fps+1e-6); }
+function timeOf(f){ return f/S.fps; }
+function tc(t){ const fps=Math.round(S.fps); let f=frameOf(t); const ff=f%fps; let s=Math.floor(f/fps);
+  const h=Math.floor(s/3600), m=Math.floor(s/60)%60; s%=60; const p=n=>String(n).padStart(2,'0'); return `${p(h)}:${p(m)}:${p(s)}:${p(ff)}`; }
+function shotAt(t){ return S.shots.find(s=>t>=s.start&&t<s.end)||null; }
+// ---------- storage ----------
+const key=()=>'star-review:'+S.name+':'+Math.round(S.dur*1000);
+function save(){
+  if(!S.name) return;
+  const doc=exportDoc();
+  try{ localStorage.setItem(key(),JSON.stringify(doc)); }catch(e){}
+  if(S.server) fetch('api/notes?video='+encodeURIComponent(S.name),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(doc)}).catch(()=>{});
+  $('status').textContent=S.server?'Saved next to the video':'Saved in this browser (export to keep a copy)';
+}
+function exportDoc(){
+  return {format:'playplay-review/1',video:S.name,duration:S.dur,fps:S.fps,exported:new Date().toISOString(),
+    shots:S.shots,notes:S.notes.map(n=>({...n,frame:frameOf(n.t),end_frame:n.t2!=null?frameOf(n.t2):null,timecode:tc(n.t),
+      shot:(shotAt(n.t)||{}).index??null,world:(shotAt(n.t)||{}).world??null}))};
+}
+function loadDoc(doc){
+  if(doc.fps){ S.fps=doc.fps; $('fps').value=doc.fps; }
+  if(doc.shots&&doc.shots.length&&!S.shots.length) S.shots=doc.shots;
+  const have=new Set(S.notes.map(n=>n.id));
+  for(const n of (doc.notes||[])) if(!have.has(n.id)) S.notes.push(n);
+  render();
+}
+// ---------- loading ----------
+async function openVideo(src,name,file){
+  S.name=name; v.src=src; $('drop').hidden=true; $('overlay').hidden=false;
+  await new Promise(r=>v.addEventListener('loadedmetadata',r,{once:true}));
+  S.dur=v.duration; S.notes=[]; S.view=[0,S.dur];
+  const stored=localStorage.getItem(key()); if(stored) loadDoc(JSON.parse(stored));
+  if(S.server){ try{ const r=await fetch('api/notes?video='+encodeURIComponent(name)); if(r.ok) loadDoc(await r.json()); }catch(e){} }
+  $('status').textContent=name+' · '+tc(S.dur);
+  render(); makeThumbs(); if(file) makeWave(await file.arrayBuffer()); else fetch(src).then(r=>r.arrayBuffer()).then(makeWave).catch(()=>{});
+}
+async function makeWave(buf){
+  try{ const ac=new (window.AudioContext||window.webkitAudioContext)(); const ab=await ac.decodeAudioData(buf);
+    const ch=ab.getChannelData(0), N=2000, step=Math.floor(ch.length/N), w=new Float32Array(N);
+    for(let i=0;i<N;i++){ let m=0; for(let j=i*step;j<(i+1)*step;j+=16) m=Math.max(m,Math.abs(ch[j])); w[i]=m; }
+    S.waveform=w; draw(); }catch(e){}
+}
+async function makeThumbs(){
+  const tv=document.createElement('video'); tv.src=v.src; tv.muted=true; await new Promise(r=>tv.addEventListener('loadeddata',r,{once:true}));
+  const n=Math.min(40,Math.max(8,Math.floor(S.dur/2))), c=document.createElement('canvas'); c.width=160; c.height=90;
+  S.thumbs=[];
+  for(let i=0;i<n;i++){ const t=(i+.5)*S.dur/n; tv.currentTime=t; await new Promise(r=>tv.addEventListener('seeked',r,{once:true}));
+    c.getContext('2d').drawImage(tv,0,0,160,90); const im=new Image(); im.src=c.toDataURL('image/jpeg',.6); S.thumbs.push({t,im}); im.onload=draw; }
+}
+function readSide(text,name){
+  let doc; try{ doc=JSON.parse(text); }catch(e){ say('That file is not JSON'); return; }
+  if(doc.format==='playplay-review/1'){ loadDoc(doc); save(); return; }
+  if(doc.frames&&doc.fps){ // scene shot list: merge runs of frames into shots
+    S.fps=doc.fps; $('fps').value=doc.fps; const out=[]; let cur=null;
+    doc.frames.forEach((fr,i)=>{ const s=fr.shot||{}; const k=(s.world||'')+'|'+(s.var??'')+'|'+(s.seed??'');
+      if(!cur||cur.k!==k){ cur={k,index:out.length,start:i/doc.fps,end:(i+1)/doc.fps,world:s.world||'',var:s.var??null,label:(s.world||'shot')+(s.var!=null?' v'+s.var:'')}; out.push(cur);} else cur.end=(i+1)/doc.fps; });
+    S.shots=out.map(({k,...r})=>r); render(); return;
+  }
+  if(doc.app==='playplay-star-edit'||doc.tracks){ // Star Edit project.json: clips on V1/V2 become shots, markers show as context
+    const us=x=>x/1e6, out=[]; (doc.tracks||[]).filter(t=>t.kind==='video'||/^V/.test(t.name||'')).forEach(t=>(t.clips||[]).forEach(c=>{
+      out.push({index:out.length,start:us(c.start),end:us(c.start+(c.length||0)),world:c.label||c.media||'',label:(t.name||'')+' '+(c.label||c.media||'clip')}); }));
+    out.sort((a,b)=>a.start-b.start); out.forEach((s,i)=>s.index=i); S.shots=out;
+    S.markers=(doc.markers||[]).map(m=>({t:us(m.at),label:m.label||''}));
+    if(doc.reviewNotes) loadDoc({notes:doc.reviewNotes});
+    if(doc.video&&doc.video.fps){ const f=String(doc.video.fps).split('/'); S.fps=f.length>1?(+f[0])/(+f[1]):+f[0]; $('fps').value=S.fps.toFixed(3); }
+    render(); return;
+  }
+  say('That file is not a shot list, a Star Edit project or a notes file.');
+}
+async function readZipProject(buf){ // .starproj is a ZIP holding project.json (stored or deflated)
+  const u8=new Uint8Array(buf), dv=new DataView(buf);
+  for(let i=0;i<u8.length-30;i++){ if(dv.getUint32(i,true)!==0x04034b50) continue;
+    const method=dv.getUint16(i+8,true), csize=dv.getUint32(i+18,true), nlen=dv.getUint16(i+26,true), xlen=dv.getUint16(i+28,true);
+    const name=new TextDecoder().decode(u8.subarray(i+30,i+30+nlen)); const start=i+30+nlen+xlen;
+    if(name.endsWith('project.json')){ let data=u8.subarray(start,start+csize);
+      if(method===8){ const ds=new DecompressionStream('deflate-raw'); data=new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(ds)).arrayBuffer()); }
+      return new TextDecoder().decode(data); } }
+  throw new Error('no project.json in the file');
+}
+// ---------- timeline drawing ----------
+function x2t(x){ const [a,b]=S.view; return a+(x/tl.clientWidth)*(b-a); }
+function t2x(t){ const [a,b]=S.view; return (t-a)/(b-a)*tl.clientWidth; }
+function draw(){
+  const W=tl.clientWidth,H=tl.clientHeight,dpr=devicePixelRatio||1; if(tl.width!==W*dpr){ tl.width=W*dpr; tl.height=H*dpr; }
+  ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H);
+  if(!S.dur) return;
+  const [a,b]=S.view;
+  // shots lane
+  ctx.font='11px system-ui';
+  S.shots.forEach((s,i)=>{ const x0=t2x(s.start),x1=t2x(s.end); if(x1<0||x0>W) return;
+    ctx.fillStyle=i%2?'#283041':'#222a39'; ctx.fillRect(x0,0,x1-x0,18); ctx.fillStyle='#9aa3b2'; if(x1-x0>40) ctx.fillText(s.label.slice(0,Math.floor((x1-x0)/6)),x0+4,13); });
+  // thumbnails lane
+  const th=48, ty=20;
+  for(const k of S.thumbs){ const x=t2x(k.t); const w=th*16/9; if(x+w/2<0||x-w/2>W) continue; if(k.im.complete) ctx.drawImage(k.im,x-w/2,ty,w,th); }
+  // waveform lane
+  const wy=ty+th+4, wh=30;
+  if(S.waveform){ ctx.fillStyle='#3b6e99'; const N=S.waveform.length;
+    for(let x=0;x<W;x+=2){ const t=x2t(x); const i=Math.floor(t/S.dur*N); if(i<0||i>=N) continue; const h=S.waveform[i]*wh; ctx.fillRect(x,wy+wh/2-h/2,1.5,h||1); } }
+  // ruler
+  const ry=wy+wh+2; ctx.fillStyle='#9aa3b2'; ctx.strokeStyle='#2c313c';
+  const span=b-a, steps=[1/S.fps,.5,1,2,5,10,15,30,60,120,300]; let st=steps.find(s=>W/(span/s)>70)||600;
+  for(let t=Math.ceil(a/st)*st;t<=b;t+=st){ const x=t2x(t); ctx.fillRect(x,ry,1,6); ctx.fillText(tc(t).slice(3),x+2,ry+16); }
+  // range in/out
+  if(S.inT!=null){ const x0=t2x(S.inT), x1=t2x(S.outT??v.currentTime); ctx.fillStyle='rgba(95,179,255,.15)'; ctx.fillRect(Math.min(x0,x1),0,Math.abs(x1-x0),H); }
+  // markers from the project
+  ctx.fillStyle='#ffb454'; S.markers.forEach(m=>{ const x=t2x(m.t); ctx.fillRect(x-1,0,2,18); });
+  // notes lane
+  const ny=H-26;
+  visibleNotes().forEach(n=>{ const x=t2x(n.t); const col=css('--c-'+n.cat)||'#999';
+    if(n.t2!=null){ ctx.fillStyle=col+'55'; ctx.fillRect(x,ny+6,t2x(n.t2)-x,10); }
+    ctx.fillStyle=col; ctx.beginPath(); ctx.moveTo(x,ny); ctx.lineTo(x+7,ny+11); ctx.lineTo(x,ny+22); ctx.lineTo(x-7,ny+11); ctx.closePath(); ctx.fill();
+    if(n.id===S.sel){ ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.stroke(); ctx.lineWidth=1; } });
+  // playhead
+  const px=t2x(v.currentTime); ctx.fillStyle='#fff'; ctx.fillRect(px-1,0,2,H);
+}
+function visibleNotes(){ const c=$('fCat').value, open=$('fOpen').checked; return S.notes.filter(n=>(!c||n.cat===c)&&(!open||!n.done)).sort((a,b)=>a.t-b.t); }
+// ---------- list ----------
+function render(){
+  const L=$('list'); L.innerHTML=''; const vn=visibleNotes();
+  $('count').textContent=`${vn.length} of ${S.notes.length}`;
+  for(const n of vn){
+    const d=document.createElement('div'); d.className='note'+(n.done?' done':'')+(n.id===S.sel?' sel':'');
+    const s=shotAt(n.t);
+    d.innerHTML=`<div class="top"><span class="chip" style="background:${css('--c-'+n.cat)}">${n.cat}</span>
+      <b>${tc(n.t)}</b>${n.t2!=null?' → '+tc(n.t2):''}<span>f ${frameOf(n.t)}</span>${s?'<span>· '+esc(s.label)+'</span>':''}
+      <span style="flex:1"></span>${['','Must','Should','Idea'][n.pri||2]}</div>
+      <div class="txt"></div>${(n.replies||[]).map(r=>`<div class="reply"><b>${esc(r.author||'')}</b> ${esc(r.text)}</div>`).join('')}
+      <div class="top" style="margin-top:4px"><span>${esc(n.author||'')}</span><span style="flex:1"></span>
+      <button data-a="reply">Reply</button><button data-a="edit">Edit</button><button data-a="done">${n.done?'Reopen':'Resolve'}</button><button data-a="del">Delete</button></div>`;
+    d.querySelector('.txt').textContent=n.text;
+    d.onclick=e=>{ const a=e.target.dataset&&e.target.dataset.a; e.stopPropagation();
+      if(a==='del'){ if(e.target.dataset.sure){ S.notes=S.notes.filter(x=>x!==n); save(); render(); } else { e.target.dataset.sure='1'; e.target.textContent='Delete?'; } return; }
+      if(a==='done'){ n.done=!n.done; save(); render(); return; }
+      if(a==='edit'){ startEdit(n); return; }
+      if(a==='reply'){ const box=document.createElement('div'); box.className='reply'; box.innerHTML='<input placeholder="Reply, then Enter" style="width:100%">';
+        d.appendChild(box); const inp=box.querySelector('input'); inp.focus(); inp.onclick=ev=>ev.stopPropagation();
+        inp.onkeydown=ev=>{ if(ev.key==='Enter'&&inp.value.trim()){ (n.replies=n.replies||[]).push({author:$('author').value,text:inp.value.trim(),at:new Date().toISOString()}); save(); render(); } if(ev.key==='Escape') render(); }; return; }
+      S.sel=n.id; v.currentTime=n.t; v.pause(); render(); };
+    L.appendChild(d);
+  }
+  draw(); updateForm();
+}
+function say(m){ $('status').textContent=m; }
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// ---------- notes ----------
+function updateForm(){ const t=S.editing?S.editing.t:(S.inT??v.currentTime), t2=S.editing?S.editing.t2:(S.inT!=null?(S.outT??null):null);
+  $('formAt').textContent=(S.editing?'Editing note at ':'New note at ')+tc(t)+(t2!=null?' → '+tc(t2):'')+(shotAt(t)?' · '+shotAt(t).label:'');
+  $('btnCancel').hidden=!S.editing; $('range').textContent=S.inT!=null?`range ${tc(S.inT)} → ${S.outT!=null?tc(S.outT):'…'}`:''; }
+function startEdit(n){ S.editing=n; $('cat').value=n.cat; $('pri').value=n.pri||2; $('text').value=n.text; $('text').focus(); updateForm(); }
+function saveNote(){
+  const text=$('text').value.trim(); if(!text||!S.dur) return;
+  localStorage.setItem('star-review:author',$('author').value);
+  if(S.editing){ Object.assign(S.editing,{cat:$('cat').value,pri:+$('pri').value,text,edited:new Date().toISOString()}); S.editing=null; }
+  else{ let t=S.inT??v.currentTime, t2=S.inT!=null?S.outT:null; if(t2!=null&&t2<t)[t,t2]=[t2,t];
+    t=timeOf(frameOf(t)); if(t2!=null) t2=timeOf(frameOf(t2));
+    const n={id:uid(),t,t2,cat:$('cat').value,pri:+$('pri').value,text,author:$('author').value,created:new Date().toISOString(),done:false,replies:[]};
+    S.notes.push(n); S.sel=n.id; S.inT=S.outT=null; }
+  $('text').value=''; save(); render();
+}
+// ---------- export ----------
+let dl=null; if(window.claude&&window.claude.use) window.claude.use('downloads').then(d=>dl=d).catch(()=>{});
+async function download(name,text,type){
+  if(dl){ try{ await dl.save({filename:name,data:text}); say('Saved '+name); }catch(e){ say('Save was declined; Copy notes works too'); } return; }
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type})); a.download=name; a.click(); }
+$('btnExport').onclick=()=>download((S.name||'render')+'.review.json',JSON.stringify(exportDoc(),null,2),'application/json');
+$('btnVtt').onclick=()=>{ const f=t=>{ const ms=Math.round(t*1000), h=Math.floor(ms/3600000), m=Math.floor(ms/60000)%60, s=Math.floor(ms/1000)%60;
+  return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}.${String(ms%1000).padStart(3,'0')}`; };
+  const out=['WEBVTT',''].concat(S.notes.slice().sort((a,b)=>a.t-b.t).flatMap((n,i)=>[String(i+1),`${f(n.t)} --> ${f(n.t2??Math.min(S.dur,n.t+2))}`,`[${n.cat}] ${n.text}`,'']));
+  download((S.name||'render')+'.notes.vtt',out.join('\n'),'text/vtt'); };
+// ---------- controls ----------
+function step(df){ v.pause(); v.currentTime=Math.max(0,Math.min(S.dur,timeOf(frameOf(v.currentTime)+df))); }
+$('btnPlay').onclick=()=>v.paused?v.play():v.pause();
+v.onplay=()=>$('btnPlay').textContent='Pause'; v.onpause=()=>$('btnPlay').textContent='Play';
+$('btnPrev').onclick=()=>step(-1); $('btnNext').onclick=()=>step(1);
+$('rate').onchange=e=>v.playbackRate=+e.target.value;
+$('fps').onchange=e=>{ S.fps=+e.target.value||30; save(); render(); };
+$('btnIn').onclick=()=>{ S.inT=v.currentTime; S.outT=null; render(); };
+$('btnOut').onclick=()=>{ if(S.inT==null) S.inT=0; S.outT=v.currentTime; render(); };
+$('btnAdd').onclick=()=>{ v.pause(); $('text').focus(); updateForm(); };
+$('btnSave').onclick=saveNote; $('btnCancel').onclick=()=>{ S.editing=null; $('text').value=''; updateForm(); };
+$('text').onkeydown=e=>{ if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); saveNote(); } if(e.key==='Escape') $('text').blur(); };
+$('fCat').onchange=render; $('fOpen').onchange=render;
+$('btnHelp').onclick=()=>{ $('help').hidden=!$('help').hidden; };
+$('btnCopy').onclick=async()=>{ try{ await navigator.clipboard.writeText(JSON.stringify(exportDoc(),null,2)); say('Notes copied'); }catch(e){ say('Copy was blocked by the browser'); } };
+document.addEventListener('keydown',e=>{
+  if(['TEXTAREA','INPUT','SELECT'].includes(document.activeElement.tagName)) return;
+  const k=e.key;
+  if(k===' '){ e.preventDefault(); v.paused?v.play():v.pause(); }
+  else if(k==='ArrowLeft') step(e.shiftKey?-Math.round(S.fps):-1);
+  else if(k==='ArrowRight') step(e.shiftKey?Math.round(S.fps):1);
+  else if(k==='j'||k==='J'){ v.currentTime=Math.max(0,v.currentTime-2); }
+  else if(k==='k'||k==='K') v.pause(); else if(k==='l'||k==='L') v.play();
+  else if(k==='[') $('btnIn').click(); else if(k===']') $('btnOut').click();
+  else if(k==='n'||k==='N'){ e.preventDefault(); $('btnAdd').click(); }
+});
+function tick(){ $('tc').textContent=`${tc(v.currentTime)} · f ${frameOf(v.currentTime)}`;
+  const s=shotAt(v.currentTime); $('overlay').textContent=tc(v.currentTime)+(s?'  ·  '+s.label:'');
+  // keep the playhead in view while zoomed
+  const [a,b]=S.view; if(!v.paused&&(v.currentTime>b||v.currentTime<a)){ const w=b-a; S.view=[v.currentTime,v.currentTime+w]; }
+  draw(); updateForm(); }
+if(v.requestVideoFrameCallback){ const cb=()=>{ tick(); v.requestVideoFrameCallback(cb); }; v.requestVideoFrameCallback(cb); }
+v.ontimeupdate=tick; v.onseeked=tick;
+// timeline mouse
+tl.onmousedown=e=>{ if(!S.dur) return; const x=e.offsetX, t=x2t(x);
+  const hit=visibleNotes().find(n=>Math.abs(t2x(n.t)-x)<8&&e.offsetY>tl.clientHeight-30);
+  if(e.altKey) S.dragging={kind:'pan',x,view:S.view.slice()};
+  else if(hit){ S.dragging={kind:'note',n:hit}; S.sel=hit.id; v.currentTime=hit.t; render(); }
+  else if(e.shiftKey){ S.inT=t; S.outT=t; S.dragging={kind:'range'}; }
+  else { v.currentTime=Math.max(0,Math.min(S.dur,t)); S.dragging={kind:'seek'}; } };
+window.onmousemove=e=>{ const d=S.dragging; if(!d) return; const r=tl.getBoundingClientRect(), x=e.clientX-r.left, t=Math.max(0,Math.min(S.dur,x2t(x)));
+  if(d.kind==='seek') v.currentTime=t;
+  else if(d.kind==='range'){ S.outT=t; draw(); }
+  else if(d.kind==='note'){ const len=d.n.t2!=null?d.n.t2-d.n.t:null; d.n.t=timeOf(frameOf(t)); if(len!=null) d.n.t2=d.n.t+len; v.currentTime=d.n.t; draw(); }
+  else if(d.kind==='pan'){ const dt=(d.x-x)/tl.clientWidth*(d.view[1]-d.view[0]); S.view=[Math.max(0,d.view[0]+dt),Math.min(S.dur,d.view[1]+dt)]; draw(); } };
+window.onmouseup=()=>{ if(S.dragging&&S.dragging.kind==='note'){ save(); render(); } S.dragging=null; };
+tl.onwheel=e=>{ if(!S.dur) return; e.preventDefault(); const t=x2t(e.offsetX), [a,b]=S.view, k=e.deltaY>0?1.25:.8;
+  let na=t-(t-a)*k, nb=t+(b-t)*k; if(nb-na<5/S.fps){ return; } S.view=[Math.max(0,na),Math.min(S.dur,nb)]; draw(); };
+window.onresize=draw;
+// files
+$('fileVideo').onchange=e=>{ const f=e.target.files[0]; if(f) openVideo(URL.createObjectURL(f),f.name,f); };
+$('fileSide').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; const buf=await f.arrayBuffer();
+  const u8=new Uint8Array(buf); if(u8[0]===0x50&&u8[1]===0x4b){ try{ readSide(await readZipProject(buf),f.name); }catch(err){ say(err.message); } } else readSide(new TextDecoder().decode(u8),f.name); };
+document.body.ondragover=e=>e.preventDefault();
+document.body.ondrop=async e=>{ e.preventDefault(); for(const f of e.dataTransfer.files){
+  if(f.type.startsWith('video/')||f.type.startsWith('audio/')) openVideo(URL.createObjectURL(f),f.name,f);
+  else { const buf=await f.arrayBuffer(), u8=new Uint8Array(buf); if(u8[0]===0x50&&u8[1]===0x4b) readSide(await readZipProject(buf),f.name); else readSide(new TextDecoder().decode(u8),f.name); } } };
+$('author').value=localStorage.getItem('star-review:author')||'';
+// served by `playplay-scene review` / `python3 -m sr.review`: ?video=name opens a render from the folder and saves notes beside it
+(async()=>{ const q=new URLSearchParams(location.search); const vid=q.get('video');
+  try{ const r=await fetch('api/ping'); S.server=r.ok; }catch(e){}
+  if(q.get('fps')){ S.fps=+q.get('fps'); $('fps').value=S.fps; }
+  if(q.get('shots')){ try{ const r=await fetch('files/'+encodeURIComponent(q.get('shots'))); readSide(await r.text(),q.get('shots')); }catch(e){} }
+  if(vid&&S.server) openVideo('files/'+encodeURIComponent(vid),vid,null);
+  else if(S.server){ try{ const list=await (await fetch('api/list')).json(); if(list.length) $('drop').innerHTML='Renders in this folder:<br>'+list.map(n=>`<a href="?video=${encodeURIComponent(n)}" style="color:#5fb3ff">${esc(n)}</a>`).join('<br>'); }catch(e){} }
+})();
+</script>
+</body>
+</html>
