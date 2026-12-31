@@ -7,7 +7,8 @@ mood LUTs, the NES palette rules, the spatial audio and the review notes.
 
 The GPU part needs moderngl, numpy and an OpenGL 4.5 driver with tessellation
 (run under xvfb-run on a box with no display); without them it is skipped and
-passes, unless --require is given. Everything else needs numpy and ffmpeg.
+passes, unless --require is given. Everything else needs numpy, Pillow and
+ffmpeg; without numpy or Pillow the whole test is skipped the same way.
 
   test_scene.py [--require] SOURCE_DIR
 """
@@ -19,8 +20,12 @@ args = [a for a in sys.argv[1:] if a != "--require"]
 require = "--require" in sys.argv
 root = args[0] if args else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, os.path.join(root, "anim"))
-import numpy as np  # noqa: E402
-from scene import audio, fluid, looks, mood, motion, ragdoll, review  # noqa: E402
+try:
+    import numpy as np  # noqa: E402
+    from scene import audio, fluid, looks, mood, motion, ragdoll, review  # noqa: E402
+except ImportError as e:  # no numpy or Pillow here
+    print(f"skip: {e}")
+    sys.exit(1 if require else 0)
 
 failures = []
 tmp = tempfile.mkdtemp(prefix="pp-scene-")

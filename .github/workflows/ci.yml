@@ -166,7 +166,7 @@ jobs:
       - name: Install Mesa, a virtual display and moderngl
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends python3 python3-venv python3-numpy xvfb xauth libgl1 libgl1-mesa-dri ffmpeg ca-certificates
+          apt-get install -y --no-install-recommends python3 python3-venv python3-numpy python3-pil xvfb xauth libgl1 libgl1-mesa-dri ffmpeg ca-certificates
           python3 -m venv --system-site-packages /opt/anim
           /opt/anim/bin/pip install --quiet moderngl
       - uses: actions/checkout@v4
