@@ -572,7 +572,7 @@ void Desktop::register_actions() {
     });
 
     // --- Star Edit --------------------------------------------------------------------
-    A.add({"edit.status", "Star Edit: the project, its media, tracks and clips, the playhead and the last message.",
+    A.add({"edit.status", "Star Edit: the project, its media, tracks and clips, markers, the playhead and the last message.",
            Risk::Read, {}},
           [this](const json::Value&) {
               const auto& p = se_->editor.project();
@@ -613,6 +613,14 @@ void Desktop::register_actions() {
                   media.push(std::move(x));
               }
               o["media"] = std::move(media);
+              json::Value markers = json::Value::array(); // review notes come in as markers (review.import)
+              for (const auto& m : p.markers) {
+                  json::Value x = json::Value::object();
+                  x["at_us"] = m.at;
+                  x["label"] = m.label;
+                  markers.push(std::move(x));
+              }
+              o["markers"] = std::move(markers);
               return R::done(std::move(o));
           });
     A.add({"edit.open", "Open a project (.starproj) or add a media file to Star Edit.", Risk::Change,

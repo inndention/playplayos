@@ -133,6 +133,29 @@ The engine is found in `$PLAYPLAY_ANIM` (default
 `/usr/share/playplay/anim`) and run with `$PLAYPLAY_PYTHON` (default
 `python3`, which needs moderngl and numpy).
 
+## Scene looks, sound and review notes
+
+The scene renderer ([scene](scene.md)) works on any clip in the bin, through
+actions that `pp`, the HTTP API and the Assistant call:
+
+- `scene.look`: a mood grade (twelve moods), the automatic grade, or a flat
+  sprite, NES or clean look; `scene.audio`: width, a room's reverb at a
+  distance, a Haas delay, a phaser; `scene.render`: a scene shot list to a
+  file. Each writes a new file to the Renders folder on its own thread (the
+  clip is never changed) and the tray says when it is done (`scene.jobs`).
+- `review.open` starts the review timeline on the Renders folder: scrub a
+  render frame by frame and pin notes on timing, content, context, look or
+  sound to exact frames. `review.import` puts a render's open notes on the
+  timeline as markers (`[note timing] cut two frames earlier`), at the
+  offset where the render starts; `edit.status` lists the markers.
+
+```
+pp scene look media=interview mood=awe
+pp scene audio media=interview room=hall distance=6 widen=1.3
+pp review open
+pp review import notes="~/Media/Renders/News open.mp4" offset_us=12000000
+```
+
 ## The .starproj file
 
 A ZIP holding `project.json` (and room for a poster picture and media later).

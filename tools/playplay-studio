@@ -10,6 +10,8 @@
   playplay-studio render ...    render a scene: check, still, depth, video, --film  (anim/pp_anim.py)
   playplay-studio parallax ...  animate a picture or cut-out layers    (anim/parallax.py)
   playplay-studio comic ...     motion comics                          (anim/comic.py)
+  playplay-studio scene ...     scene renderer: characters, fluids, looks, moods, spatial audio,
+                                the review timeline and notes into Star Edit  (anim/scene)
   playplay-studio host ...      this machine: survey, inventory, capacity, guest plan  (host/pp_host.py)
   playplay-studio fabric ...    join the studio, run its master, see its live count  (host/pp_fabric.py)
 
@@ -22,7 +24,7 @@ import os, sys
 here = os.path.dirname(os.path.realpath(__file__))
 SHARE = [os.path.join(here, ".."), "/usr/local/share/playplay", "/usr/share/playplay"]
 PARTS = {"project": ("anim", "studio.py"), "library": ("anim", "library.py"), "render": ("anim", "pp_anim.py"),
-         "parallax": ("anim", "parallax.py"), "comic": ("anim", "comic.py"),
+         "parallax": ("anim", "parallax.py"), "comic": ("anim", "comic.py"), "scene": ("anim", "pp_scene.py"),
          "host": ("host", "pp_host.py"), "fabric": ("host", "pp_fabric.py")}
 
 if len(sys.argv) < 2 or sys.argv[1] not in PARTS:

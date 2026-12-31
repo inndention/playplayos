@@ -29,11 +29,13 @@ gives away, is [docs/animation.md](../docs/animation.md).
 | `studio.py` | Studio projects: the asset bucket and worlds, shots, scene changes, renders handed to Star Edit |
 | `history.py` | The undo tree under studio projects and the library: every change kept, branches, checkout |
 | `library.py` | The master library: identities with styles, real-world references and lore, shared by every project |
+| `scene/`, `pp_scene.py` | The scene renderer: characters with fluid motion and ragdolls, liquid, smoke and fire, phasing, surface detail and tessellation, depth of field, mood grades, sprite and NES looks, spatial sound, and the review timeline ([docs/scene.md](../docs/scene.md)) |
 | `demo/make_cast.py` | Paints cut-out robot characters for trying studio projects |
 | `demo/book.json` | A two-page demo comic using every panel kind (`demo/make_layers.py` paints its layers) |
 
 `pp_anim.py check` compiles every example; `still` and `video` render one.
 `tests/test_anim.py` renders each example small and checks the pictures, then
 checks the film pass, both parallax modes and a two-page comic.
+`tests/test_scene.py` checks the scene renderer.
 `tests/test_studio.py` checks the undo tree, studio files, the bucket, the
 library, and renders handed to Star Edit.

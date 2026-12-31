@@ -582,6 +582,7 @@ Desktop::Desktop(DesktopConfig cfg)
     register_model_actions();
     register_cache_actions();
     register_studio_actions();
+    register_scene_actions();
     register_heal_actions();
     register_aircheck_actions();
     register_plasma_actions();
@@ -629,6 +630,7 @@ void Desktop::tick(const State& st) {
     watch_load(now_ms);
     cache_tick(now_ms);
     studio_tick(now_ms);
+    scene_tick();
     heal_tick();
     aircheck_tick(now_ms);
     io_tick();

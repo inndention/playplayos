@@ -80,6 +80,9 @@ add_test(NAME test_heal_standby COMMAND test_heal --standby $<TARGET_FILE:playpl
 add_executable(test_command test_command.cpp)
 target_link_libraries(test_command PRIVATE playplay::console playplay_warnings)
 add_test(NAME test_command COMMAND test_command)
+add_executable(test_scene_actions test_scene_actions.cpp)
+target_link_libraries(test_scene_actions PRIVATE playplay::console playplay_warnings)
+add_test(NAME test_scene_actions COMMAND test_scene_actions ${PROJECT_SOURCE_DIR}/anim)
 
 add_executable(test_pp test_pp.cpp)
 target_link_libraries(test_pp PRIVATE playplay::console playplay_warnings)
@@ -193,6 +196,10 @@ if(Python3_Interpreter_FOUND)
   # Passes with a skip where there's no OpenGL 3.3; the anim CI job requires it.
   add_test(NAME test_anim
            COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_anim.py ${PROJECT_SOURCE_DIR})
+  # The scene renderer (anim/scene): looks, motion, fluids, audio and review notes; the GPU part skips
+  # where there's no OpenGL 4.5, and the anim CI job requires it.
+  add_test(NAME test_scene
+           COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_scene.py ${PROJECT_SOURCE_DIR})
   add_test(NAME test_host
            COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_host.py ${PROJECT_SOURCE_DIR})
   add_test(NAME test_studio
